@@ -551,7 +551,7 @@
 - 출처: `[fork #99]`
 - 증상: `codex exec`가 Freeter MCP 도구를 찾지만 "MCP tool call requires approval, but approval policy is never"로 호출하지 않는다. 그 뒤 셸 명령으로 대신하려 한다.
 - 규칙: Codex에는 `-c mcp_servers.<이름>.default_tools_approval_mode="approve"`를 넘긴다. 쓰기 확인은 Freeter가 받으므로 자동 승인이 안전하다. `codex app-server`에서도 같은 설정이 필요하다 (thread의 `approvalPolicy: 'never'`). 셸은 `-c features.shell_tool=false -c features.unified_exec=false`로 끈다 (명령이 Freeter 확인 상자를 거치지 않으므로). thread의 `developerInstructions`로 Freeter 도구를 쓰라고 알린다. 없으면 빈 작업 폴더를 뒤지느라 Freeter 도구 턴이 18초 걸렸다 (2026-11-08 실측).
-- 근거: 2026-11-07 실측 (codex-cli 0.164.0), spec `docs/superpowers/specs/2026-11-07-ai-infra-design.md`
+- 근거: 2026-11-07 실측 (codex-cli 0.164.0), spec `docs/specs/2026-11-07-ai-infra-design.md`
 
 ### webview와 Webpage 위젯
 

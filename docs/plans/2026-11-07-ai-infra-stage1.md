@@ -1,6 +1,6 @@
 # AI 인프라 단계 1 구현 계획 (제어 통로, 작업 목록 핵심, 확인 장치, CLI)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> Task 순서대로 진행한다. Step은 체크박스 (`- [ ]`)로 진행 상황을 표시한다.
 
 **Goal:** 실행 중인 Freeter를 외부 프로세스가 `freeter` CLI와 `freeter mcp`로 다루게 한다. 쓰기 작업은 Freeter가 확인을 받은 뒤 실행한다.
 
@@ -8,7 +8,7 @@
 
 **Tech Stack:** Electron 42, TypeScript, React 19 (변경 없음), `node:net`, `node:crypto`, Jest. 새 npm 의존성 없음.
 
-**Spec:** `docs/superpowers/specs/2026-11-07-ai-infra-design.md`
+**Spec:** `docs/specs/2026-11-07-ai-infra-design.md`
 
 **이 계획의 범위:** spec "구현 단계"의 단계 1과, 단계 1에 필요한 단계 0 검증 두 가지 (RunAsNode, named pipe 권한). 단계 0의 `node-pty` 검증은 단계 5 계획에서 한다. 작업 목록은 읽기 1개, 프로젝트 1개, 워크플로 4개, 위젯 3개로 시작한다. 프로젝트 생성/이름 변경/삭제, 위젯 이동과 설정 변경, 앱 설정은 다음 계획 (단계 1b)에서 더한다. 이유: 프로젝트 생성은 지금 Project Manager 모달의 편집 상태를 거쳐서만 가능해 별도 sub use case 분리가 필요하다.
 
@@ -79,7 +79,7 @@ CLI를 `src/main/cli/`에 두는 이유: main surface의 tsconfig, eslint, Jest 
 - [ ] **Step 4: spec에 "단계 0 결과" 표를 추가하고 커밋한다.**
 
 ```bash
-git add docs/superpowers/specs/2026-11-07-ai-infra-design.md
+git add docs/specs/2026-11-07-ai-infra-design.md
 git commit -m "docs(ai): record stage 0 probe results"
 ```
 

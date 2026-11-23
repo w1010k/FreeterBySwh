@@ -728,7 +728,7 @@
 - 결정: 외부 에이전트는 실행 중인 앱의 로컬 pipe (Windows named pipe, Linux 소켓)로 Freeter를 다룬다. 통로는 `acedeck` CLI와 `acedeck mcp` (옛 이름 `freeter`도 동작, D86) 두 개이고 같은 작업 목록을 쓴다. CLI는 Freeter 실행 파일을 `ELECTRON_RUN_AS_NODE=1`로 띄워 실행하고, MCP는 SDK 없이 직접 구현한다. 접근 통제는 실행마다 바뀌는 토큰 (`ai/endpoint.json`)이다.
 - 이유: CLI는 셸 명령을 쓸 수 있는 모든 에이전트와 사람이 쓴다. MCP는 도구 목록이 정해져 있다. Claude Code의 MCP 서버는 턴마다 새 프로세스라 상태를 가질 수 없어 실행 중인 앱에 중계해야 한다. 새 런타임이나 의존성이 필요 없다.
 - 버린 대안: 루프백 HTTP 서버 (포트가 열리고 DNS rebinding 방어가 필요), `@modelcontextprotocol/sdk` (지금 쓰는 메서드 4개에 비해 큼), 에이전트별 권한 장치 (`--permission-prompt-tool`은 Claude 전용).
-- 근거: `docs/superpowers/specs/2026-11-07-ai-infra-design.md`, `src/main/infra/aiControlServer/`, `src/main/cli/`
+- 근거: `docs/specs/2026-11-07-ai-infra-design.md`, `src/main/infra/aiControlServer/`, `src/main/cli/`
 
 #### D71. AI 작업은 renderer에서 sub use case로 실행
 

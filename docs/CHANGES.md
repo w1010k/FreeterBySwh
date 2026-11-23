@@ -3698,7 +3698,7 @@ System Monitor 위젯이 CPU·RAM 외에 새 의존성 없이 얻을 수 있는 
 
 ## 99. AI 제어 통로: freeter CLI와 MCP *(2026-11-07)*
 
-실행 중인 Freeter를 외부 AI 에이전트 (Claude Code, Codex 등)가 다룰 수 있게 했다. 에이전트는 `freeter` CLI를 셸 명령으로 실행하거나, `freeter mcp`를 MCP 서버로 연결한다. 쓰기 작업은 Freeter가 확인 상자로 허용을 받은 뒤에만 실행한다. AI 인프라 설계 (`docs/superpowers/specs/2026-11-07-ai-infra-design.md`)의 단계 1이다. 채팅, 터미널 위젯 같은 화면은 아직 없다.
+실행 중인 Freeter를 외부 AI 에이전트 (Claude Code, Codex 등)가 다룰 수 있게 했다. 에이전트는 `freeter` CLI를 셸 명령으로 실행하거나, `freeter mcp`를 MCP 서버로 연결한다. 쓰기 작업은 Freeter가 확인 상자로 허용을 받은 뒤에만 실행한다. AI 인프라 설계 (`docs/specs/2026-11-07-ai-infra-design.md`)의 단계 1이다. 채팅, 터미널 위젯 같은 화면은 아직 없다.
 
 ### 사용자 관점
 

@@ -400,7 +400,7 @@ if (!app.requestSingleInstanceLock()) {
     stopAnalyticsServer = () => analyticsServer.stop();
 
     // AI control: external agents reach the app through a local pipe (spec
-    // docs/superpowers/specs/2026-11-07-ai-infra-design.md). Requests run in the
+    // docs/specs/2026-11-07-ai-infra-design.md). Requests run in the
     // renderer, which owns the app state; writes are confirmed here first.
     const aiActionBridge = createAiActionBridge({
       send: (reqId, req) => sendToAppWindow(ipcAiActionRequestChannel, reqId, req),

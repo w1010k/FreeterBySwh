@@ -1,12 +1,12 @@
 # AI 인프라 단계 1b 구현 계획 (나머지 앱 구조 작업)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans. Steps use checkbox (`- [ ]`) syntax.
+> Task 순서대로 진행한다. Step은 체크박스 (`- [ ]`)로 진행 상황을 표시한다.
 
 **Goal:** 단계 1의 작업 목록에 프로젝트 생성/이름 변경/삭제, 위젯 조회/설정 변경/이동, 앱 설정 조회/변경을 더한다.
 
 **Architecture:** 단계 1과 같다. renderer `AiAction`이 sub use case와 base 함수를 조합한다. 확인, 입력 검증, 오류 코드는 `runAiRequest`가 이미 처리한다.
 
-**Spec:** `docs/superpowers/specs/2026-11-07-ai-infra-design.md` (A. 작업 목록, "앱 구조 변경" 묶음)
+**Spec:** `docs/specs/2026-11-07-ai-infra-design.md` (A. 작업 목록, "앱 구조 변경" 묶음)
 
 ## Global Constraints
 

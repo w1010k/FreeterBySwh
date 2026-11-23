@@ -8,4 +8,4 @@
 
 동의한 사용자의 설치본이 하루 1회 익명 집계 데이터 (버전, OS, 프로젝트·워크플로·위젯 개수, 위젯 타입별 개수)를 구글폼으로 보낸다.
 설정 화면의 "What we send"에서 보내는 JSON을 그대로 보여 준다. 로컬 전용 텔레메트리 (D53)와는 분리한다.
-계획: `docs/superpowers/plans/2026-11-22-usage-report.md`
+계획: `docs/plans/2026-11-22-usage-report.md`
