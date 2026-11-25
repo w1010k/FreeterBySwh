@@ -124,7 +124,7 @@ interface LiveTerminalProps {
 }
 
 function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTerminalProps) {
-  const {pty, updateActionBar, shell, clipboard, fs} = widgetApi;
+  const {pty, updateActionBar, shell, clipboard, fs, confirm} = widgetApi;
   const hostRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   // Bumped to start a fresh shell.
@@ -165,7 +165,21 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
     }
     const term = new Terminal({ cursorBlink: true, fontSize: fontSizeRef.current, scrollback: 5000, theme: themeRef.current,
       // Text at 4.5:1 or more on whatever background a program sets (white on white, grey on blue...).
-      minimumContrastRatio: 4.5 });
+      minimumContrastRatio: 4.5,
+      // OSC 8 links (a program tags text with a URL, as Claude Code does): Ctrl+click, as for plain URLs below. xterm's
+      // default asks with window.confirm (blocks the window, OK is the default) and then calls window.open, which the
+      // main window denies. The visible text can differ from the URL, so the user still confirms it (Cancel is the
+      // default). xterm passes only http(s) links here.
+      linkHandler: {
+        activate: (e, uri) => {
+          if (!(e.ctrlKey || e.metaKey)) {
+            return;
+          }
+          confirm(`Open ${uri}?`, 'Open Link')
+            .then(ok => (ok ? shell.openExternalUrl(uri) : undefined))
+            .catch(() => undefined);
+        }
+      } });
     termRef.current = term;
     /** null: back to the Font Size setting. */
     const zoomBy = (step: number | null) => {
@@ -406,7 +420,7 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       offs.forEach(off => off());
       term.dispose();
     };
-  }, [widgetId, sessionKey, pty, shell, generation]);
+  }, [widgetId, sessionKey, pty, shell, confirm, generation]);
 
   const restart = useCallback(() => {
     // The same clean-up as for a deleted widget (the widget stays); then a new view starts a new shell.

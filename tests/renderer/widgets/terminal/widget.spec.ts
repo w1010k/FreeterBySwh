@@ -16,14 +16,20 @@ import { builtinActionsAfterCustom, builtinActionsBeforeCustom } from '@/widgets
 
 // xterm needs a real canvas/DOM layout; the widget is tested against a stand-in.
 const terms: FakeTerminal[] = [];
+interface FakeTerminalOptions {
+  fontSize?: number;
+  theme?: { background?: string };
+  minimumContrastRatio?: number;
+  linkHandler?: { activate: (e: MouseEvent, uri: string) => void };
+}
 class FakeTerminal {
-  options: { fontSize?: number; theme?: { background?: string }; minimumContrastRatio?: number };
+  options: FakeTerminalOptions;
   cols = 80;
   rows = 24;
   written: string[] = [];
   disposed = false;
   private input?: (d: string) => void;
-  constructor(o: { fontSize?: number; theme?: { background?: string }; minimumContrastRatio?: number } = {}) {
+  constructor(o: FakeTerminalOptions = {}) {
     this.options = { ...o };
     terms.push(this);
   }
@@ -550,6 +556,25 @@ describe('Terminal widget', () => {
     linkClicks[0](new MouseEvent('click'), 'https://example.com');
     expect(openExternalUrl).not.toHaveBeenCalled();
     linkClicks[0](new MouseEvent('click', { ctrlKey: true }), 'https://example.com');
+    expect(openExternalUrl).toHaveBeenCalledWith('https://example.com');
+  });
+
+  it('opens an OSC 8 link on Ctrl+click after the user confirms it, and not on a plain click or a cancel', async () => {
+    const { pty } = setupPty();
+    const openExternalUrl = jest.fn(async () => undefined);
+    const confirm = jest.fn(async () => false);
+    setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty, shell: { openExternalUrl }, confirm } });
+    await waitFor(() => expect(terms).toHaveLength(1));
+    const activate = terms[0].options.linkHandler?.activate;
+    expect(activate).toBeDefined();
+    const click = (ctrlKey: boolean) => act(async () => { activate!(new MouseEvent('click', { ctrlKey }), 'https://example.com'); });
+    await click(false);
+    expect(confirm).not.toHaveBeenCalled();
+    await click(true);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('https://example.com'), 'Open Link');
+    expect(openExternalUrl).not.toHaveBeenCalled();
+    confirm.mockResolvedValue(true);
+    await click(true);
     expect(openExternalUrl).toHaveBeenCalledWith('https://example.com');
   });
 
