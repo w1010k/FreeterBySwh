@@ -575,7 +575,21 @@ describe('Terminal widget', () => {
     expect(openExternalUrl).not.toHaveBeenCalled();
     confirm.mockResolvedValue(true);
     await click(true);
-    expect(openExternalUrl).toHaveBeenCalledWith('https://example.com');
+    expect(openExternalUrl).toHaveBeenCalledWith('https://example.com/');
+  });
+
+  it('shows and opens an OSC 8 link as parsed, so the address cannot be made to read like another site', async () => {
+    const { pty } = setupPty();
+    const openExternalUrl = jest.fn(async () => undefined);
+    const confirm = jest.fn(async () => true);
+    setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty, shell: { openExternalUrl }, confirm } });
+    await waitFor(() => expect(terms).toHaveLength(1));
+    const activate = terms[0].options.linkHandler?.activate;
+    expect(activate).toBeDefined();
+    const shown = 'https://evil.example/‮moc.elgoog.www//:sptth';
+    await act(async () => { activate!(new MouseEvent('click', { ctrlKey: true }), shown); });
+    expect(confirm).toHaveBeenCalledWith('Open https://evil.example/%E2%80%AEmoc.elgoog.www//:sptth?', 'Open Link');
+    expect(openExternalUrl).toHaveBeenCalledWith('https://evil.example/%E2%80%AEmoc.elgoog.www//:sptth');
   });
 
   it('draws in the Theme setting colors: Dark by default, or the app theme with Follow App', async () => {

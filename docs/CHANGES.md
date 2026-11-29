@@ -3818,7 +3818,7 @@ Terminal 위젯의 헤더에서 + 옆 ▾를 누르면 이 PC에서 찾은 셸 �
 - 헤더 탭 API에 `addMenu` (메뉴 항목)를 더했다. 헤더가 ▾를 그리고 기존 OS 메뉴 (`showContextMenuUseCase`)로 띄운다.
 - 확대·축소는 모듈 수준 `zoomByWidget` (위젯별, 설정 크기와의 차이)에 둔다. 위젯은 자기 설정을 바꾸지 못하므로 (설정 화면만 바꾼다) 저장하지 않는다. 키는 xterm의 `attachCustomKeyEventHandler`, 휠은 화면 상자에서 capture 단계로 받아 xterm의 스크롤과 페이지 확대보다 먼저 막는다. 크기를 바꾸면 `fit` 뒤 셸에 새 크기를 보낸다. Ctrl+-는 셸에 `^_`로 가지 않는다 (Windows Terminal과 같다). `^_` (readline·emacs의 undo, nano의 줄 이동)는 Ctrl+Shift+- (Ctrl+_)로 보낸다. Ctrl+휠은 휠 거리 100px (마우스 한 칸)마다 한 단계라서, 작은 이벤트를 많이 보내는 터치패드 핀치도 한 번에 끝까지 가지 않는다. 가로 휠은 확대·축소하지 않는다. 확대·축소는 지금 보이는 크기에서 한 단계 움직인다 (최대 크기를 넘게 올렸거나 기본 크기를 바꾼 뒤에도 한 번 누르면 바로 바뀐다). Font Size 칸은 입력 중에 범위로 자르지 않고, 범위 안의 값만 저장한다.
 - 링크는 `@xterm/addon-web-links` 0.12.0. 위젯의 `requiresApi`에 `shell`을 더해 `openExternalUrl`로 연다.
-- OSC 8 링크 (Claude Code처럼 프로그램이 글에 주소를 붙인 링크)도 Ctrl+클릭으로 연다. 보이는 글과 주소가 다를 수 있어 주소를 보여 주는 확인 상자 (Open Link, Cancel이 기본)를 거친다. 전에는 그냥 클릭에 xterm 기본 확인 상자 ("Do you want to navigate to ...")가 떴고, 확인해도 메인 창이 `window.open`을 거부해 열리지 않았다 (xterm `linkHandler` 옵션).
+- OSC 8 링크 (Claude Code처럼 프로그램이 글에 주소를 붙인 링크)도 Ctrl+클릭으로 연다. 보이는 글과 주소가 다를 수 있어 주소를 보여 주는 확인 상자 (Open Link, Cancel이 기본)를 거친다. 주소는 프로그램이 정하므로 `new URL(uri).href`로 정규화해 보여 주고 그 주소로 연다 (도메인은 punycode, 글자 방향 문자와 폭 없는 문자는 퍼센트 인코딩). 그대로 보여 주면 이런 문자로 다른 사이트처럼 읽히게 만들 수 있다. 전에는 그냥 클릭에 xterm 기본 확인 상자 ("Do you want to navigate to ...")가 떴고, 확인해도 메인 창이 `window.open`을 거부해 열리지 않았다 (xterm `linkHandler` 옵션).
 
 **까다로웠던 포인트**
 

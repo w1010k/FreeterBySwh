@@ -175,8 +175,11 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
           if (!(e.ctrlKey || e.metaKey)) {
             return;
           }
-          confirm(`Open ${uri}?`, 'Open Link')
-            .then(ok => (ok ? shell.openExternalUrl(uri) : undefined))
+          // The program picks the URI: shown as parsed (punycode host, bidi and zero-width characters percent-encoded),
+          // so the confirm box cannot be made to read like another site. xterm already parsed it, so this cannot throw.
+          const href = new URL(uri).href;
+          confirm(`Open ${href}?`, 'Open Link')
+            .then(ok => (ok ? shell.openExternalUrl(href) : undefined))
             .catch(() => undefined);
         }
       } });
