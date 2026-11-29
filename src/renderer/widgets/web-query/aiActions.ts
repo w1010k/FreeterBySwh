@@ -23,7 +23,7 @@ const query: WidgetAiAction<{ text: string; entry?: number }> = {
   describe: ({ text, entry }, widgetName, settings) => {
     const s = settings as Settings | undefined;
     const e = s?.entries?.[entry ?? 0];
-    const label = e ? ` (${computeEntry(e, s.mode).descr})` : '';
+    const label = e ? ` (${computeEntry(e, s.mode).label})` : '';
     return `Run query "${text}"${label} in web query widget "${widgetName}"`;
   },
   run: ({ api }, { text, entry }) => {

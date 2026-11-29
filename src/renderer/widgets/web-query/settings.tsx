@@ -91,6 +91,12 @@ export interface QueryEntry {
   descr: string;
   query: string;
   url: string;
+  /**
+   * Built-in engines only: the query box placeholder. Empty = the engine's own (`enginePlaceholder`). A separate field
+   * from `descr`: saved built-in entries can still hold an old `descr` (left by a switch from Custom, or by the legacy
+   * single-config shape), which must not surface as the placeholder.
+   */
+  placeholder: string;
 }
 
 export interface Settings {
@@ -120,7 +126,8 @@ function normalizeEntry(raw: RawEntry | undefined, mode: SettingsMode): QueryEnt
     if (typeof src.engine === 'string') {
       if (src.engine !== '') {
         const engineObj = enginesById[src.engine] || defaultEngine;
-        return { id, engine: engineObj.id, descr: '', url: '', query };
+        const placeholder = typeof src.placeholder === 'string' ? src.placeholder : '';
+        return { id, engine: engineObj.id, descr: '', url: '', query, placeholder };
       }
       // custom engine
       return {
@@ -128,11 +135,12 @@ function normalizeEntry(raw: RawEntry | undefined, mode: SettingsMode): QueryEnt
         engine: '',
         descr: typeof src.descr === 'string' ? src.descr : '',
         url: typeof src.url === 'string' ? src.url : '',
-        query
+        query,
+        placeholder: ''
       };
     }
     // engine missing / non-string -> fall back to the default engine
-    return { id, engine: defaultEngine.id, descr: '', url: '', query };
+    return { id, engine: defaultEngine.id, descr: '', url: '', query, placeholder: '' };
   }
 
   // Webpages mode
@@ -141,7 +149,8 @@ function normalizeEntry(raw: RawEntry | undefined, mode: SettingsMode): QueryEnt
     engine: '',
     descr: typeof src.descr === 'string' ? src.descr : 'Search',
     url: '',
-    query
+    query,
+    placeholder: ''
   };
 }
 
@@ -184,14 +193,15 @@ function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponen
   function updMode(newModeId: string) {
     const val = Number.parseInt(newModeId);
     const mode = isSettingsMode(val) ? val : SettingsMode.Browser;
-    // When switching to Webpages mode, carry each entry's engine description so
+    // When switching to Webpages mode, carry each entry's placeholder (the user's, else the engine description) so
     // the query field still shows a meaningful placeholder (mirrors old behavior).
     const entries = mode === SettingsMode.Webpages
       ? settings.entries.map(e => ({
           ...e,
           engine: '',
           url: '',
-          descr: (e.engine !== '' && enginesById[e.engine]?.descr) || e.descr
+          descr: (e.engine !== '' && (e.placeholder.trim() || enginesById[e.engine]?.descr)) || e.descr,
+          placeholder: ''
         }))
       : settings.entries;
     updateSettings({ ...settings, mode, entries });
@@ -210,11 +220,11 @@ function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponen
       return;
     }
     if (newEngineId === '') {
-      // Switching to Custom: seed descr/url from the engine being left behind.
+      // Switching to Custom: seed descr/url from the engine being left behind (descr: the user's placeholder first).
       const curEngineObj = enginesById[entry.engine];
       updEntry(id, curEngineObj
-        ? { engine: '', descr: curEngineObj.descr, url: curEngineObj.url }
-        : { engine: '' });
+        ? { engine: '', descr: entry.placeholder.trim() || curEngineObj.descr, url: curEngineObj.url, placeholder: '' }
+        : { engine: '', placeholder: '' });
     } else {
       updEntry(id, { engine: newEngineId });
     }
@@ -259,7 +269,7 @@ Make sure that any Webpage widget you want to use for queries includes the capit
 
       <SettingBlock
         title='Queries'
-        moreInfo='Each row below becomes its own query input in the widget. The placeholder shows which engine it queries. For Custom Engine, put the capitalized word QUERY in the URL/Query template — it is replaced with what you type.'
+        moreInfo='Each row below becomes its own query input in the widget. The placeholder shows which engine it queries; for a built-in engine you can type your own in the Placeholder field (empty = the engine default). For Custom Engine, put the capitalized word QUERY in the URL/Query template — it is replaced with what you type.'
       >
         <div className={styles['entries']}>
           {settings.entries.map((entry, idx) => {
@@ -280,6 +290,15 @@ Make sure that any Webpage widget you want to use for queries includes the capit
                     <option key={engine.id} value={engine.id}>{engine.name}</option>
                   ))}
                 </select>}
+                {!showDescr && <input
+                  aria-label="Placeholder"
+                  className={styles['descr']}
+                  type="text"
+                  value={entry.placeholder}
+                  maxLength={100}
+                  onChange={e => updEntry(entry.id, { placeholder: e.target.value })}
+                  placeholder={`Placeholder (default: ${enginePlaceholder(enginesById[entry.engine] || defaultEngine)})`}
+                />}
                 {showDescr && <input
                   aria-label="Description"
                   className={styles['descr']}

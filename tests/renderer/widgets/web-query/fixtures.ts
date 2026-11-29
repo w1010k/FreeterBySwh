@@ -12,6 +12,7 @@ export function fixtureEntry(entry?: Partial<QueryEntry>): QueryEntry {
     descr: 'Descr',
     query: '',
     url: '',
+    placeholder: '',
     ...entry
   }
 }

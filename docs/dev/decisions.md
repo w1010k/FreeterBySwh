@@ -580,6 +580,19 @@
 - 이유: 기존 위젯과 데이터 손실 없이 무중단 전환.
 - 근거: CHANGES #47, `src/renderer/widgets/web-query/settings.tsx` `createSettingsState`
 
+#### D88. Web Query 내장 엔진 placeholder는 별도 필드
+
+- 상태: 유효
+- 출처: `[fork #118]`
+- 결정: 내장 엔진 항목의 사용자 placeholder는 새 필드 `QueryEntry.placeholder`에 둔다. 비면 `enginePlaceholder`의 자동 문구를 쓴다. Custom Engine과 Webpages 모드는
+  계속 `descr`를 쓰고 `placeholder`는 빈 값이다. 내장 엔진에서 Custom이나 Webpages 모드로 바꾸면 `placeholder`를 `descr`로 옮긴다. AI `query`의 확인 문구와 검색창의 `aria-label`은 사용자
+  placeholder 옆에 엔진 이름을 붙인다.
+- 이유: 저장된 내장 엔진 항목에 오래된 `descr`가 남아 있을 수 있다 (pitfalls: Web Query 내장 엔진의 오래된 descr). placeholder는 아무 글이나 될 수 있어, 확인 문구만으로는
+  검색어가 어느 사이트로 가는지 알 수 없다.
+- 버린 대안: 내장 엔진에서도 `descr`를 보존해 placeholder로 쓰기 (기존 위젯의 placeholder가 예전 Custom 설명으로 바뀐다). Custom에서 내장 엔진으로 돌아올 때 `descr`를
+  `placeholder`로 되돌리기 (사용자가 쓴 값과 엔진 문구를 옮긴 값을 구분할 수 없다. 돌아오면 사용자가 다시 입력한다).
+- 근거: CHANGES #118, `src/renderer/widgets/web-query/{settings.tsx,widget.tsx,aiActions.ts}`
+
 #### D48. Spreadsheet 자체 수식 엔진
 
 - 상태: 폐기 (2026-11-10). Spreadsheet 위젯을 지웠다 (CHANGES #101). 아래는 기록이다.

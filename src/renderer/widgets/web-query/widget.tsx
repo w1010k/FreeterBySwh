@@ -24,16 +24,24 @@ type WidgetApi = WidgetReactComponentProps<Settings>['widgetApi'];
 
 export function computeEntry(entry: QueryEntry, mode: SettingsMode) {
   let descr = '';
+  /**
+   * `descr`, plus the built-in engine's name when `descr` is the user's placeholder: that can be any text ("Company
+   * wiki"), so the accessible name and the AI confirm text still say where the query goes.
+   */
+  let label = '';
   let urlTpl = '';
   const notConfigNotes: string[] = [];
 
   if (mode === SettingsMode.Browser) {
     if (entry.engine !== '') {
       const engineObj = enginesById[entry.engine] || defaultEngine;
-      descr = enginePlaceholder(engineObj);
+      const own = entry.placeholder.trim();
+      descr = own || enginePlaceholder(engineObj);
+      label = own ? `${own}, ${engineObj.name}` : descr;
       urlTpl = engineObj.url;
     } else {
       descr = entry.descr;
+      label = descr;
       urlTpl = sanitizeUrl(entry.url);
       if (urlTpl === '') {
         notConfigNotes.push('Invalid URL template')
@@ -43,6 +51,7 @@ export function computeEntry(entry: QueryEntry, mode: SettingsMode) {
     }
   } else {
     descr = entry.descr;
+    label = descr;
   }
 
   const queryTpl = entry.query.trim();
@@ -50,7 +59,7 @@ export function computeEntry(entry: QueryEntry, mode: SettingsMode) {
     notConfigNotes.push('Missing QUERY in Query template')
   }
 
-  return { descr, urlTpl, queryTpl, notConfigNotes };
+  return { descr, label, urlTpl, queryTpl, notConfigNotes };
 }
 
 /** Runs one query: the form's submit and the AI action both use it. */
@@ -91,7 +100,7 @@ interface QueryRowProps {
 
 function QueryRow({ entry, mode, widgetApi, historyListId, onSubmitted }: QueryRowProps) {
   const [typedQuery, setTypedQuery] = useState('');
-  const { descr, urlTpl, queryTpl, notConfigNotes } = useMemo(() => computeEntry(entry, mode), [entry, mode]);
+  const { descr, label, urlTpl, queryTpl, notConfigNotes } = useMemo(() => computeEntry(entry, mode), [entry, mode]);
 
   if (notConfigNotes.length > 0) {
     return <div className={styles['not-configured']}>{notConfigNotes[0]}</div>;
@@ -110,7 +119,7 @@ function QueryRow({ entry, mode, widgetApi, historyListId, onSubmitted }: QueryR
         className={styles['web-query-input']}
         type='text'
         placeholder={descr}
-        aria-label={descr || 'Query'}
+        aria-label={label || 'Query'}
         value={typedQuery}
         list={historyListId}
         onChange={(e) => setTypedQuery(e.target.value)}

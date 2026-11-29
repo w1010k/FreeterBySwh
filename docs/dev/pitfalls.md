@@ -252,6 +252,15 @@
   `SETTINGS_VERSION`은 위젯과 함께 지웠다). 옛 형태 정규화 선례: web-query `entries`(#47), webpage 탭 파이프 문법 (#67).
 - 근거: `src/renderer/base/state/app.ts` `initAppStateWidgets`, `src/renderer/widgets/web-query/settings.tsx` `createSettingsState`
 
+#### Web Query 내장 엔진의 오래된 descr
+
+- 출처: `[upstream, fork #118]`
+- 증상: 없음 (#118 설계 중 발견). 내장 엔진 항목의 `descr`를 placeholder로 쓰면 기존 위젯에 예전 Custom 설명이 나온다.
+- 원인: 설정 화면에서 Custom Engine을 내장 엔진으로 바꾸면 `updEntryEngine`이 `engine`만 바꿔 `descr`가 남는다. 원본 Freeter의 단일 설정 형식도 내장 엔진에 `descr`를
+  함께 저장했다. `normalizeEntry`가 로드 때 내장 엔진의 `descr`를 지워 보이지 않았을 뿐이다.
+- 규칙: 내장 엔진 항목의 `descr`는 의미 없는 값으로 다룬다. 내장 엔진 전용 값은 새 필드에 둔다 (D88).
+- 근거: `src/renderer/widgets/web-query/settings.tsx` `normalizeEntry`, `updEntryEngine`, `tests/renderer/widgets/web-query/settings.spec.ts` (legacy 테스트)
+
 #### 디바운스 저장과 종료·언마운트
 
 - 출처: `[fork #30 #40]`

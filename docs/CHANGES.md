@@ -4372,6 +4372,24 @@ Terminal 위젯의 액션 바에는 Restart Shell 하나만 있었다. Windows T
 - **수정 (주석)**: `src/renderer/base/widgetApi.ts` (`writeBookmark`는 URL만 쓴다)
 - **테스트**: `tests/main/infra/httpAuth/httpAuth.spec.ts` (`webContents` 없는 요청), `tests/main/application/useCases/clipboard/{writeBookmarkIntoClipboard,writeTextIntoClipboard}.spec.ts` (쓰기 실패 전달)
 
+## 118. Web Query: 내장 엔진의 placeholder 직접 지정 *(2026-11-29)*
+
+Web Query 설정에서 내장 엔진 (Google, Naver 등) 줄에 **Placeholder** 칸이 생겼다. 값을 넣으면 위젯의 검색창 회색 안내 문구가 그 값이 된다. 비워 두면 전처럼 "Search Google" 같은 자동 문구가 나오고, 칸의 회색 안내 문구가 칸의 용도와 그 자동 문구를 함께 보여 준다 (`Placeholder (default: Search Google)`). 자동 문구만 보이면 왼쪽 미리보기의 검색창과 같은 글이라 이미 채워진 값처럼 보였다. Custom Engine과 Webpage Widgets 모드는 전처럼 Description 칸이 placeholder다. 기존 위젯은 그대로 자동 문구가 나온다.
+
+- `QueryEntry`에 `placeholder` 필드를 더했다. 내장 엔진 항목에서만 쓰고, `normalizeEntry`는 Custom Engine과 Webpages 모드 항목의 값을 빈 문자열로 둔다. `computeEntry`는 `placeholder.trim()`이 있으면 그 값을, 없으면 `enginePlaceholder`를 쓴다 (AI 작업의 확인 문구도 같은 함수).
+- 내장 엔진에서 Custom Engine으로, 또는 Browser에서 Webpages 모드로 바꾸면 직접 정한 placeholder가 `descr`로 옮겨 간다. 없으면 전처럼 엔진 설명을 쓴다.
+- 내장 엔진끼리 엔진만 바꾸면 직접 정한 placeholder는 남는다.
+- AI `query` 작업의 확인 문구와 검색창의 접근성 이름 (`aria-label`)은 직접 정한 placeholder 옆에 엔진 이름을 붙인다 (예: `Company wiki, Google`). placeholder는 아무 글이나 될 수 있어, 그것만으로는 검색어가 어느 사이트로 가는지 알 수 없고 화면 낭독기에서 줄을 구분하지 못한다. 두 곳 모두 `computeEntry`의 `label`을 쓴다.
+
+**까다로웠던 포인트**
+
+- 기존 `descr` 필드를 재사용하지 않았다. 저장된 내장 엔진 항목에도 오래된 `descr`가 남아 있을 수 있다 (Custom Engine에서 내장 엔진으로 바꿀 때 `engine`만 바꾸고, 원본 Freeter의 단일 설정 형식도 함께 저장했다). 지금까지는 불러올 때 지워져 보이지 않았는데, 재사용하면 기존 위젯의 placeholder가 예전 Custom 설명으로 바뀐다.
+
+**수정 파일**
+
+- **수정**: `src/renderer/widgets/web-query/{settings.tsx,widget.tsx,aiActions.ts}`
+- **테스트**: `tests/renderer/widgets/web-query/{fixtures.ts,settings.spec.ts,widget.spec.ts,aiActions.spec.ts}`
+
 ## 부록: 참고 문서
 
 - `CLAUDE.md` — 이 저장소 구조·명령 가이드 (Claude Code용이지만 일반 참고용으로도 OK)

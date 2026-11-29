@@ -31,4 +31,11 @@ describe('webQueryAiActions', () => {
     const settings = fixtureSettings({ entries: [fixtureEntry({ engine: '', descr: 'Docs search', url: 'https://d.test/?q=QUERY' })] });
     expect(query.describe({ text: 'cats' }, 'Search', settings)).toBe('Run query "cats" (Docs search) in web query widget "Search"');
   });
+
+  it('names the built-in engine next to a user placeholder, since the placeholder can be any text', () => {
+    const own = fixtureSettings({ entries: [fixtureEntry({ engine: 'goog', placeholder: 'Company wiki' })] });
+    expect(query.describe({ text: 'cats' }, 'Search', own)).toBe('Run query "cats" (Company wiki, Google) in web query widget "Search"');
+    const auto = fixtureSettings({ entries: [fixtureEntry({ engine: 'goog' })] });
+    expect(query.describe({ text: 'cats' }, 'Search', auto)).toBe('Run query "cats" (Search Google) in web query widget "Search"');
+  });
 });

@@ -451,7 +451,11 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 - **파일**: `widget.tsx`(`QueryRow`, `computeEntry`), `settings.tsx`(`engines` 배열, `normalizeEntry`, `makeNewEntry`),
   `contextMenu.ts`.
 - **설정**: `mode`(`SettingsMode.Browser = 1`, `SettingsMode.Webpages = 2`, 위젯 단위),
-  `entries: { id, engine, descr, query, url }[]`.
+  `entries: { id, engine, descr, query, url, placeholder }[]`.
+- **placeholder**: 내장 엔진은 `placeholder` (설정의 Placeholder 칸, 칸의 안내 문구는 `Placeholder (default: <자동 문구>)`, 비면 `enginePlaceholder`의 "Search Google" 같은 자동 문구), Custom Engine과
+  Webpages 모드는 `descr` (Description 칸) [fork #118]. 내장 엔진 항목에 남은 옛 `descr`는 `normalizeEntry`가 지운다. 그래서 `descr`를 재사용하지
+  않고 필드를 나눴다. 내장 엔진에서 Custom이나 Webpages 모드로 바꾸면 `placeholder`가 `descr`로 옮겨 간다. `computeEntry`의 `label`은 사용자 placeholder 옆에 엔진 이름을 붙인 값으로,
+  검색창의 `aria-label`과 AI `query` 확인 문구가 쓴다.
 - **치환**: 자리표시자는 `QUERY`. 입력어는 `encodeURIComponent` 후 엔진 URL에 들어간다. 항목의 `query` 템플릿에도 `QUERY`를 쓸 수 있다.
 - **모드별 동작**: Browser 모드는 `shell.openExternalUrl`. Webpages 모드는 현재 워크플로우의 Webpage 위젯마다 `getUrl()`(그 위젯의 시작 URL)에서
   `QUERY`를 치환하고, 결과가 달라진 위젯만 `openUrl`로 이동시킨다 [upstream].

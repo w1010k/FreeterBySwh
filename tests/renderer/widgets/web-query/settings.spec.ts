@@ -96,8 +96,21 @@ describe('createSettingsState()', () => {
       })
 
       expect(state.entries).toHaveLength(2);
-      expect(state.entries[0]).toEqual({ id: 'a', engine: 'goog', descr: '', url: '', query: '' });
-      expect(state.entries[1]).toEqual({ id: 'b', engine: '', descr: 'custom', url: 'https://x/QUERY', query: '' });
+      expect(state.entries[0]).toEqual({ id: 'a', engine: 'goog', descr: '', url: '', query: '', placeholder: '' });
+      expect(state.entries[1]).toEqual({ id: 'b', engine: '', descr: 'custom', url: 'https://x/QUERY', query: '', placeholder: '' });
+    })
+
+    it('should keep placeholder only for a built-in engine entry', () => {
+      const state = createSettingsState({
+        mode: SettingsMode.Browser,
+        entries: [
+          fixtureEntry({ id: 'a', engine: 'goog', placeholder: 'Ask Google' }),
+          fixtureEntry({ id: 'b', engine: '', descr: 'custom', url: 'https://x/QUERY', placeholder: 'stale' })
+        ]
+      })
+
+      expect(state.entries[0].placeholder).toBe('Ask Google');
+      expect(state.entries[1].placeholder).toBe('');
     })
 
     it('should replace an empty entries array with one default entry', () => {
@@ -136,6 +149,44 @@ describe('Web Query Widget Settings', () => {
     await waitFor(() => expect((screen.getByRole('option', { name: 'Webpage Widgets' }) as HTMLOptionElement).selected).toBe(true))
     expect(getSettings().mode).toBe(SettingsMode.Webpages);
     expect(getSettings().entries[0].descr).toBe(defaultEngine.descr);
+  })
+
+  it('should carry the user placeholder into descr, when switching "mode" from Browser to Webpages', async () => {
+    const settings = fixtureSettings1(SettingsMode.Browser, { engine: 'goog', placeholder: 'Ask Google' });
+    const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+
+    userEvent.selectOptions(screen.getByRole('combobox', { name: /mode/i }), SettingsMode.Webpages.toString());
+    await waitFor(() => expect(getSettings().mode).toBe(SettingsMode.Webpages));
+    expect(getSettings().entries[0].descr).toBe('Ask Google');
+    expect(getSettings().entries[0].placeholder).toBe('');
+  })
+
+  it('should show a Placeholder field for a built-in engine, with the engine default as its hint, and save what is typed', async () => {
+    const settings = fixtureSettings1(SettingsMode.Browser, { engine: 'goog' });
+    const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+    const field = screen.getByRole('textbox', { name: 'Placeholder' });
+
+    expect(field).toHaveProperty('placeholder', 'Placeholder (default: Search Google)');
+    expect(screen.queryByRole('textbox', { name: 'Description' })).not.toBeInTheDocument();
+    await userEvent.type(field, 'A');
+    expect(getSettings().entries[0].placeholder).toBe('A');
+  })
+
+  it('should not show a Placeholder field for Custom Engine (Description is the placeholder there)', () => {
+    setupSettingsSut(settingsEditorComp, fixtureSettings1(SettingsMode.Browser, { engine: '', url: 'https://x/QUERY' }));
+
+    expect(screen.queryByRole('textbox', { name: 'Placeholder' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Description' })).toBeInTheDocument();
+  })
+
+  it('should seed Custom Engine descr from the user placeholder, when switching a built-in engine to Custom', async () => {
+    const settings = fixtureSettings1(SettingsMode.Browser, { engine: 'goog', placeholder: 'Ask Google' });
+    const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+
+    userEvent.selectOptions(screen.getByRole('combobox', { name: 'Query Engine' }), '');
+    await waitFor(() => expect(getSettings().entries[0].engine).toBe(''));
+    expect(getSettings().entries[0].descr).toBe('Ask Google');
+    expect(getSettings().entries[0].placeholder).toBe('');
   })
 
   it('should add a query entry on "Add query" click', async () => {

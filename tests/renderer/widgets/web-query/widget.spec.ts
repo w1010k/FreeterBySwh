@@ -91,6 +91,28 @@ describe('Web Query Widget', () => {
       expect(screen.getByRole('combobox')).toHaveProperty('placeholder', enginePlaceholder(enginesById['ovrs']));
     })
 
+    it('should set the user placeholder, when engine!=custom and placeholder is set', () => {
+      setupSut(fixtureSettings1(SettingsMode.Browser, { engine: 'goog', query: '', placeholder: 'Ask Google' }));
+
+      expect(screen.getByRole('combobox')).toHaveProperty('placeholder', 'Ask Google');
+    })
+
+    it('should name the engine next to a user placeholder in the accessible name, and use the engine placeholder alone otherwise', () => {
+      setupSut({ mode: SettingsMode.Browser, entries: [
+        fixtureEntry({ id: 'a', engine: 'goog', query: '', placeholder: 'Search' }),
+        fixtureEntry({ id: 'b', engine: 'nvr', query: '', placeholder: '' })
+      ] });
+
+      expect(screen.getByRole('combobox', { name: 'Search, Google' })).toHaveProperty('placeholder', 'Search');
+      expect(screen.getByRole('combobox', { name: 'Search Naver' })).toBeInTheDocument();
+    })
+
+    it('should ignore an old descr left on a built-in engine entry', () => {
+      setupSut(fixtureSettings1(SettingsMode.Browser, { engine: 'goog', query: '', descr: 'Old custom descr', placeholder: '  ' }));
+
+      expect(screen.getByRole('combobox')).toHaveProperty('placeholder', 'Search Google');
+    })
+
     it('should set the default engine placeholder, when engine does not exist', () => {
       setupSut(fixtureSettings1(SettingsMode.Browser, { engine: 'NO-SUCH-ID', query: '', descr: 'Descr' }));
 
