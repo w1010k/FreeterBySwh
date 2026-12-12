@@ -4390,6 +4390,37 @@ Web Query 설정에서 내장 엔진 (Google, Naver 등) 줄에 **Placeholder** 
 - **수정**: `src/renderer/widgets/web-query/{settings.tsx,widget.tsx,aiActions.ts}`
 - **테스트**: `tests/renderer/widgets/web-query/{fixtures.ts,settings.spec.ts,widget.spec.ts,aiActions.spec.ts}`
 
+## 119. 오류 로그 파일 *(2026-12-11)*
+
+앱에서 오류가 나면 `<앱 데이터 폴더>/logs/error.log`에 기록이 남는다. 설치본의 위치는 Windows 기준 `%APPDATA%\freeter-swh\logs\error.log`다. 설치본은 DevTools가 꺼져 있고 main의 console도 보이지 않아서, 지금까지는 사용자 PC에서 난 오류를 나중에 확인할 방법이 없었다. 정상 동작은 바뀌지 않는다. 오류가 없으면 파일도 생기지 않는다.
+
+- 위치: "Open Data Folder"가 여는 `freeter-data` 폴더의 한 단계 위 `logs` 폴더다.
+- 기록 대상: main의 IPC handler 오류 (61개 전부), renderer의 잡히지 않은 오류와 처리되지 않은 Promise reject, 위젯 오류 경계가 잡은 오류, 시작 실패. 실패한 IPC 호출은 main 쪽 기록 하나만 남기고, Chromium의 ResizeObserver 알림은 건너뛴다.
+- 시작 실패: renderer 초기화 (`init()`)가 reject하면 빈 창 대신 "AceDeck could not start." 문구, 오류 메시지, 로그 위치를 보여 준다. 모듈을 불러오는 단계의 실패는 여기에 들어오지 않는다.
+- 한 줄 형식: `<ISO 시각> [main|renderer] <어디서>: <메시지>`, 다음 줄부터 들여쓴 stack. 어디서와 메시지 안의 줄바꿈은 공백으로 바꾼다 (renderer가 보낸 글로 `[main]` 항목을 꾸밀 수 없게).
+- 크기: 1MB를 넘으면 `error.old.log`로 바꾸고 새 파일을 시작한다 (최대 약 2MB). `error.old.log`가 잠겨 바꾸지 못하면 기록을 멈추지 않고 1MB를 넘겨 계속 덧붙인다. main과 renderer 각각 1분에 20건을 넘는 항목은 버리고, 버린 개수를 다음 항목 앞에 한 줄로 적는다.
+
+**구조 (AOP 방식)**
+
+- main: 모든 IPC handler가 지나는 `registerControllers` 한 곳에서 try/catch로 감싼다. 오류를 기록한 뒤 같은 오류를 다시 던지므로 renderer의 `invoke`는 전처럼 reject한다. controller 파일은 하나도 고치지 않았다.
+- renderer: `index.tsx`에서 `window`의 `error`, `unhandledrejection` 리스너와 `createRoot`의 `onCaughtError`로 모은 뒤 새 채널 `freeter:log-error`로 main에 보낸다. preload는 범용 `invoke`를 이미 노출하므로 바꾸지 않았다.
+- main은 renderer가 보낸 보고서의 형식을 검사하고 (문자열 필드만) 길이를 자른다 (어디서 200자, 메시지 2000자, stack 8000자).
+- 검증 실패 시 IPC reject 값을 문자열에서 `Error`로 바꿨다.
+
+**까다로웠던 포인트**
+
+- React 19는 기본 설정에서 모든 렌더 오류를 console에 쓴다. 그래서 오류 경계에 `componentDidCatch`를 더하는 것만으로는 얻는 것이 없다. 문제는 기록이 console에만 있다는 점이었다.
+- 잡히지 않은 렌더 오류는 React가 `window.reportError`로 알리고, 이것이 `window`의 `error` 이벤트를 일으킨다. 그래서 `onUncaughtError`를 따로 두면 같은 오류가 두 번 기록된다. `onCaughtError`는 설정하면 React의 기본 console 출력을 대체하므로 직접 `console.error`를 부른다.
+- 로그는 `freeter-data` 밖에 둔다. 안에 두면 데이터 백업 (#108)이 로그까지 복사한다.
+- IPC 인자는 기록하지 않는다. 파일 경로, 클립보드 내용, 메모 내용이 들어 있을 수 있다. 다만 오류 메시지 안에 경로가 들어갈 수는 있다.
+- 쓰기는 큐로 한 번에 하나씩 한다. 크기 확인과 파일 교체가 동시에 일어나면 줄이 섞이거나 사라질 수 있다. 쓰기 실패는 reject하지 않고 console에만 남긴다 (로그 쓰기 실패가 다시 오류 로그를 부르는 반복을 막는다).
+
+**수정 파일**
+
+- **신규**: `src/common/base/errorReport.ts`, `src/main/application/interfaces/errorLog.ts`, `src/main/infra/errorLog/errorLog.ts`, `src/main/application/useCases/errorLog/logRendererError.ts`, `src/main/controllers/errorLog.ts`, `src/renderer/infra/errorLog/errorLog.ts`
+- **수정**: `src/common/ipc/channels.ts`, `src/main/controllers/controller.ts`, `src/main/index.ts`, `src/main/infra/ipcMain/ipcMain.ts`, `src/renderer/index.tsx`
+- **테스트**: `tests/main/infra/errorLog/errorLog.spec.ts`, `tests/main/application/useCases/errorLog/logRendererError.spec.ts`, `tests/renderer/infra/errorLog/errorLog.spec.ts` (신규), `tests/main/controllers/controller.spec.ts`, `tests/main/infra/ipcMain/ipcMain.spec.ts` (수정)
+
 ## 부록: 참고 문서
 
 - `CLAUDE.md` — 이 저장소 구조·명령 가이드 (Claude Code용이지만 일반 참고용으로도 OK)

@@ -10,8 +10,21 @@ export interface Controller<TArgs extends unknown[] = unknown[], TRes = unknown>
   handle(event: IpcMainEvent, ...args: TArgs): Promise<TRes>;
 }
 
-export function registerControllers(ipcMain: IpcMain, controllers: Controller[]) {
+export type ControllerErrorListener = (channel: string, err: unknown) => void;
+
+/**
+ * Every handler passes through here, so this is the one place that reports handler errors.
+ * The error is still rethrown: the renderer's `invoke` rejects exactly as before.
+ */
+export function registerControllers(ipcMain: IpcMain, controllers: Controller[], onError: ControllerErrorListener) {
   for (const { channel, handle } of controllers) {
-    ipcMain.handle(channel, handle);
+    ipcMain.handle(channel, async (event, ...args) => {
+      try {
+        return await handle(event, ...args);
+      } catch (err) {
+        onError(channel, err);
+        throw err;
+      }
+    });
   }
 }

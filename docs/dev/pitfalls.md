@@ -562,6 +562,18 @@
 - 규칙: Codex에는 `-c mcp_servers.<이름>.default_tools_approval_mode="approve"`를 넘긴다. 쓰기 확인은 Freeter가 받으므로 자동 승인이 안전하다. `codex app-server`에서도 같은 설정이 필요하다 (thread의 `approvalPolicy: 'never'`). 셸은 `-c features.shell_tool=false -c features.unified_exec=false`로 끈다 (명령이 Freeter 확인 상자를 거치지 않으므로). thread의 `developerInstructions`로 Freeter 도구를 쓰라고 알린다. 없으면 빈 작업 폴더를 뒤지느라 Freeter 도구 턴이 18초 걸렸다 (2026-11-08 실측).
 - 근거: 2026-11-07 실측 (codex-cli 0.164.0), spec `docs/specs/2026-11-07-ai-infra-design.md`
 
+#### 오류 로그의 중복과 소음
+
+- 출처: `[fork #119]`
+- 증상: (회피) 같은 오류가 오류 로그에 두 번 들어가거나, 의미 없는 항목이 1분 20건 제한을 채운다.
+- 원인: React 19는 root에서 잡히지 않은 렌더 오류를 `window.reportError`로 알리고, 이것이 `window`의 `error` 이벤트를 일으킨다. 여기에 `onUncaughtError`까지 두면 같은 오류를 두 번 받는다.
+  실패한 `invoke`는 main의 `registerControllers`가 이미 기록하는데, 호출한 쪽이 `.catch`를 안 하면 renderer의 `unhandledrejection`으로 다시 온다. Chromium은 창이나 터미널 크기를 바꿀 때
+  Error 없이 "ResizeObserver loop ..." `error` 이벤트를 낸다.
+- 규칙: renderer root에는 `onCaughtError`만 둔다 (설정하면 React 기본 console 출력을 대체하므로 직접 `console.error`를 부른다). `logGlobalErrors`는 Error 없는 ResizeObserver 알림과
+  "Error invoking remote method"로 시작하는 reject를 건너뛴다. 단, main의 발신자 검증 실패나 등록되지 않은 채널로 생긴 reject도 같은 문구라 renderer 쪽에서는 기록되지 않는다 (검증 실패는 main
+  console에만 남는다). 건수 제한은 main과 renderer에 따로 둔다.
+- 근거: `src/renderer/index.tsx`, `src/renderer/infra/errorLog/errorLog.ts`, `src/main/infra/errorLog/errorLog.ts`
+
 ### webview와 Webpage 위젯
 
 #### webview 포커스 중의 키 입력

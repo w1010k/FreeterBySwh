@@ -97,6 +97,10 @@ import {createContextMenuControllers} from '@/controllers/contextMenu';
 import {registerControllers} from '@/controllers/controller';
 import {createDialogControllers} from '@/controllers/dialog';
 import {createDownloadControllers} from '@/controllers/download';
+import {createErrorLogControllers} from '@/controllers/errorLog';
+import {createErrorLog} from '@/infra/errorLog/errorLog';
+import {createLogRendererErrorUseCase} from '@/application/useCases/errorLog/logRendererError';
+import {toErrorReport} from '@common/base/errorReport';
 import {createFsControllers} from '@/controllers/fs';
 import {createGlobalShortcutControllers} from '@/controllers/globalShortcut';
 import {createIconControllers} from '@/controllers/icon';
@@ -293,6 +297,9 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     const ipcMainEventValidator = createIpcMainEventValidator(channelPrefix, hostFreeterApp, schemeFreeterFile);
     const ipcMain = createIpcMain(ipcMainEventValidator);
+    // Outside freeter-data, so Back Up Data does not copy it. An installed app has no DevTools and no visible
+    // console, so this file is the only record of an error a user hits.
+    const errorLog = createErrorLog(join(app.getPath('appData'), dataDirName, 'logs', 'error.log'));
 
     // Route downloads (app window + every webview partition) to a folder instead
     // of prompting each time. Created before any window/webview so its
@@ -644,8 +651,9 @@ if (!app.requestSingleInstanceLock()) {
       ...createOsActivityControllers({setOsMonitoringUseCase}),
       ...createAnalyticsControllers({openAnalyticsInBrowserUseCase}),
       ...createAiControllers({aiActionBridge, confirmAiActionUseCase}),
-      ...createPtyControllers({terminalHost, shells})
-    ])
+      ...createPtyControllers({terminalHost, shells}),
+      ...createErrorLogControllers({logRendererErrorUseCase: createLogRendererErrorUseCase({errorLog})}),
+    ], (channel, err) => errorLog.write('main', toErrorReport(`ipc ${channel}`, err)))
     const ptyInput = createPtyInputListener({terminalHost});
     ipcMain.on(ptyInput.channel, ptyInput.listener);
 

@@ -97,7 +97,7 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
 
 | 경로                           | 역할                                                                                                 |
 |--------------------------------|------------------------------------------------------------------------------------------------------|
-| `index.tsx`                    | `init()` 결과의 `<App />`를 `#app`에 렌더                                                            |
+| `index.tsx`                    | `init()` 결과의 `<App />`를 `#app`에 렌더. 전역 오류 수집과 시작 실패 화면 [fork #119]               |
 | `init.ts`                      | composition root (store, use case, UI 조립)                                                          |
 | `index.ejs`                    | HTML 템플릿과 CSP                                                                                    |
 | `base/`                        | 도메인 타입과 순수 함수 (entity, 위젯 레이아웃, `appConfig.ts`, 상태 형태 `state/`, 텔레메트리 계산) |
@@ -169,6 +169,11 @@ main과 renderer는 같은 레이어 규칙을 따른다 [upstream].
 4. main → renderer 알림 리스너 등록 (아래 IPC 절)
 5. `createUiHooks` (`useAppState`) → `createUI`: `{...stateHooks, ...useCases}`를 deps로 view-model 훅을 만들고 컴포넌트 팩토리에 넣어
    `App`을 조립
+
+`src/renderer/index.tsx`는 `init()` 전에 `logGlobalErrors(window)`로 `error`, `unhandledrejection`을 오류 로그로 보낸다
+(`src/renderer/infra/errorLog/errorLog.ts`). React 19는 root에서 잡히지 않은 렌더 오류를 `window.reportError`로 알리므로 이
+리스너가 받는다. 그래서 `onUncaughtError`는 두지 않는다 (두면 같은 오류가 두 번 기록된다). 오류 경계가 잡은 오류는 `onCaughtError`가
+console과 오류 로그 양쪽에 쓴다. 건너뛰는 이벤트는 pitfalls.md "오류 로그의 중복과 소음". `init()`이 reject하면 빈 창 대신 오류 메시지와 로그 위치를 `#app`에 그린다 [fork #119]
 
 renderer 기능을 추가할 때: use case 파일 작성 → `createUseCases`에서 생성하고 반환 객체에 추가 → 해당 view-model 훅 팩토리가 deps에서 꺼내 쓴다. 화면 기능
 지도는 [features-core.md](features-core.md)에 있다.
@@ -264,6 +269,9 @@ main은 `did-attach-webview`에서 guest마다 아래를 건다.
 - `createIpcMainEventValidator(channelPrefix, hostFreeterApp, schemeFreeterFile)` (`src/main/infra/ipcMain/ipcMainEventValidator.ts`): 채널
   접두사, `senderFrame` 존재, URL scheme이 `freeter-file:`이고 호스트가 `freeter-app`인지, 메인 프레임인지 검사한다 (scheme 검사는 2026-10-05 추가). 실패하면 `handle`은 reject한다 [upstream]. webview guest와 팝업
   창에는 preload가 없고 (Webpage 위젯은 webview preload 대신 `console-message`로 신호를 받는다), 검증기도 이들의 요청을 거부한다
+- `registerControllers` (`src/main/controllers/controller.ts`)는 모든 `handle`을 try/catch로 감싼다. handler가 실패하면
+  `onError` (`index.ts`: 오류 로그에 `[main] ipc <채널>`로 기록)를 부르고 같은 오류를 다시 던진다. 그래서 renderer의 `invoke`는 전처럼
+  reject한다. 인자는 기록하지 않는다 (경로, 클립보드 내용). 검증 실패 reject는 문자열이 아니라 `Error`다 [fork #119]
 - preload (`src/renderer/preload/index.ts`)는 `contextBridge.exposeInMainWorld('freeter', { getMainApiOnce })`만 노출한다.
   `getMainApiOnce`는 첫 호출에만 `MainApi`를 돌려준다. `src/renderer/infra/mainApi/mainApi.ts`가 모듈 로드 때 한 번 받아
   `electronIpcRenderer`로 export하고, 못 받으면 throw한다 [upstream]
@@ -393,6 +401,8 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 - `isDevMode` (`process.env.NODE_ENV !== 'production'`, `src/main/infra/processProvider/processProvider.ts`)는 renderer
   출처 (개발 서버 또는 빌드 파일)와 DevTools를 정한다. `app.isPackaged`는 데이터 폴더, 앱 이름, 창 제목 고정을 정한다. `yarn prod:run`은 production 빌드지만
   데이터는 `freeter-swh-dev`를 쓴다 [fork #80]
+- 오류 로그는 `appDataDir` 밖의 `<appData>/<데이터 폴더>/logs/error.log`다. 데이터 백업 (#108)에 섞이지 않는다. 1MB를 넘으면
+  `error.old.log`로 바뀌고 (이전 것은 덮어씀. 교체에 실패하면 1MB를 넘어도 계속 덧붙인다), 출처 (main, renderer)마다 1분에 20건을 넘는 항목은 버리고 개수만 다음 항목 앞에 적는다. 항목 머리 (어디서, 메시지)의 줄바꿈은 공백으로 바꾼다 [fork #119]
 - 메뉴 "Open Data Folder"는 `appDataDir`을 연다 (`useCases/shell/openAppDataDir.ts`) [fork #5]
 
 ### main 프로세스 기능 지도
@@ -423,6 +433,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 | translate            | Webpage 번역: 글자 목록을 Google 무료 엔드포인트 (`translate_a/t`)로 보내 한국어로 받는다. `net.fetch` (시스템 프록시), 100문장 또는 본문 40KB씩 동시에, 요청마다 15초 제한, 문장별 결과 5000개 메모리 캐시 [fork #104] | `infra/translateProvider/translateProvider.ts` | [fork #104] |
 | release              | 새 버전 확인: GitHub `releases/latest`의 `tag_name`을 읽는다 (`net.fetch`, 15초 제한). 설치본만 시작 10초 뒤와 하루마다 확인하고, 새 버전이면 OS 알림 (버전마다 한 번, appDataStorage `update-notified`)| `infra/releaseProvider/`, `useCases/update/checkForUpdate.ts`| [fork #106]|
 | appDataBackup        | 데이터 백업 (`app`, `shared`, `widgets`, `window` 복사 + 마지막에 `freeter-backup.json`)과 복원 (재시작 후 데이터를 읽기 전에 적용, 현재 데이터는 `freeter-data-before-restore <시각>`으로, 실패하면 되돌림)| `infra/appDataBackup/`, `useCases/appDataBackup/`, `controllers/appDataBackup.ts`| [fork #108]|
+| errorLog             | 오류 로그 파일 (`logs/error.log`). main은 IPC handler 오류를 `registerControllers`의 `onError`로, renderer는 `log-error` 채널로 보낸다 (형식 검사, 길이 제한). 쓰기는 순서대로, 실패해도 reject하지 않는다 | `infra/errorLog/errorLog.ts`, `useCases/errorLog/logRendererError.ts`, `controllers/errorLog.ts` | [fork #119] |
 | download             | 모든 session의 다운로드를 지정 폴더로 저장, 이름 충돌 시 ` (n)`                                                                                                             | `infra/downloads/downloadManager.ts` (`resolveUniqueSavePath`)                                                                                 | [fork #41]                      |
 | ai                   | AI 제어 서버 (named pipe/Unix 소켓, 줄 단위 JSON-RPC, 토큰), renderer로 요청 전달, 쓰기 확인 상자 (120초 abort, 한 번에 하나)                                                | `infra/aiControlServer/`, `application/ai/aiActionBridge.ts`, `useCases/ai/confirmAiAction.ts`, `controllers/ai.ts`, CLI는 `cli/`               | [fork #99]                      |
 | terminal (pty)       | 앱 안 터미널: node-pty로 셸 실행, 출력 16ms 묶음 전송 (조용하던 뒤 첫 조각은 바로), 터미널마다 화면 사본 (`@xterm/headless` + `addon-serialize`, 스크롤백 1000줄, 다시 붙을 때 그리기용; `infra/terminal/headlessMirror.ts`; 직렬화와 크기 변경은 앞선 출력의 해석이 끝난 뒤), 입력은 `send`로 받아 바로 셸에 씀 (`createPtyInputListener`). 셸 env에 AI 제어 endpoint와 설치본의 `freeter` 래퍼 폴더. 이 PC의 셸 목록은 처음 필요할 때 한 번 찾고 (`infra/terminal/detectShells.ts`; 앱 시작 뒤, PATH를 합친 뒤라서 사용자 PATH의 pwsh도 찾는다), Windows 기본 셸은 그 첫 항목 (PowerShell 7이 있으면 pwsh) | `application/terminal/terminalHost.ts`, `controllers/pty.ts`. node-pty는 지연 로딩 (`index.ts`)                                          | [fork #99]                      |

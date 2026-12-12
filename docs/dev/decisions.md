@@ -593,6 +593,19 @@
   `placeholder`로 되돌리기 (사용자가 쓴 값과 엔진 문구를 옮긴 값을 구분할 수 없다. 돌아오면 사용자가 다시 입력한다).
 - 근거: CHANGES #118, `src/renderer/widgets/web-query/{settings.tsx,widget.tsx,aiActions.ts}`
 
+#### D89. 오류 로그는 데이터 폴더 옆 파일, IPC 인자는 기록하지 않음
+
+- 상태: 유효
+- 출처: `[fork #119]`
+- 결정: main이 `<appData>/<데이터 폴더>/logs/error.log`에 쓴다 (`freeter-data`의 옆). main의 IPC handler 오류는 `registerControllers` 한 곳에서 감싸 기록하고 다시 던진다. renderer
+  오류는 `log-error` 채널로 보낸다. 기록은 채널 이름, 메시지, stack이고 IPC 인자는 넣지 않는다. 1MB에서 `error.old.log`로 교체하고, 출처 (main, renderer)마다 1분 20건으로 제한한다.
+- 이유: 설치본은 DevTools가 꺼져 있고 main console도 보이지 않아, 사용자 PC에서 난 오류를 나중에 확인할 방법이 없었다. `freeter-data` 안에 두면 데이터 백업 (D80)이 로그까지 복사한다.
+  인자에는 파일 경로, 클립보드, 메모 내용이 들어갈 수 있다. 한 곳에서 감싸면 controller 61개를 고치지 않아도 되고, 새 controller도 빠짐없이 덮인다.
+- 버린 대안: 위젯 오류 경계에 `componentDidCatch`만 추가 (React 19가 이미 console에 쓴다. 문제는 console만 있다는 점), `electron-log` 같은 의존성 (기록, 교체, 제한은 수십 줄이면 된다),
+  use case마다 decorator (IPC 진입점과 전역 리스너가 이미 모든 경로를 덮는다).
+- 한계: 오류 메시지 자체에 경로가 들어갈 수는 있다. 모듈을 불러오는 단계 (`init.ts`의 import)에서 난 실패는 전역 리스너를 달기 전이라 기록되지 않고 빈 창으로 남는다.
+- 근거: CHANGES #119, `src/main/controllers/controller.ts`, `src/main/infra/errorLog/errorLog.ts`, `src/renderer/index.tsx`
+
 #### D48. Spreadsheet 자체 수식 엔진
 
 - 상태: 폐기 (2026-11-10). Spreadsheet 위젯을 지웠다 (CHANGES #101). 아래는 기록이다.

@@ -218,6 +218,7 @@ Freeter는 자유 소프트웨어이며, [라이선스][license] 조건에 따�
 116. Terminal 액션 버튼 - 등록한 문자열을 셸에 입력하는 버튼 (Windows Terminal의 sendInput, Ctrl+C·Claude Code /clear 같은 프리셋 포함), 출력 전체 복사, 입력 잠금, 시작 폴더 열기, 시작 명령 다시 실행을 추가하고, Webpage처럼 버튼을 숨기거나 순서를 바꿈. *(2026-11-17)*
 117. Electron 45 - 지원이 끝난 Electron 42를 45로 올려 Webpage 위젯의 내장 Chromium이 156이 되고 보안 패치를 다시 받음. *(2026-11-20)*
 118. Web Query placeholder 지정 - 내장 엔진 줄에도 Placeholder 칸이 생겨 검색창 안내 문구를 직접 정하고, 비우면 "Search Google" 같은 자동 문구를 그대로 씀. *(2026-11-29)*
+119. 오류 로그 파일 - 앱에서 난 오류를 데이터 폴더 옆 `logs/error.log`에 남기고, 시작에 실패하면 빈 창 대신 오류 메시지를 보여 줌. *(2026-12-11)*
 
 부가적으로 OS 노출 라벨 (트레이 툴팁, 윈도우 타이틀, 앱 메뉴, About 모달 등)은 **AceDeck**으로 표시해서 원본과 혼동되지 않게 했습니다 (#112 이전에는 Freeter-SWH).
 

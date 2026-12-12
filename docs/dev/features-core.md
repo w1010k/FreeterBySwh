@@ -764,6 +764,12 @@
 - `runAiRequestUseCase`: `actions.list`는 로딩 중에도 답한다. `actions.run`은 로딩 중 `not_ready`, 없는 id는 `unknown_action`, 검증 실패는 `invalid_input` (확인 없이), 거절은 `denied`, 예외는 `failed`.
 - 새 작업 추가: 작업 파일에 `AiAction`을 더하고 테스트를 `tests/renderer/application/useCases/ai/actions/`에 둔다. 호출하는 use case가 자체 대화상자를 띄우지 않는지 확인한다 (pitfalls.md).
 
+### 오류 로그와 시작 실패 화면 [fork #119]
+
+- `src/renderer/index.tsx`는 `init()` 전에 `logGlobalErrors(window)`를 부르고, `createRoot`에 `onCaughtError` (위젯 오류 경계가 잡은 오류)를 둔다. 모두 `log-error` 채널로 main의 오류 로그에 간다. 형식, 위치, 제한은 overview.md "디스크 경로"와 decisions.md D89.
+- `init()`이 reject하면 `#app`을 "AceDeck could not start." 문구, 오류 메시지, 로그 위치 ("Open Data Folder"가 여는 폴더의 한 단계 위 `logs/error.log`)로 바꾼다. import 단계의 실패는 이 화면을 거치지 않는다.
+- 건너뛰는 이벤트와 중복 기록은 (pitfalls: 오류 로그의 중복과 소음).
+
 ### 저장·복제 실패 처리 [fork #97]
 
 - `init.ts`는 앱 상태의 읽기·저장 실패를 각각 최초 1회 대화상자로 알린다. 상태 읽기·백업 실패 때 기본 화면은 표시하되 저장을 차단한다. 저장 실패는 최신 값 보존과 제한 재시도로 처리한다 (overview의 저장소 계층).

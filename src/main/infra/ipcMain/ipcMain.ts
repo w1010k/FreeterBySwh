@@ -62,7 +62,7 @@ export function createIpcMain(ipcMainEventValidator: IpcMainEventValidator): Ipc
           return listener(event, ...args);
         }
 
-        return Promise.reject(`IpcMain.handle(): Invalid channel '${channel}' or sender.`);
+        return Promise.reject(new Error(`IpcMain.handle(): Invalid channel '${channel}' or sender.`));
       });
     },
 

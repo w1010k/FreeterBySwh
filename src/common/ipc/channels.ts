@@ -7,6 +7,7 @@ import { AiOrigin, AiRpcRequest, AiRpcResult } from '@common/ai/protocol';
 import { MenuItemsIpc } from '@common/base/menu';
 import { ProcessInfo } from '@common/base/process';
 import { FsDirEntry, FsSearchOptions, FsSearchResult, ReadDirOptions } from '@common/base/fs';
+import { ErrorReport } from '@common/base/errorReport';
 import { SystemStats } from '@common/base/systemStats';
 import { TelemetryEntitiesSnapshot } from '@common/base/telemetry';
 import { makeIpcChannelName } from '@common/ipc/ipc';
@@ -341,3 +342,8 @@ export type IpcPtyTitleArgs = [terminalId: string, title: string];
 export const ipcPtyExitChannel = makeIpcChannelName('pty-exit');
 export type IpcPtyExitArgs = [terminalId: string, exitCode: number];
 
+
+/** Renderer errors for the main error log (`<appData>/<data dir>/logs/error.log`). */
+export const ipcLogErrorChannel = makeIpcChannelName('log-error');
+export type IpcLogErrorArgs = [report: ErrorReport];
+export type IpcLogErrorRes = void;

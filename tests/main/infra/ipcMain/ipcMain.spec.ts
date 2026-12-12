@@ -216,7 +216,7 @@ describe('IpcMain', () => {
         const wrappedListener = (<jest.Mock>electronIpcMain.handle).mock.calls[0][1];
         const event = fixtureElectronIpcMainEvent();
 
-        await expect(wrappedListener(event, 123)).rejects.toMatch(/handle()/);
+        await expect(wrappedListener(event, 123)).rejects.toThrow(/handle()/);
 
         expect(listener).toHaveBeenCalledTimes(0);
       });
