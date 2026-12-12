@@ -23,7 +23,7 @@ jest.mock('tiny-markdown-editor', () => {
       document.body.appendChild(this.e);
       Editor.last = this;
     }
-    addEventListener() { /* no-op for tests */ }
+    addEventListener() { }
     setContent(c: string) { this.content = c; }
     getContent() { return this.content; }
     destroy = jest.fn(() => this.e.remove());

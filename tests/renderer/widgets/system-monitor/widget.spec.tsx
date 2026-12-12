@@ -73,7 +73,7 @@ describe('System Monitor Widget', () => {
     setupWidgetSut(widgetType, {} as Settings, { mockWidgetApi: { systemStats: { getStats } } });
 
     await waitFor(() => expect(screen.getByText('42%')).toBeInTheDocument());
-    await act(async () => { /* let getBattery() resolve before asserting absence */ });
+    await act(async () => { });
     expect(screen.queryByText('Battery')).not.toBeInTheDocument();
   });
 });

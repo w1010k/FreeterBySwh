@@ -227,7 +227,6 @@ export function createWidgetLayoutViewModelHook({
     }, [])
 
     const onDragEnter = useCallback((_evt: DragEvent<HTMLDivElement>) => {
-      // do nothing
     }, [])
 
     const onDragLeave = useCallback((_evt: DragEvent<HTMLDivElement>) => {

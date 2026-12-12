@@ -45,7 +45,7 @@ function useBattery(): BatteryState | null {
       mgr = m;
       batteryEvents.forEach(e => m.addEventListener(e, update));
       update();
-    }).catch(() => { /* API refused: leave the battery row hidden */ });
+    }).catch(() => { });
     return () => {
       cancelled = true;
       batteryEvents.forEach(e => mgr?.removeEventListener(e, update));
