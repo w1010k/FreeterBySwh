@@ -105,10 +105,6 @@ export function createAppComponent({
         <div className={styles['main-screen']}
              data-testid="main-screen" {...{inert: hasModalScreens ? true : undefined}}>
           {hasTopBar && <TopBar/>}
-          {/* One tree for every bar position: only the flex direction changes
-              (CSS), so switching positions never remounts the Worktable and its
-              webview widgets don't reload. Children keep fixed slots (the
-              resizer slot is `false` when unused) for the same reason. */}
           <div className={clsx(styles['body-layout'], styles[`is-${workflowBarPos}`])}>
             <WorkflowSwitcher/>
             {isSide && editMode && <div

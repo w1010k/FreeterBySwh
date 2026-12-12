@@ -411,7 +411,6 @@ export function AnalyticsPage() {
 
           <section>
             <h2>집중·방해 패턴</h2>
-            {/* The cells show values by shade (and title) only: the image name says the busiest hours in words. */}
             <div className={styles['heatmap']} role="img" aria-label={heatmapSummary(f.perHourMs, hourRates)}>
               <span className={styles['heat-head']}>사용</span>
               {f.perHourMs.map((ms, h) => (

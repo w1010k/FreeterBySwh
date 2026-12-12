@@ -21,7 +21,7 @@ const textColors = ['foreground', 'red', 'green', 'yellow', 'blue', 'magenta', '
 describe('terminal themes', () => {
   it.each([
     ['dark', [...textColors, 'white', 'brightWhite']],
-    ['light', [...textColors, 'black']], // white on light is a background color; minimumContrastRatio covers text on it
+    ['light', [...textColors, 'black']],
   ] as const)('%s: every color programs write text in has 4.5:1 or more on the background', (id, keys) => {
     const theme = terminalThemes[id];
     const failing = keys

@@ -81,9 +81,6 @@ export function mergeAppStateWithPersistentAppState(
     entities: {
       ...appState.entities,
       ...persistentAppState.entities,
-      // widgets: mapEntityCollection(persistentAppState.entities.widgets, persistentWidget => ({
-      //   ...persistentWidget,
-      // }))
     },
     ui: {
       ...appState.ui,

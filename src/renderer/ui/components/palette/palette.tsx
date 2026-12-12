@@ -75,11 +75,6 @@ export function createPaletteComponent({
           dropUp && styles['drop-up'],
         )}
       >
-        {/* The sections are CSS hover/focus dropdowns; the spans are their
-            triggers (focus also opens them: see the :focus rules in scss).
-            Each trigger comes right before its section, so Tab goes from it
-            into the open section (search, items) before the next trigger.
-            Escape closes an open one by taking the focus out of it. */}
         <span className={clsx(styles['palette-tab'], styles['palette-tab-add'])} tabIndex={0} role="button" onKeyDown={enterSection}
               aria-haspopup="true">Add Widget</span>
         <div

@@ -83,8 +83,6 @@ export function createWorkflowSwitcherComponent({
 
     const compPalette =
       <div className={clsx(styles['workflow-switcher-bar-section'], styles['workflow-switcher-bar-palette-section'])}>
-        {/* Open upward when there's no room below: a bottom bar, or the palette
-            sitting after the tab list, i.e. at the foot of a side bar. */}
         <Palette pos={PalettePropsPos.TabBar} dropUp={workflowBarPos === 'bottom' || (isVertical && showPaletteRight)}/>
       </div>
 

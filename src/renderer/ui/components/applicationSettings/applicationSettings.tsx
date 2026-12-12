@@ -167,8 +167,6 @@ export function createApplicationSettingsComponent({
                     desc='Applies while the Top Bar is shown (View > Appearance).'
                     sub
                   >
-                    {/* One choice for two settings: Off keeps the side, so turning the merge back on restores it. A side
-                        other than 'left' shows as 'right', as the bar draws it (a hand-edited or unknown saved value). */}
                     <select id="merge-top-bar" aria-describedby={descId('merge-top-bar')}
                             value={appConfig.mergeTopBar ? (appConfig.mergedTopBarSide === 'left' ? 'left' : 'right') : 'off'}
                             onChange={e => updateSettings(e.target.value === 'off'

@@ -24,7 +24,6 @@ export const SettingBlock = ({
     >
       {title}
     </label>
-    {/* After the label, not in it: inside, its help text would join the name of the control the label names. */}
     {moreInfo && <MoreInfo info={moreInfo} className={styles['more-info']}/>}
     <div>
       { children }

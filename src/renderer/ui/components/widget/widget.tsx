@@ -54,7 +54,6 @@ export function createWidgetComponent({
     if (!WidgetComp) {
       return <div>
         <div>Unknown widget type</div>
-        {/* Removed widget types land here (docs/GUIDE.md); deleting is the way out. */}
         {editMode
           ? <ActionBar actionBarItems={actionBarItems} ariaLabel={`${label} actions`}></ActionBar>
           : <div>This widget type is no longer available. Turn on Edit Mode to delete it.</div>}
@@ -102,7 +101,6 @@ export function createWidgetComponent({
                     } : undefined}
                     aria-keyshortcuts={onClose ? 'Delete' : undefined}
                   >
-                    {/* While loading, a spinner takes the favicon's slot (browser-tab convention). */}
                     {tab.loading
                       ? <span className={styles['widget-header-tab-spinner']} role="progressbar" aria-label="Loading"></span>
                       : tab.icon && <img className={styles['widget-header-tab-icon']} src={tab.icon} alt="" />}
@@ -151,7 +149,6 @@ export function createWidgetComponent({
         ></ActionBar>
       </div>
       <div className={styles['widget-body']} data-widget-context="" {...{ inert: editMode ? true : undefined }}>
-        {/* A crash in one widget must not take down the others. */}
         <WidgetErrorBoundary resetKey={widget.settings}>
           <WidgetComp id={widget.id} env={env} settings={widget.settings} widgetApi={widgetApi} sharedState={sharedState}></WidgetComp>
         </WidgetErrorBoundary>
