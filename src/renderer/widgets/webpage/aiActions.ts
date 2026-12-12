@@ -22,14 +22,12 @@ const navigate: WidgetAiAction<{ url: string }> = {
   name: 'navigate',
   description: 'Open an http(s) URL in the widget\'s embedded page.',
   kind: 'write',
-  // A URL can carry what the agent read (notes, to-dos) to any site.
   alwaysConfirm: true,
   properties: { url: { type: 'string', format: 'uri' } },
   required: ['url'],
   parse: (input) => (isWebUrl(input.url) ? { url: input.url } : undefined),
   describe: ({ url }, widgetName) => `Open ${url} in webpage widget "${widgetName}"`,
   run: ({ api }, { url }) => {
-    // The widget already exposes openUrl for other widgets (Web Query).
     if (typeof api.openUrl !== 'function') {
       return { ok: false, code: 'not_ready', message: 'The page is not ready' };
     }

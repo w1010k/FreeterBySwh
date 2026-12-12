@@ -28,7 +28,6 @@ const urlTwitter = 'https://twitter.com/FreeterApp';
 const urlCommunity = 'https://community.freeter.io';
 const urlFeatureRequests = 'https://community.freeter.io/category/6/feature-requests';
 const urlBugReports = 'https://community.freeter.io/category/7/bug-reports';
-// This app's own releases: downloads and what changed in each version.
 const urlReleases = 'https://github.com/w1010k/FreeterBySwh/releases';
 
 type Deps = {
@@ -93,7 +92,6 @@ export function createInitAppMenuUseCase({
 
   const itemBackUpData: MenuItem = {
     doAction: async () => {
-      // Best effort: the writes are sent before the backup request, but are not awaited.
       flushAppData();
       await appDataBackupProvider.backUp();
     },
@@ -320,7 +318,6 @@ export function createInitAppMenuUseCase({
   const menuHelp: MenuItem = {
     label: '&Help',
     submenu: [
-      // This app first, then the links that go to the original Freeter.
       itemReleases,
       itemSeparator,
       itemTwitter,
@@ -389,7 +386,6 @@ export function createInitAppMenuUseCase({
           )
         ];
         appMenu.setMenu(menus);
-        // The app's own menu bar (TitleBar) shows these names and opens the menu by its index.
         const labels = menus.map(m => m.label ?? '');
         const state = appStore.get();
         if (labels.join('\n') !== state.ui.appMenuLabels.join('\n')) {

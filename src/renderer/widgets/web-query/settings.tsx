@@ -115,8 +115,6 @@ function genEntryId(): string {
 
 type RawEntry = Partial<QueryEntry> & Record<string, unknown>;
 
-// Normalize a single (possibly legacy/partial) entry, applying the same
-// engine/descr/url rules the widget used to apply to its single config.
 function normalizeEntry(raw: RawEntry | undefined, mode: SettingsMode): QueryEntry {
   const src: RawEntry = raw || {};
   const id = typeof src.id === 'string' && src.id !== '' ? src.id : genEntryId();
@@ -129,7 +127,6 @@ function normalizeEntry(raw: RawEntry | undefined, mode: SettingsMode): QueryEnt
         const placeholder = typeof src.placeholder === 'string' ? src.placeholder : '';
         return { id, engine: engineObj.id, descr: '', url: '', query, placeholder };
       }
-      // custom engine
       return {
         id,
         engine: '',
@@ -139,11 +136,9 @@ function normalizeEntry(raw: RawEntry | undefined, mode: SettingsMode): QueryEnt
         placeholder: ''
       };
     }
-    // engine missing / non-string -> fall back to the default engine
     return { id, engine: defaultEngine.id, descr: '', url: '', query, placeholder: '' };
   }
 
-  // Webpages mode
   return {
     id,
     engine: '',
@@ -170,7 +165,6 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
     typeof settings.url === 'string' ||
     typeof settings.query === 'string'
   ) {
-    // Legacy single-config shape — wrap it as the first (and only) entry.
     rawEntries = [{
       engine: settings.engine,
       descr: settings.descr,
@@ -193,8 +187,6 @@ function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponen
   function updMode(newModeId: string) {
     const val = Number.parseInt(newModeId);
     const mode = isSettingsMode(val) ? val : SettingsMode.Browser;
-    // When switching to Webpages mode, carry each entry's placeholder (the user's, else the engine description) so
-    // the query field still shows a meaningful placeholder (mirrors old behavior).
     const entries = mode === SettingsMode.Webpages
       ? settings.entries.map(e => ({
           ...e,
@@ -220,7 +212,6 @@ function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponen
       return;
     }
     if (newEngineId === '') {
-      // Switching to Custom: seed descr/url from the engine being left behind (descr: the user's placeholder first).
       const curEngineObj = enginesById[entry.engine];
       updEntry(id, curEngineObj
         ? { engine: '', descr: entry.placeholder.trim() || curEngineObj.descr, url: curEngineObj.url, placeholder: '' }

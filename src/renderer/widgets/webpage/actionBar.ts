@@ -11,8 +11,6 @@ import type { CustomActionSettings } from './settings';
 import { ActionBarLayout, applyActionBarLayout } from '@/widgets/actionLayout';
 import { BuiltinActionInfo, customActionBarItems } from '@/widgets/customActions';
 
-// The buttons the Actions setting lists, in the action bar's default order. Custom actions go
-// between the two lists. Keep the ids in step with createActionBarItems (a test checks it).
 export const builtinActionsBeforeCustom: readonly BuiltinActionInfo[] = [
   { id: 'HOME', label: labelGoHome },
   { id: 'BACK', label: labelGoBack },
@@ -37,8 +35,6 @@ export function createActionBarItems(
   autoReload: number,
   autoReloadStopped: boolean,
   setAutoReloadStopped: (val: boolean) => void,
-  // Optional capabilities wired by the widget component. When omitted (e.g. in
-  // unit tests of the core buttons) the corresponding button is not rendered.
   audioMuted = false,
   onToggleMute?: () => void,
   onFind?: () => void,
@@ -51,11 +47,6 @@ export function createActionBarItems(
     return []
   }
 
-  // Append the bound keyboard shortcut to each button's hover tooltip so the
-  // action bar doubles as a shortcut cheat-sheet. Only buttons that actually
-  // have a binding get a hint (Reload / Copy / Auto-reload have none). The
-  // modifier follows the OS: Cmd on macOS, Ctrl elsewhere. Arrows match what
-  // browsers show.
   const { isMac } = widgetApi.process.getProcessInfo();
   const mod = isMac ? 'Cmd' : 'Ctrl';
   const withKeys = (label: string, keys: string) => `${label} (${keys})`;
@@ -66,10 +57,6 @@ export function createActionBarItems(
       icon: reloadSvg,
       id: 'RELOAD',
       title: withKeys(labelReload, `F5 · ${mod}+R`),
-      // Manual reload from the action bar also resets zoom to 100%, so a
-      // quick reload doubles as "start fresh". Auto-reload interval and the
-      // context menu's Reload keep their zoom level on purpose: the former
-      // would be annoying mid-session, the latter is the "surgical" path.
       doAction: async () => {
         zoomReset(elWebview);
         reload(elWebview);
@@ -134,13 +121,10 @@ export function createActionBarItems(
       enabled: true,
       icon: translateSvg,
       id: 'TRANSLATE',
-      // A toggle button: the pressed style shows the state, so the name stays the same (a name that flips with
-      // aria-pressed reads backwards to screen readers). The context menu, which has no pressed state, switches labels.
       title: labelTranslatePage,
       pressed: translated,
       doAction: async () => onToggleTranslate()
     }] : []),
-    // Bookmarklet-style user actions: run a JS snippet on the current page.
     ...customActionBarItems(customActions, 'js', {
       icon: runScriptSvg,
       skip: js => js.trim() === '',

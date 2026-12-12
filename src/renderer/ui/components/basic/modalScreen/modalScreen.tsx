@@ -29,7 +29,6 @@ export const ModalScreen = ({
 }: ModalScreenProps) => {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
-  // The screen's content can mount a render after its layer (it waits for its data), so it takes the focus itself too.
   useEffect(() => {
     const el = ref.current;
     if (el && !el.closest('[inert]') && !el.contains(document.activeElement)) {
@@ -37,10 +36,6 @@ export const ModalScreen = ({
     }
   }, []);
 
-  // On the window, not this element: Escape works even when the focus fell to the body (a focused field unmounted).
-  // Only the top screen answers (the others are inside an inert wrapper). A field that handles Escape itself calls
-  // preventDefault; Escape that ends an IME composition is not for the dialog; a held key (auto-repeat) does not go on
-  // to close the screen below. Not inside a <webview> (a widget preview): its keys do not reach this window.
   const escape = useEffectEvent((e: KeyboardEvent) => {
     if (onEscape) {
       e.preventDefault();

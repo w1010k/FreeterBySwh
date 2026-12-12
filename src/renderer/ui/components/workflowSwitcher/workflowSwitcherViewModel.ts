@@ -178,7 +178,6 @@ export function createWorkflowSwitcherViewModelHook({
 
   const contextMenuItemsViewMode: MenuItems = [];
 
-  // Moving a tab without dragging it (keyboard: the context menu key), in Edit Mode as dragging. Up and down on a side bar.
   const createMoveMenuItems = (projectId: EntityId, workflowIds: ReadonlyArray<EntityId>, id: EntityId, vertical: boolean): MenuItems => {
     const idx = workflowIds.indexOf(id);
     return [{
@@ -268,15 +267,11 @@ export function createWorkflowSwitcherViewModelHook({
       const workflowIds = state.entities.projects[currentProjectId]?.workflowIds;
       const currentWorkflowId = state.entities.projects[currentProjectId]?.currentWorkflowId;
       const dndTargetListItemId = state.ui.dragDrop.over?.workflowSwitcher?.workflowId;
-      // Booleans, not the drag/resize objects or the workflow entity: those are
-      // replaced on every resize grid step and every layout commit, and the tab
-      // bar only needs to know whether they exist.
       const dontShowActionBar = !!state.ui.worktable.resizingItem || !!state.ui.dragDrop.from;
       const copiedWorkflowsEntitites = state.ui.copy.workflows.entities;
       const copiedWorkflowsList = state.ui.copy.workflows.list;
       const hasCurrentWorkflow = !!state.entities.workflows[currentWorkflowId || ''];
       const topBarIsMerged = isTopBarMerged(state.ui);
-      // Without a Top Bar row (hidden, or merged into this bar), this bar takes what that row would show.
       const topBarHasOwnRow = state.ui.topBar && !topBarIsMerged;
       const shelfHasItems = state.ui.shelf.widgetList.length > 0;
       const shelfOnLeft = state.ui.appConfig.mergedTopBarSide === 'left';
@@ -304,14 +299,8 @@ export function createWorkflowSwitcherViewModelHook({
         workflowBarWidth,
       }
     })
-    // The merged Top Bar on the left: its shelf (and its Project Switcher and Edit Toggle) go left, the tabs to the
-    // right end of the bar.
     const topBarOnLeft = topBarIsMerged && shelfOnLeft;
 
-    // Memoize like the sibling view models (palette/projectManager/appManager):
-    // mapIdListToEntityList allocates a new array, and copiedWorkflows is a dep of
-    // the action-bar and context-menu useMemos below — recomputing it every render
-    // would defeat their memoization.
     const copiedWorkflows = useMemo(
       () => mapIdListToEntityList(copiedWorkflowsEntitites, copiedWorkflowsList),
       [copiedWorkflowsEntitites, copiedWorkflowsList]
@@ -386,8 +375,6 @@ export function createWorkflowSwitcherViewModelHook({
     }, [doDragOver])
 
     const onDrop = useCallback((evt: DragEvent<HTMLElement>) => {
-      // With the tabs at the right end, the free part of the list is before them: a drop there puts the tab first.
-      // Elsewhere (after the tabs) it goes last.
       const firstTab = topBarOnLeft ? evt.currentTarget.querySelector('[role="tab"]') : null;
       const beforeTabs = !!firstTab && evt.clientX < firstTab.getBoundingClientRect().left;
       dropOnWorkflowSwitcherUseCase(currentProjectId, beforeTabs ? workflowIds?.[0] ?? null : null);
@@ -435,9 +422,6 @@ export function createWorkflowSwitcherViewModelHook({
       showContextMenuUseCase(contextMenuItems);
     }, [copiedWorkflows, isEditMode, currentProjectId, workflowIds, workflowBarPos])
 
-    // The Top Bar positions when the Top Bar is merged into this bar: the Project Switcher goes to the side of the
-    // shelf (the right end, or the left with the shelf); the Edit Toggle (and the palette with it) stays at the right
-    // end either way.
     const showPrjSwitcherLeft = prjSwitcherPos === ProjectSwitcherPos.TabBarLeft
       || (topBarOnLeft && prjSwitcherPos === ProjectSwitcherPos.TopBar);
     const showPrjSwitcherRight = prjSwitcherPos === ProjectSwitcherPos.TabBarRight
@@ -479,9 +463,7 @@ export function createWorkflowSwitcherViewModelHook({
       showPrjSwitcherRight,
       showEditToggleLeft,
       showEditToggleRight,
-      // An empty shelf is drawn only in Edit Mode (as a drop area): otherwise its zero-width section leaves a stray divider.
       showShelf: topBarIsMerged && (shelfHasItems || isEditMode),
-      // Also while an empty shelf is hidden: the tabs then keep their place at the right end.
       shelfOnLeft: topBarOnLeft,
       workflowBarPos,
       workflowBarWidth,

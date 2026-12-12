@@ -50,7 +50,6 @@ export function createAppViewModelHook({
       state.ui.modalScreens.order,
       state.ui.appConfig.uiTheme,
       state.ui.systemThemeKind,
-      // Merged into the workflow bar: the bar draws the shelf, so the Top Bar row is not rendered.
       state.ui.topBar && !isTopBarMerged(state.ui),
       state.ui.appConfig.workflowBarPos,
       state.ui.appConfig.workflowBarWidth

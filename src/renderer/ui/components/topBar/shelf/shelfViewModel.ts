@@ -113,7 +113,6 @@ export function createShelfViewModelHook({
   }, {
     type: 'separator'
   }, {
-    // Moving an item without dragging it (keyboard: the context menu key).
     enabled: idx > 0,
     label: 'Move Left',
     doAction: async () => moveShelfItemUseCase(id, -1)

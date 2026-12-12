@@ -10,7 +10,6 @@ export const commanderAiActions: WidgetAiAction[] = [createTriggerAiAction({
   name: 'runCommands',
   description: 'Run the widget\'s commands in a terminal (same as clicking it).',
   apiKey: 'runCommands',
-  // Every command is shown: the user is approving exactly what will run.
   describe: (widgetName, settings) => {
     const s = settings as { cmds?: unknown; cwd?: unknown } | undefined;
     const cwd = typeof s?.cwd === 'string' && s.cwd !== '' ? ` (in ${s.cwd})` : '';

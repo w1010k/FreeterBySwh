@@ -26,9 +26,6 @@ type Deps = {
  * in the composition root and shared with the widget API (for activity events).
  */
 export function startTelemetry({ appStore, collector }: Deps) {
-  // Track the current project/workflow via the store — this captures every code
-  // path that changes them (switch, close, delete, project switch), not just the
-  // explicit switch use cases.
   appStore.subscribe(
     state => {
       const prjId = state.ui.projectSwitcher.currentProjectId;
@@ -39,14 +36,12 @@ export function startTelemetry({ appStore, collector }: Deps) {
     { fireImmediately: true }
   );
 
-  // OS-wide activity (foreground app/window + power/idle) from the main process.
   electronIpcRenderer.on(ipcOsActivityEventChannel, (event: IpcOsActivityEventArgs[0]) => {
     if (event && (event.type === 'os_window' || event.type === 'system_event')) {
       collector.recordActivity(event.type, { text: event.text, detail: event.detail, durationMs: event.durationMs });
     }
   });
 
-  // Start/stop OS monitoring in main to match the live consent setting.
   const applyOsMonitoring = (enabled: boolean) => {
     collector.syncConsent();
     setOsMonitoring(enabled);
@@ -57,7 +52,6 @@ export function startTelemetry({ appStore, collector }: Deps) {
     enabled => applyOsMonitoring(enabled)
   );
 
-  // App foreground/background from the main process.
   electronIpcRenderer.on(ipcAppFocusChangedChannel, (focused) => {
     if (focused) {
       collector.onAppFocus();
@@ -67,13 +61,10 @@ export function startTelemetry({ appStore, collector }: Deps) {
     }
   });
 
-  // Seed the initial focus state (main's 'focus' event may not fire if the
-  // window is already focused at startup).
   if (typeof document !== 'undefined' && document.hasFocus()) {
     collector.onAppFocus();
   }
 
-  // User activity. Keystrokes count toward keystroke totals (count only).
   let lastMouseMove = 0;
   window.addEventListener('keydown', () => collector.onActivity(true), { capture: true });
   window.addEventListener('mousedown', () => collector.onActivity(false), { capture: true });
@@ -86,8 +77,6 @@ export function startTelemetry({ appStore, collector }: Deps) {
     }
   }, { capture: true, passive: true });
 
-  // visibilitychange as a backup for app focus (minimize, OS switching). The
-  // collector's focus/blur guards make redundant signals idempotent.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
       collector.onAppBlur();

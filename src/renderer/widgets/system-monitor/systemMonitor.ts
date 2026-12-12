@@ -16,7 +16,7 @@ export function formatBytes(bytes: number): string {
     v /= 1024;
     i += 1;
   }
-  const decimals = i >= 3 ? 1 : 0; // 1 decimal for GB/TB, whole numbers below
+  const decimals = i >= 3 ? 1 : 0;
   return `${v.toFixed(decimals)} ${units[i]}`;
 }
 

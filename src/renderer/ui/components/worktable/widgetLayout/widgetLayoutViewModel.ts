@@ -135,7 +135,6 @@ export function createWidgetLayoutViewModelHook({
 
     const [draggedLayoutItem, setDraggedLayoutItem] = useState<DraggedLayoutItem | null>(null);
 
-    // can drop here if dragged from a supported dnd source
     const dndIsDropArea = dndDraggingFrom?.palette || dndDraggingFrom?.topBarList || dndDraggingFrom?.worktableLayout;
 
     const viewLayoutItems = useMemo(() => {
@@ -216,7 +215,6 @@ export function createWidgetLayoutViewModelHook({
         size: { w, h }
       })
 
-      // Timeout to update the element after setDragImage executes
       const sizePx = { wPx: Math.round(thisRect.width), hPx: Math.round(thisRect.height) };
       setTimeout(() => {
         dragWidgetFromWorktableLayoutUseCase(workflowId, item.widgetId, item.id, sizePx);

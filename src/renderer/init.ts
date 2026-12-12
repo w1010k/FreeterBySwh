@@ -219,7 +219,6 @@ function prepareDataStorageForRenderer(dataStorage: DataStorage) {
   return withJson(storage);
 }
 
-// Follows the OS light/dark mode (Electron's nativeTheme, 'system' by default) for the 'system' Theme setting.
 const darkSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
 const osThemeKind = (dark: boolean): UiThemeKind => (dark ? 'dark' : 'light');
 
@@ -227,7 +226,6 @@ function createStore() {
   const { promise: appStoreReady, resolve } = Promise.withResolvers<boolean>();
 
   const firstRunState = createAppState();
-  // The OS light/dark mode at start, so the 'system' Theme setting shows the right theme from the first paint.
   firstRunState.ui.systemThemeKind = osThemeKind(darkSchemeQuery.matches);
 
   const appState = entityStateActions.widgetTypes.setAll(firstRunState, registry.getWidgetTypes());
@@ -241,9 +239,6 @@ function createStore() {
     resolve(true);
   });
 
-  // Sends the pending (debounced) app state and widget data saves now. Best-effort: the saves are dispatched over IPC
-  // and not awaited. Used before the window unloads (shrinks the loss window from the debounce delay, ~5s, to the
-  // unload moment) and before a backup.
   const flushAppData = () => {
     appStore.flush();
     widgetStorageFlushers.forEach(flush => flush());
@@ -271,8 +266,6 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const openWidgetSettingsUseCase = createOpenWidgetSettingsUseCase(deps);
   const closeWidgetSettingsUseCase = createCloseWidgetSettingsUseCase(deps);
   const saveWidgetSettingsUseCase = createSaveWidgetSettingsUseCase(deps);
-  // `getWidgetSettingsApiUseCase` depends on the shared-data-key delete use
-  // case which needs the storage managers; both are created further below.
   const updateWidgetCoreSettingsUseCase = createUpdateWidgetCoreSettingsUseCase(deps);
 
   const resizeLayoutItemUseCase = createResizeLayoutItemUseCase(deps);
@@ -383,9 +376,6 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const translateProvider = createTranslateProvider();
   const ptyProvider = createPtyProvider();
 
-  // Local usage telemetry collector — created here in the composition root so it
-  // is shared by both the app-level listeners (startTelemetry) and the per-widget
-  // activity API (logTelemetryActivityUseCase → widgetApi.logActivity).
   const telemetryStorage = withJson(createTelemetryDataStorage());
   const telemetryCollector = createTelemetryCollector({
     now: () => Date.now(),
@@ -488,10 +478,6 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const updateApplicationSettingsUseCase = createUpdateApplicationSettingsUseCase(deps);
   const setWorkflowBarWidthUseCase = createSetWorkflowBarWidthUseCase(deps);
 
-  // Local usage telemetry: View → Analytics opens the report in the default
-  // browser (served by main), which reads, exports and deletes the data itself.
-  // (The collector + logTelemetryActivityUseCase are created earlier, above the
-  // widget API, since the widget API depends on activity logging.)
   const getTelemetryEntitiesUseCase = createGetTelemetryEntitiesUseCase(deps);
   const openAnalyticsUseCase = createOpenAnalyticsUseCase({
     ...deps,
@@ -506,7 +492,6 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     clickAppMenuItemUseCase
   });
   const popupAppMenuUseCase = createPopupAppMenuUseCase({ appMenu: appMenuProvider });
-  // Main decides (main infra/browserWindow/appTitleBar.ts): the app draws its own title bar (TitleBar).
   const { hasAppTitleBar } = processProvider.getProcessInfo();
   const windowTitle = processProvider.getProcessInfo().appName;
   const setTitleBarColorsUseCase = createSetTitleBarColorsUseCase({ appMenu: appMenuProvider });
@@ -914,27 +899,19 @@ export async function init() {
     initTrayMenuUseCase();
     initMemSaverUseCase();
     initWidgetDeleteHooksUseCase();
-    // After the load: the store ignores changes before it. The start value is set in createStore.
     darkSchemeQuery.addEventListener('change', e => setSystemThemeKindUseCase(osThemeKind(e.matches)));
     setSystemThemeKindUseCase(osThemeKind(darkSchemeQuery.matches));
-    // Local usage telemetry (gated on user consent inside the collector).
     startTelemetry({ appStore: store.appStore, collector: useCases.telemetryCollector });
   })
 
-  // Ctrl+Tab / Ctrl+Shift+Tab while a <webview> has focus: the menu accelerator
-  // can't reach the host window because the webview consumes the key, so the
-  // main process forwards the intent over IPC.
   electronIpcRenderer.on(ipcSwitchWorkflowByOffsetChannel, (offset) => {
     if (typeof offset === 'number') {
       switchWorkflowByOffsetUseCase(offset);
     }
   });
 
-  // Widget signals from main (Webpage zoom, home and blocked windows; shared data writes) become window events.
   startWidgetEventRelay();
 
-  // AI control requests (from the `freeter` CLI / MCP via the main process).
-  // The main process validated the token; the runner validates the input.
   const { runAiRequestUseCase, aiControlProvider } = useCases;
   electronIpcRenderer.on(ipcAiActionRequestChannel, (reqId, req) => {
     if (typeof reqId === 'number' && typeof req === 'object' && req !== null) {

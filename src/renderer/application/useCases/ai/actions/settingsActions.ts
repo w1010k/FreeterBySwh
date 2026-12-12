@@ -59,7 +59,6 @@ export function createSettingsAiActions({ appStore }: Deps): AiAction[] {
       + 'mergeTopBar (true|false: the Top Bar widgets inside a top workflow bar), mergedTopBarSide (right|left: those widgets after or before the tabs), '
       + 'downloadDir (folder path).',
     kind: 'write',
-    // Downloads save there without asking: a startup folder would run what a page serves.
     alwaysConfirm: (input) => input.downloadDir !== undefined,
     inputSchema: {
       type: 'object',

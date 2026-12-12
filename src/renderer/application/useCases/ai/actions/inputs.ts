@@ -17,8 +17,6 @@ export const asRecord = (input: unknown): Record<string, unknown> | undefined =>
  */
 export function pointsToAnotherComputer(v: unknown): boolean {
   if (typeof v === 'string') {
-    // Two or more slashes and a host right after them (a code comment '// x' has a space there), the NT form '\\??\\',
-    // or a file: URL (file:/... or file:\..., not text such as "File: budget.xlsx").
     return /^([\\/]{2,}[^\s\\/]|\\\?\?\\|file:[\\/])/i.test(v.trim());
   }
   if (typeof v === 'object' && v !== null) {

@@ -12,7 +12,6 @@ import { ReactNode, useEffect, useState } from 'react';
 
 const pollMsec = 2000;
 
-// Battery Status API; not in TypeScript's DOM lib.
 interface BatteryManager extends EventTarget {
   level: number;
   charging: boolean;
@@ -36,8 +35,6 @@ function useBattery(): BatteryState | null {
       if (!mgr) {
         return;
       }
-      // Chromium reports a machine without a battery as fully charged on AC with chargingTime 0.
-      // ponytail: a full laptop on AC looks the same and is hidden too; no dependency-free way to tell them apart.
       const noBattery = mgr.charging && mgr.level === 1 && mgr.chargingTime === 0;
       setBattery(noBattery ? null : { level: mgr.level, charging: mgr.charging });
     };

@@ -13,7 +13,7 @@ export interface ToDoListState {
   nextItemId: number;
 }
 
-export type ItemEditorId = 'add-top' | number | 'add-bottom'; // number = item id to edit
+export type ItemEditorId = 'add-top' | number | 'add-bottom';
 export type ActiveItemEditorState = { id: ItemEditorId } | null;
 
 export type GetToDoListState = () => ToDoListState;

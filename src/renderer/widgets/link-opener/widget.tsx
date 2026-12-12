@@ -42,8 +42,6 @@ function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) 
   const onClick = useCallback(() => {
     urls.forEach(url => {
       shell.openExternalUrl(url);
-      // Same activity type the webpage widget logs — opening in the external
-      // browser is still a page visit on the timeline.
       logActivity('page_visit', { text: hostFromUrl(url), detail: url });
     });
     retryIfMissing();

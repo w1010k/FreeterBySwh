@@ -18,10 +18,8 @@ type Deps = {
 export function createToggleUiThemeUseCase({
   appStore
 }: Deps) {
-  // In memory only: after a restart the toggle starts from the saved theme.
   let lastToggle: { from: string; to: string } | null = null;
 
-  // A theme change that is not this toggle's own forgets the way back.
   appStore.subscribe(state => state.ui.appConfig.uiTheme, uiTheme => {
     if (lastToggle && uiTheme !== lastToggle.to) {
       lastToggle = null;
@@ -40,7 +38,6 @@ export function createToggleUiThemeUseCase({
       next = toggledUiThemeId(shown);
       lastToggle = { from: appConfig.uiTheme, to: next };
     }
-    // The open Settings screen edits a copy of appConfig and saves the whole copy: keep the copy's theme in step.
     const settingsCopy = modalScreens.data.applicationSettings.appConfig;
     appStore.set({
       ...state,

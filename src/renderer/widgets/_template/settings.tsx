@@ -16,8 +16,6 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
 function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponentProps<Settings>) {
   const {text} = settings;
   const {updateSettings} = settingsApi;
-  // Wrap every setting in a SettingBlock (Title Case title, `titleForId` = the control's id)
-  // so a widget copied from this template matches the other settings editors.
   return (
     <>
       <SettingBlock titleForId='template-text' title='Text'>

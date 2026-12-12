@@ -45,9 +45,9 @@ type WidgetLayoutItemsMutableRect = Array<WidgetLayoutItemMutableRect>;
 
 function _itemsCollide(item1: WidgetLayoutItem, item2: WidgetLayoutItem): boolean {
   return (
-    (item1.id !== item2.id) // different items
-    && (item1.rect.x + item1.rect.w > item2.rect.x) && (item2.rect.x + item2.rect.w > item1.rect.x) // and overlap on x-axis
-    && (item1.rect.y + item1.rect.h > item2.rect.y) && (item2.rect.y + item2.rect.h > item1.rect.y) // and overlap on y-axis
+    (item1.id !== item2.id)
+    && (item1.rect.x + item1.rect.w > item2.rect.x) && (item2.rect.x + item2.rect.w > item1.rect.x)
+    && (item1.rect.y + item1.rect.h > item2.rect.y) && (item2.rect.y + item2.rect.h > item1.rect.y)
   )
 }
 
@@ -56,7 +56,6 @@ function _getCollisions<T extends WidgetLayoutItem[]>(items: T, item: WidgetLayo
 }
 
 function _sortItems<T extends WidgetLayoutItem[]>(items: T): T {
-  // Sort modifies array, clone it first with slice (the fastest method: https://jsben.ch/lO6C5)
   return items.slice().sort((a, b) => {
     if (a.rect.y > b.rect.y || (a.rect.y === b.rect.y && a.rect.x > b.rect.x)) {
       return -1;
@@ -114,9 +113,6 @@ function _fixCollisions(
 }
 
 function _fixRect(rect: WidgetLayoutItemRect): WidgetLayoutItemRect {
-  // Horizontal axis is clamped to the grid so a widget can never extend past the
-  // right edge (x + w <= cols). Vertical overflow is intentional — the worktable
-  // scrolls and collision-stacking pushes items below the fold.
   const w = Math.min(Math.max(0, rect.w), widgetLayoutVisibleCols);
   const h = Math.max(0, rect.h);
   const x = Math.min(Math.max(0, rect.x), widgetLayoutVisibleCols - w);
@@ -218,8 +214,6 @@ export function moveLayoutItem(
     ...toXY
   })
 
-  // w is compared too: _fixRect can narrow an item saved wider than the grid
-  // even when it is dropped back at its own x/y.
   if (rect.y === newRect.y
     && rect.x === newRect.x
     && rect.w === newRect.w) {
@@ -265,15 +259,9 @@ export function resizeLayoutItemByEdges(
     h += deltaTop;
   }
   if (delta.right) {
-    // Cap growth so the right edge stays within the grid (x + w <= cols). Floored
-    // at 0: an item already past the edge (saved before this clamp existed) must
-    // not shrink when dragged outward; moving it pulls it back inside (_fixRect).
     const maxRight = Math.max(0, widgetLayoutVisibleCols - x - w);
     const deltaRight = Math.max(minSize.w - w, Math.min(delta.right, maxRight));
     w += deltaRight;
-    // Growing up to minSize outranks the cap (an item saved smaller than a later
-    // raised minSize). If that pushes an item that fit the grid past the edge,
-    // grow leftward instead so it stays inside.
     if (rect.x + rect.w <= widgetLayoutVisibleCols && x + w > widgetLayoutVisibleCols) {
       x = Math.max(0, widgetLayoutVisibleCols - w);
     }

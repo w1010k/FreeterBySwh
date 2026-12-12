@@ -7,9 +7,6 @@ import { CreateSettingsState, EntityId, ReactComponent, SettingBlock, SettingsEd
 import { useState } from 'react';
 
 const noteWidgetType = 'note';
-// Sentinel values used only as the <select>'s `value` for non-key options.
-// They are guaranteed not to collide with entity ids because SharedDataKey ids
-// are uuidv4 strings — no leading underscores.
 const UNSHARED = '__unshared__';
 const CREATE_NEW = '__new__';
 

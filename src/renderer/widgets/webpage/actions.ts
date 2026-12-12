@@ -98,9 +98,6 @@ export function zoomPage(elWebview: Electron.WebviewTag, zoomFactor: number) {
   elWebview.setZoomFactor(zoomFactor);
 }
 
-// Chrome-like zoom ladder; kept in sync with the context menu's preset list.
-// Using an epsilon guards against floating-point jitter when the current factor
-// is compared against a ladder value the user just picked from the menu.
 export const zoomLevels = [0.25, 0.33, 0.5, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5] as const;
 const ZOOM_EPS = 0.001;
 
@@ -135,8 +132,6 @@ export function setAudioMuted(elWebview: Electron.WebviewTag, muted: boolean) {
   elWebview.setAudioMuted(muted);
 }
 
-// The guest page controls its own address, so only web and mail schemes are
-// handed to the OS (see isAllowedExternalUrl); others are silently dropped.
 export function openCurrentInBrowser(elWebview: Electron.WebviewTag, widgetApi: WidgetApi) {
   const url = elWebview.getURL();
   if (isAllowedExternalUrl(url)) {
@@ -156,8 +151,6 @@ export function printPage(elWebview: Electron.WebviewTag) {
   elWebview.print();
 }
 
-// `url` is a link's href written by the guest page, so the same scheme check
-// as openCurrentInBrowser applies before it reaches the OS.
 export function openLinkInBrowser(url: string, widgetApi: WidgetApi) {
   if (isAllowedExternalUrl(url)) {
     widgetApi.shell.openExternalUrl(url);

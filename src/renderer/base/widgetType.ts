@@ -29,7 +29,7 @@ export interface WidgetType<TSettings = WidgetSettings> extends Entity {
   readonly widgetComp: WidgetTypeComponent;
   readonly settingsEditorComp: WidgetTypeComponent;
   readonly createSettingsState: CreateSettingsState<TSettings>;
-  readonly requiresApi?: WidgetApiModuleName[]; // specifies WidgetAPI modules it requires access to
+  readonly requiresApi?: WidgetApiModuleName[];
   readonly requiresState?: SharedStateSliceName[];
   /** What AI agents may do with a widget of this type (see base/ai/widgetAiAction.ts). */
   readonly aiActions?: readonly WidgetAiAction[];

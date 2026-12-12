@@ -177,8 +177,6 @@ export function createAppAiActions({
     },
     describe: ({ workflowId }) => `Delete workflow "${workflowName(appStore.get(), workflowId)}"`,
     run: ({ workflowId }) => {
-      // Not deleteWorkflowUseCase: it shows its own dialog; runAiRequest already confirmed this action, or the user
-      // turned on "always allow".
       const state = appStore.get();
       const ownerProjectId = ownerOf(workflowId);
       if (!ownerProjectId) {
@@ -205,8 +203,6 @@ export function createAppAiActions({
       if (!ownerProjectId) {
         return notFound('workflow', workflowId);
       }
-      // Same order as revealWidget: the workflow becomes current first, so the project switch
-      // activates it instead of loading the workflow the project had open (Memory Saver).
       state = setCurrentWorkflowSubCase(state, deactivateWorkflowUseCase, ownerProjectId, workflowId, true);
       appStore.set(setCurrentProjectSubCase(ownerProjectId, deactivateWorkflowUseCase, state));
       return okNull;

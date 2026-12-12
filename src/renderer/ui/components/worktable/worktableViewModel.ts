@@ -79,8 +79,6 @@ export function createWorktableViewModelHook({
       }
     });
 
-    // Resolve the configured background image (an absolute path) to a data URL
-    // the renderer can use in CSS. Re-runs only when the path changes.
     const [bgImageUrl, setBgImageUrl] = useState<string | null>(null);
     useEffect(() => {
       if (bgImage === '') {

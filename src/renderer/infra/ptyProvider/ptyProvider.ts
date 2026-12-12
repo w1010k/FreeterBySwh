@@ -39,7 +39,6 @@ export function createPtyProvider(): PtyProvider {
   return {
     create: (o) => electronIpcRenderer.invoke<IpcPtyCreateArgs, IpcPtyCreateRes>(ipcPtyCreateChannel, o),
     write: (id, data) => {
-      // Sent, not invoked: a keystroke waits for no answer (like Paseo's terminal input).
       electronIpcRenderer.send<IpcPtyWriteArgs>(ipcPtyWriteChannel, id, data);
     },
     resize: (id, cols, rows) => {

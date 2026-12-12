@@ -45,8 +45,6 @@ export function createPaletteComponent({
       hideSections
     } = usePaletteViewModel();
 
-    // Client-side filter over the widget-type list. Kept as local component
-    // state — it's purely presentational.
     const [search, setSearch] = useState('');
     const query = search.trim().toLowerCase();
     const visibleWidgetTypes = query === ''
@@ -59,7 +57,6 @@ export function createPaletteComponent({
         e.target.blur();
       }
     };
-    // Enter or Space on a trigger goes into its (already open) section.
     const enterSection = (e: React.KeyboardEvent<HTMLElement>) => {
       if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
         e.preventDefault();

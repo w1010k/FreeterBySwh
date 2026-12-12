@@ -47,7 +47,6 @@ function apply(a: number, b: number, op: Op): number {
   return a / b;
 }
 
-// Trim float noise (e.g. 0.1 + 0.2) and overly-long results to a readable string.
 function numToDisplay(n: number): string {
   if (!Number.isFinite(n)) {
     return 'Error';
@@ -55,7 +54,6 @@ function numToDisplay(n: number): string {
   let s = String(n);
   if (s.replace('-', '').replace('.', '').length > MAX_LEN) {
     s = n.toPrecision(MAX_LEN - 2);
-    // drop trailing zeros / dangling dot from toPrecision
     if (s.indexOf('.') > -1 && s.indexOf('e') < 0) {
       s = s.replace(/\.?0+$/, '');
     }
@@ -68,7 +66,6 @@ export function calcReducer(state: CalcState, action: CalcAction): CalcState {
     return initialCalcState;
   }
   if (state.error) {
-    // Any key other than Clear (handled above) after an error: ignore.
     return state;
   }
 
@@ -110,7 +107,6 @@ export function calcReducer(state: CalcState, action: CalcAction): CalcState {
     }
     case 'op': {
       const current = parseFloat(state.display);
-      // Chain: if there's a pending op and we just typed a number, fold it in.
       if (state.op !== null && !state.waiting && state.acc !== null) {
         const result = apply(state.acc, current, state.op);
         if (!Number.isFinite(result)) {

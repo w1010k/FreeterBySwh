@@ -20,7 +20,6 @@ export const MoreInfo = ({
   className,
   focusable = true
 }: MoreInfoProps) => (
-  // A Tab stop that reads out (aria-label) and shows (data-info, CSS) the help: a title tooltip alone needs a mouse.
   <span title={info} className={clsx(styles['more-info'], className)}
     {...(focusable ? { tabIndex: 0, role: 'img', 'aria-label': info, 'data-info': info } : { 'aria-hidden': true })}>
     <SvgIcon svg={circleQuestion16Svg} className={styles['more-info-icon']}/>

@@ -21,7 +21,6 @@ export function createCloneWidgetSubCase({
   onCopyError,
 }: Deps) {
   async function subCase(widget: Widget): Promise<Widget> {
-    // exposedApi holds live functions of the mounted original; the clone gets its own when it mounts.
     const { exposedApi: _exposedApi, ...rest } = widget;
     const newWidget: Widget = {
       ...rest,
@@ -44,7 +43,6 @@ export function createCloneWidgetSubCase({
 export type CloneWidgetSubCase = ReturnType<typeof createCloneWidgetSubCase>;
 
 
-// Only the already reported copy failure is handled here. Other errors remain visible.
 export function stopOnWidgetCloneError<Args extends unknown[]>(
   useCase: (...args: Args) => Promise<void>,
   onAbort?: () => void,

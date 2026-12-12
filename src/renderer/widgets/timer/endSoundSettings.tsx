@@ -72,7 +72,6 @@ export function EndSoundSettings<S extends EndSoundFields>({idPrefix, settings, 
 
       <SettingBlock titleForId={`${idPrefix}-endSoundVol`} title='End Sound Volume' moreInfo='The playback volume of the end sound.'>
         <select id={`${idPrefix}-endSoundVol`} value={settings.endSoundVol} onChange={e => {
-          // Check for NaN instead of `|| fallback`: 0% is a valid choice and is falsy.
           const vol = Number(e.target.value);
           updateSettings({ ...settings, endSoundVol: Number.isNaN(vol) ? settings.endSoundVol : vol });
         }}>

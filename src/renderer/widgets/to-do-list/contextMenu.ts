@@ -39,7 +39,6 @@ export function createContextMenuFactory(
       {
         label: labelDeleteCompleted,
         enabled: getToDoListState().items.some(item => item.isDone),
-        // A bulk delete with no undo: ask first.
         doAction: async () => {
           const ids = new Set(getToDoListState().items.filter(item => item.isDone).map(item => item.id));
           const items = `${ids.size} completed item${ids.size === 1 ? '' : 's'}`;

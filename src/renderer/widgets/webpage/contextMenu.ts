@@ -107,7 +107,6 @@ export function createContextMenuFactory(
         const editFlags = contextData.editFlags;
         const hasText = contextData.selectionText.length > 0;
 
-        // link context
         if (contextData.linkURL) {
           if (items.length) {
             items.push({ type: 'separator' })
@@ -128,7 +127,6 @@ export function createContextMenuFactory(
           items.push(...itemsGroup);
         }
 
-        // image context
         if (contextData.mediaType === 'image') {
           if (items.length) {
             items.push({ type: 'separator' })
@@ -138,7 +136,6 @@ export function createContextMenuFactory(
               doAction: async () => saveLink(contextData.srcURL, elWebview),
               label: labelSaveImageAs
             }, {
-              // The image as the page shows it (also works for blob: and data: images, and needs no new download).
               doAction: async () => widgetApi.clipboard.copyImageAt(elWebview.getWebContentsId(), contextData.x, contextData.y),
               label: labelCopyImage
             }, {
@@ -150,7 +147,6 @@ export function createContextMenuFactory(
           items.push(...itemsGroup);
         }
 
-        // if no specific context, then show default one
         if (!contextData.linkURL && contextData.mediaType === 'none' && !contextData.isEditable && !hasText) {
           if (items.length) {
             items.push({ type: 'separator' })
@@ -159,7 +155,6 @@ export function createContextMenuFactory(
           items.push(...defaultItems);
         }
 
-        // editable context
         if (contextData.isEditable) {
           if (items.length) {
             items.push({ type: 'separator' })
@@ -179,7 +174,6 @@ export function createContextMenuFactory(
           items.push(...itemsGroup);
         }
 
-        // editable or text context
         if (contextData.isEditable || hasText) {
           if (items.length) {
             items.push({ type: 'separator' })

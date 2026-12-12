@@ -17,8 +17,6 @@ export function createAppStore(
   return createStore(
     deps,
     initialState,
-    // prep with initAppStateWidgets, because init.ts defines init state with
-    // default widgets having empty settings objects
     initAppStateWidgets,
     mergeAppStateWithPersistentAppState,
     onStoreReady

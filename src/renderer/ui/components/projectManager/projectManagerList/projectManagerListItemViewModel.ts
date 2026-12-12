@@ -88,14 +88,11 @@ export function useProjectManagerListItemViewModel(props: ProjectManagerListItem
     onDrop(evt, id);
   }, [id, onDrop])
 
-  // The list re-renders in the new order; keep the keyboard focus on the button pressed (the same DOM node, moved),
-  // or on the item once that button turns disabled at an end of the list.
   const moveKeepingFocus = useCallback((offset: -1 | 1) => {
     const pressed = document.activeElement;
     moveProjectAction(id, offset);
     setTimeout(() => {
       if (pressed instanceof HTMLButtonElement && pressed.isConnected) {
-        // The item (the draggable row) holds the tab next to its action bar.
         (pressed.disabled ? pressed.closest('[draggable]')?.querySelector<HTMLElement>('[role="tab"]') : pressed)?.focus();
       }
     });

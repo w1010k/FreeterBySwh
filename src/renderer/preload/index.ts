@@ -15,15 +15,12 @@ const mainApi: MainApi = {
   electronIpcRenderer: {
     invoke: electronIpcRenderer.invoke,
 
-    // Dropping Event in listener for security reason, to make ipcRenderer unaccessible
     on: ((channel: string, listener: IpcRendererListener) => {
       const wrappedListener: ElectronIpcRendererListener = (_, ...args) => listener(...args);
       wrapperByListener.set(listener, wrappedListener);
-      // The kept wrapper itself: removeListener finds it by the listener.
       return electronIpcRenderer.on(channel, wrappedListener)
     }) as MainApi['electronIpcRenderer']['on'],
 
-    // Dropping Event in listener for security reason, to make ipcRenderer unaccessible
     once: ((channel: string, listener: IpcRendererListener) =>
       electronIpcRenderer.once(channel, (_, ...args) => listener(...args))) as MainApi['electronIpcRenderer']['once'],
 

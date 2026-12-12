@@ -53,7 +53,6 @@ export function createWidgetAiActions({
     id: 'widget.add',
     description: 'Add a widget of a type (see app.describe widgetTypes) to a workflow. Without a name, the widget shows its type name.',
     kind: 'write',
-    // A Terminal starts a shell as soon as it shows.
     alwaysConfirm: ({ widgetTypeId }) => !!appStore.get().entities.widgetTypes[widgetTypeId]?.runsPrograms,
     inputSchema: {
       type: 'object',
@@ -133,8 +132,6 @@ export function createWidgetAiActions({
     },
     describe: ({ widgetId }) => `Delete widget "${widgetName(appStore.get(), widgetId)}"`,
     run: ({ widgetId }) => {
-      // Same result as deleteWidgetUseCase's workflow branch, without its own dialog.
-      // ponytail: shelf widgets are out of scope until the next action set.
       const state = appStore.get();
       const workflow = findWorkflowOfWidget(state, widgetId);
       if (!workflow) {
@@ -198,7 +195,6 @@ export function createWidgetAiActions({
       if (!o || !isNonEmptyString(o.widgetId) || !settings) {
         return undefined;
       }
-      // The settings editor offers only existing shared keys; a missing one makes the widget drop every save.
       const state = appStore.get();
       const after = settingsAfter(state, o.widgetId, settings)?.after as { sharedKeyId?: unknown } | undefined;
       const keyId = after?.sharedKeyId;
@@ -207,7 +203,6 @@ export function createWidgetAiActions({
       }
       return { widgetId: o.widgetId, settings };
     },
-    // Commands and files to open are settings: a change there runs on the PC when the user clicks later.
     alwaysConfirm: ({ widgetId, settings }) => {
       const state = appStore.get();
       const widget = state.entities.widgets[widgetId];
@@ -215,13 +210,10 @@ export function createWidgetAiActions({
       if (!type) {
         return false;
       }
-      // The stored values decide, not the keys sent: a widget type can derive a setting from another key.
       const s = settingsAfter(state, widgetId, settings);
-      // Both sides through the widget type, so a value it only fills in (absent → default) is no change.
       const changed = s ? changedKeys(type.createSettingsState(s.before) as Record<string, unknown>, s.after as Record<string, unknown>) : [];
       return !!type.runsPrograms || (type.confirmSettings ?? []).some(k => changed.includes(k));
     },
-    // Shows what will be stored, not the input: a setting can be a script injected into web pages (Webpage injectedJS).
     describe: ({ widgetId, settings }) => {
       const state = appStore.get();
       const s = settingsAfter(state, widgetId, settings);

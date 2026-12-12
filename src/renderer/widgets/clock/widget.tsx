@@ -11,9 +11,6 @@ import { useEffect, useState } from 'react';
 
 function WidgetComp({settings}: WidgetReactComponentProps<Settings>) {
   const [now, setNow] = useState(() => new Date());
-  // Tick every second. The shown values derive from `now` via Intl, so a single
-  // timer drives every clock entry; we don't bother aligning to the minute even
-  // when seconds are hidden — one cheap setState/sec for one widget.
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);

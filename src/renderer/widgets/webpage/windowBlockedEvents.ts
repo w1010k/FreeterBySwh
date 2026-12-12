@@ -36,12 +36,10 @@ export function describeBlockedWindow({ url, reason }: Pick<WebpageWindowBlocked
   if (reason === 'popupLimit') {
     return {
       text: `This page tried to open another window, but it already has ${maxPopupsPerGuest} open. Close one and try again.`,
-      // Only a web address can go to the browser instead; an empty window needs the page that opened it.
       action: parsed && isAllowedExternalUrl(parsed.href) ? { label: 'Open in browser', url: parsed.href } : undefined
     };
   }
   const scheme = parsed?.protocol ?? '';
-  // The scheme is shown as is, so the user sees exactly which kind of app is about to open.
   return parsed && isOpenableAppLink(parsed.href)
     ? { text: `This page wants to open an app (${scheme} link).`, action: { label: `Open ${scheme} link`, url: parsed.href } }
     : { text: `This page tried to open ${scheme ? `a ${scheme} link` : 'a link'}. AceDeck does not open it from a page.` };

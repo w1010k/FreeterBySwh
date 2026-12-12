@@ -70,13 +70,10 @@ export function createWidgetViewModelHook({
   setWidgetDynamicTitleUseCase,
   logTelemetryActivityUseCase,
 }: Deps) {
-  // Moving and resizing a workflow widget without dragging it (keyboard: the context menu key, or More Actions).
-  // One grid cell per step.
   const createLayoutMenuItems = (id: EntityId, env: WidgetEnv): WidgetMenuItem[] => {
     if (env.area !== 'workflow') {
       return [];
     }
-    // Read when the menu opens; a step that would change nothing (an edge, the minimum size) is disabled.
     const step = (label: string, nudge: LayoutItemNudge): WidgetMenuItem => ({
       label,
       enabled: nudgeLayoutItemUseCase.canNudge(env.workflowId, id, nudge),
@@ -97,8 +94,6 @@ export function createWidgetViewModelHook({
     id: EntityId,
     env: WidgetEnv,
   ) {
-    // Mirror the action-bar buttons here too: on a small widget the bar truncates
-    // and Settings/Delete may not fit, so they must stay reachable from "...".
     showContextMenuUseCase([
       {
         enabled: true,
@@ -193,8 +188,6 @@ export function createWidgetViewModelHook({
 
   function useViewModel(props: WidgetProps) {
     const { widget, env, maximizeAction } = props;
-    // A boolean, not the drag/resize objects: `resizingItem` is replaced on every
-    // grid step of a resize, and every mounted widget shell would re-render with it.
     const [
       editMode,
       dontShowActionBar
@@ -237,7 +230,7 @@ export function createWidgetViewModelHook({
       const contextMenuFactory = editMode
         ? createContextMenuFactoryEditMode(widget.id, env)
         : contextMenuFactoryViewMode;
-      if (contextMenuFactory) { // prevent default context menu handler
+      if (contextMenuFactory) {
         event.stopPropagation();
       }
       showWidgetContextMenuUseCase(widget.id, contextMenuFactory, getContextId(<HTMLElement>event.target), event.nativeEvent.contextData);

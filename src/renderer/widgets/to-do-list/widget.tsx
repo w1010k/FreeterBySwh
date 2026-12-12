@@ -28,9 +28,6 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
   const addItemBottomInputRef = useRef<HTMLInputElement>(null);
   const editItemInputRef = useRef<HTMLInputElement>(null);
   const {updateActionBar, setContextMenuFactory, dataStorage, exposeApi, confirm} = widgetApi;
-  // Shared in-memory store — sibling widgets in the same scope subscribe to
-  // the same map entry, so any setState() reaches them synchronously without
-  // an IPC roundtrip. Disk persistence still happens via debounced setJson.
   const { state: toDoList, setState: setStoreToDoList } = useTodoListState(scope);
   const [activeItemEditorState, setActiveItemEditorState] = useState<ActiveItemEditorState>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -40,26 +37,10 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
   } | null>(null);
 
 
-  // Safe under the contract that getToDoList is only invoked from handlers
-  // mounted under the `toDoList ?` JSX gate or from effects that early-out
-  // when toDoList is undefined. The store's current list, not this render's: a
-  // sibling widget or an AI action can change it before this widget re-renders
-  // (and Delete Completed Items awaits a dialog), and an edit built on an older
-  // list would save over that change.
   const getToDoList = useCallback(() => getTodoListState(scope) as ToDoListState, [scope]);
 
-  // Shorter debounce than typical text widgets: to-do actions (checkbox toggle,
-  // item add/delete/reorder) are discrete operations where a fast propagation
-  // matters more than coalescing a stream of keystrokes. The saver is per-scope
-  // (not per-widget), so two siblings editing in quick succession produce one
-  // disk write of the latest state instead of two races. The returned saver has
-  // stable identity per scope, so no `useMemo` is needed. Each save passes this
-  // widget's own writer, so the write goes through the widget that queued it.
   const saveData = getOrCreateTodoListSaver(scope);
 
-  // Hydrate the store from disk on the first widget mount per scope. Once
-  // any widget has populated the store, later mounts skip the read — they
-  // pick up state straight from the store.
   useEffect(() => {
     if (toDoList !== undefined) {
       return undefined;
@@ -86,10 +67,8 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     saveData(next, (data) => dataStorage.setJson(dataKey, data));
   }, [dataStorage, saveData, setStoreToDoList])
 
-  // The checkbox's handler. AI setDone calls it too, so both log the same activity.
   const setItemDone = useCallback((itemId: number, done: boolean) => {
     const item = getTodoListState(scope)?.items.find(i => i.id === itemId);
-    // Already so (an agent repeating a call): no second usage log, no move to the bottom.
     if (!item || item.isDone === done) {
       return;
     }
@@ -103,9 +82,6 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     }
   }, [scope, settings.doneToBottom, getToDoList, setToDoListAndSave, widgetApi]);
 
-  // AI actions (aiActions.ts) edit through this widget's own store and save path.
-  // The exposed object closes over only the scope and a ref, and is cleared on
-  // unmount, so the app store never holds this component (pitfalls: exposed API leaks).
   const setForAiRef = useRef(setToDoListAndSave);
   const setDoneForAiRef = useRef(setItemDone);
   useEffect(() => {
@@ -122,9 +98,6 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     return () => exposeApi({});
   }, [exposeApi, scope]);
 
-  // Persist a pending change when the app quits (beforeunload) or the widget
-  // unmounts — otherwise an edit made within the (short) debounce window would
-  // be lost. The saver is per-scope, so flushing from any sibling is correct.
   useEffect(() => {
     const flush = () => saveData.flush();
     window.addEventListener('beforeunload', flush);
@@ -134,7 +107,6 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     };
   }, [saveData])
 
-  // The menu and the action bar read the list when used, so they are set once the list exists, not on every change.
   const hasToDoList = toDoList !== undefined;
   useEffect(() => {
     if (hasToDoList) {
@@ -142,8 +114,6 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     }
   }, [getToDoList, hasToDoList, setToDoListAndSave, updateActionBar]);
 
-  // Delete Completed Items saves after a dialog: not once this widget is gone (deleted, or moved by an AI action),
-  // or it would write through a stale data storage. Only a real unmount counts (a settings change re-runs effects).
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -365,9 +335,6 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
 }
 
 function WidgetComp(props: WidgetReactComponentProps<Settings>) {
-  // Remount when the implicit sync scope changes (widget moved between
-  // projects, or between shelf and a workflow) so the initial load reads
-  // from the new storage bucket.
   return <ToDoInner key={scopeForEnv(props.env)} {...props} />;
 }
 

@@ -87,8 +87,6 @@ export function createWidgetEnv(envData: WidgetEnv): WidgetEnv {
     ...envData
   };
 
-  // widgetEnv objects are shared between widgets,
-  // they should be protected from any changes
   Object.freeze(widgetEnv);
 
   return widgetEnv;

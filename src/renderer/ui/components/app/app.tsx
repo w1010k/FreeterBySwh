@@ -20,7 +20,6 @@ import './globals.scss';
  */
 function ModalLayer({isTop, children}: React.PropsWithChildren<{isTop: boolean}>) {
   const ref = useRef<HTMLDivElement>(null);
-  // Read in the first render, before this layer commits and the screen below turns inert.
   const [opener] = useState(() => document.activeElement);
   useEffect(() => {
     const el = ref.current;
@@ -64,13 +63,9 @@ export function createAppComponent({
       </InAppNote>;
     const isSide = workflowBarPos === 'left' || workflowBarPos === 'right';
 
-    // While dragging, an overlay covers the whole window (incl. any <webview>
-    // widgets) so mousemove/mouseup keep firing in the host document — Electron
-    // webviews otherwise swallow those events when the cursor passes over them.
     const [isResizing, setIsResizing] = useState(false);
     const dragRef = useRef<{ startX: number; startWidth: number; dir: number } | null>(null);
     const onResizerMouseDown = useCallback((e: React.MouseEvent) => {
-      // Only the primary button drags; right/middle presses are left alone.
       if (e.button !== 0) {
         return;
       }
@@ -81,7 +76,6 @@ export function createAppComponent({
         dir: workflowBarPos === 'right' ? -1 : 1
       };
       setIsResizing(true);
-      // One abort removes every drag listener, whichever way the drag ends.
       const listeners = new AbortController();
       const endDrag = () => {
         dragRef.current = null;
@@ -93,8 +87,6 @@ export function createAppComponent({
         if (!drag) {
           return;
         }
-        // The button was released where we never saw the mouseup (e.g. focus
-        // left the window mid-drag): end the drag instead of following the cursor.
         if ((ev.buttons & 1) === 0) {
           endDrag();
           return;
@@ -103,8 +95,6 @@ export function createAppComponent({
       };
       window.addEventListener('mousemove', onMove, {signal: listeners.signal});
       window.addEventListener('mouseup', endDrag, {signal: listeners.signal});
-      // Losing focus (Alt+Tab, the global hotkey hiding the window) can swallow
-      // the mouseup, which would leave the capture overlay eating the next click.
       window.addEventListener('blur', endDrag, {signal: listeners.signal});
     }, [workflowBarWidth, workflowBarPos, setWorkflowBarWidth]);
 

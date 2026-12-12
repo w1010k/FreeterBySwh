@@ -40,16 +40,11 @@ export function createTitleBarComponent({
   function TitleBar() {
     const { visible, labels, menuBar, windowTitle, popupMenu } = useTitleBarViewModel();
     const barRef = useRef<HTMLDivElement>(null);
-    // Focus before the menu bar took it, given back when the user leaves the menu bar.
     const prevFocusRef = useRef<HTMLElement | null>(null);
-    // Alt went down with no other key since: its release moves focus to the menu bar (or out of it).
     const altAloneRef = useRef(false);
     const [openIndex, setOpenIndex] = useState<number | null>(null);
-    // The same as openIndex !== null, for `open` without re-creating it (and the window listeners) on every open.
     const isOpenRef = useRef(false);
 
-    // The app's layout (main screen, modal screens, shelf) sits under the title bar by this variable. Layout effect: set
-    // before the first paint, so the app does not first draw under the bar and then jump down.
     useLayoutEffect(() => {
       if (!visible) {
         return undefined;
@@ -102,9 +97,6 @@ export function createTitleBarComponent({
       if (!visible) {
         return undefined;
       }
-      // Capture phase: every key and mouse press tells whether Alt is used alone, also those a focused element stops
-      // (xterm stops Alt+F). Alt alone, as with the OS menu bar: no other key or mouse button while it is down; held
-      // long (auto-repeat) still counts.
       const onKeyDownCapture = (e: KeyboardEvent) => {
         if (e.key !== 'Alt') {
           altAloneRef.current = false;
@@ -115,13 +107,10 @@ export function createTitleBarComponent({
       const onMouseDownCapture = () => {
         altAloneRef.current = false;
       };
-      // Bubble phase and defaultPrevented: Alt+letter reaches the menu only when the focused element did not use it
-      // (Terminal sends Alt+F and the like to the shell), as with the OS menu bar.
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Alt' || e.defaultPrevented) {
           return;
         }
-        // `.code`, not `.key`: the letter key whatever the layout or IME (Korean input gives a jamo or 'Process').
         if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code.startsWith('Key')) {
           const letter = e.code.slice(3).toLowerCase();
           const index = labels.findIndex(label => mnemonicOf(label) === letter);

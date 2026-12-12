@@ -36,13 +36,9 @@ export function createWidgetComponent({
       onAddMenuClick,
     } = useWidgetViewModel(props);
 
-    // The tab bar hides its scrollbar (26px header), so overflowed tabs need
-    // the active one scrolled into view and the vertical wheel mapped to
-    // horizontal scroll — otherwise they're unreachable with a mouse.
     const headerTabsRef = useRef<HTMLDivElement>(null);
     const activeTabIdx = headerTabs?.active;
     const tabCount = headerTabs?.tabs.length;
-    // Names the tab list and the action bar, so several widgets' toolbars can be told apart.
     const label = widgetName || 'Widget';
     useEffect(() => {
       const el = activeTabIdx !== undefined ? headerTabsRef.current?.children[activeTabIdx] : undefined;
@@ -73,7 +69,6 @@ export function createWidgetComponent({
       )
     }
 
-    // In edit mode the header is the drag handle, so tabs yield to the name.
     const tabs = !editMode && headerTabs && headerTabs.tabs.length > 0 ? headerTabs : null;
     return <div
       className={clsx(styles.widget, dontShowActionBar && styles['dont-show-action-bar'])}
@@ -115,8 +110,6 @@ export function createWidgetComponent({
                     {tab.audioIcon && <SvgIcon svg={tab.audioIcon} className={styles['widget-header-tab-audio']}></SvgIcon>}
                   </button>
                 );
-                // A tab list holds tabs only: the x is a mouse target hidden from assistive tech, and the
-                // tab itself closes with Delete (aria-keyshortcuts).
                 return onClose
                   ? <span key={i} role="none" className={clsx(styles['widget-header-tab-wrap'], i === tabs.active && styles['widget-header-tab-active'])}>
                       {tabButton}

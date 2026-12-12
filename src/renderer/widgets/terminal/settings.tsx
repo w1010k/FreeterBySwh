@@ -30,10 +30,8 @@ export interface Settings {
 
 /** A fixed palette (a key of terminalThemes: light or dark) or 'app' (the app theme's kind). */
 export type TerminalThemeSetting = UiThemeKind | 'app';
-// A Record over the type: adding a palette fails to compile until it has a name here.
 const terminalThemeNames: Record<TerminalThemeSetting, string> = { dark: 'Dark', light: 'Light', app: 'Follow App' };
 export const terminalThemeSettings = Object.keys(terminalThemeNames) as TerminalThemeSetting[];
-// Dark: the terminal was always dark before it had this setting, so saved widgets keep that.
 const THEME_DEFAULT: TerminalThemeSetting = 'dark';
 const isTerminalThemeSetting = (v: unknown): v is TerminalThemeSetting => terminalThemeSettings.includes(v as TerminalThemeSetting);
 
@@ -53,8 +51,6 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
     fontSize: typeof settings.fontSize === 'number' && Number.isFinite(settings.fontSize) ? clampFontSize(settings.fontSize) : FONT_SIZE_DEFAULT,
     theme: isTerminalThemeSetting(settings.theme) ? settings.theme : THEME_DEFAULT,
     customActions,
-    // Run Start Command starts hidden: with "claude" as the Start Command, Claude Code already runs when the shell
-    // starts, and a stray click would send "claude" to it as a message. Who wants the button turns it on.
     actionBar: settings.actionBar === undefined
       ? { hidden: ['RUN-START'], order: [] }
       : sanitizeActionBarLayoutFor(settings.actionBar, customActions),
@@ -63,7 +59,6 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
 
 function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponentProps<Settings>) {
   const {updateSettings} = settingsApi;
-  // What is typed: "2" on the way to "20" is not clamped to 6. A size in range is saved; leaving the box shows the saved one.
   const [fontSizeText, setFontSizeText] = useState<string | null>(null);
   return (
     <>

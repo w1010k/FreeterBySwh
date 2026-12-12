@@ -10,7 +10,6 @@ import { logError, logGlobalErrors } from '@/infra/errorLog/errorLog';
 function showStartupError(err: unknown) {
   const container = document.getElementById('app') ?? document.body;
   const title = document.createElement('p');
-  // The log is next to freeter-data (the folder that Open Data Folder opens), not inside it.
   title.textContent = 'AceDeck could not start. The error was written to logs/error.log, '
     + 'one level above the folder that Open Data Folder opens.';
   const detail = document.createElement('pre');
@@ -23,7 +22,6 @@ async function main() {
   const { App } = await init();
 
   const root = createRoot(document.getElementById('app') as HTMLElement, {
-    // Setting this replaces React's default console output, so the console call stays.
     onCaughtError: (err, errorInfo) => {
       console.error(err, errorInfo.componentStack);
       logError('caught by error boundary', err);

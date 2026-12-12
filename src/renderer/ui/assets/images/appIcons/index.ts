@@ -3,10 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// TS does not verify import paths for non-TS files (https://github.com/microsoft/TypeScript/issues/40450)
-// To minimize issues caused by that, all paths to the image assets are collected in this file.
-// Components should import the paths from this file instead of importing the image files.
-// TODO: Switch to the direct imports when TS will be emitting errors for wrong asset file paths.
 
 import add14Svg from './add-14.svg';
 import arrDown14Svg from './arr-down-14.svg';

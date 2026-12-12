@@ -35,8 +35,6 @@ function nudgedLayout(state: AppState, workflowId: EntityId, widgetId: EntityId,
   if (nudge.w || nudge.h) {
     const widget = entityStateActions.widgets.getOne(state, widgetId);
     const minSize = (widget && entityStateActions.widgetTypes.getOne(state, widget.type)?.minSize) || { w: 1, h: 1 };
-    // At the right edge of the grid, the width changes at the left edge (as the left resize handle does): Wider can
-    // still grow, and Narrower undoes it.
     const atRightEdge = item.rect.x + item.rect.w >= widgetLayoutVisibleCols;
     const delta = nudge.w && atRightEdge ? { left: nudge.w, bottom: nudge.h } : { right: nudge.w, bottom: nudge.h };
     layout = resizeLayoutItemByEdges(layout, item.id, delta, minSize);

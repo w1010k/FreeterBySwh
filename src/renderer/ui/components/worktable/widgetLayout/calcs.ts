@@ -7,7 +7,6 @@ import {WidgetLayoutItemRect, widgetLayoutVisibleCols, widgetLayoutVisibleRows} 
 import {RectPx, WHPx, XYPx} from '@/ui/types/dimensions';
 
 const itemMargin: XYPx = {xPx: 4, yPx: 4};
-// Keep in sync with the `.layout-item:after` spacer in widgetLayout.module.scss.
 const layoutPadding: XYPx = {xPx: 4, yPx: 4};
 
 /**
@@ -68,22 +67,10 @@ export function itemRectUnitsToPx(rectUnits: WidgetLayoutItemRect, colWidthPx: n
 }
 
 export function _itemWHPxToUnits(wOrHPx: number, colOrRowSizePx: number, marginXOrYPx: number): number {
-  // width = colWidth * w + (margin * (w - 1))
-  // width = cW * w + (w * m - m)
-  // width = w * (cW + m) - m
-  // w * (cW + m) = width + m
-  // w = (width + m) / (cW + m)
-  // w = (width + margin) / (colWidth + margin)
   return Math.round((wOrHPx + marginXOrYPx) / (colOrRowSizePx + marginXOrYPx));
 }
 
 function _itemXYPxToUnits(xOrYPx: number, colOrRowSizePx: number, layoutPaddingXOrYPx: number, marginXOrYPx: number): number {
-  // left = colWidth * x + margin * x + layoutpadding
-  // l = cx + mx + p
-  // l - p = cx + mx
-  // l - p = x(c + m)
-  // (l - p) / (c + m) = x
-  // x = (left - padding) / (coldWidth + margin)
   return Math.round((xOrYPx - layoutPaddingXOrYPx) / (colOrRowSizePx + marginXOrYPx));
 }
 
@@ -103,9 +90,6 @@ export function itemYPxToUnits(yPx: number, rowHeightPx: number): number {
   return _itemXYPxToUnits(yPx, rowHeightPx, layoutPadding.yPx, itemMargin.yPx)
 }
 
-// A drag distance (not a position) in whole grid steps. One step is a column
-// (row) plus one gap, with no layout padding involved, so growing and shrinking
-// snap at the same half-step.
 export function itemXDeltaPxToUnits(deltaPx: number, colWidthPx: number): number {
   return Math.round(deltaPx / (colWidthPx + itemMargin.xPx));
 }

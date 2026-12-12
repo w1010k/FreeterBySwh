@@ -89,8 +89,6 @@ export function buildWorkBlocks(segments: readonly OsSegment[], p: InsightParams
     } else {
       stack.push({ start: s.start, end: s.end, app: s.app, ms: dur, interruptions: 0, titles: new Map([[s.title, dur]]) });
     }
-    // Walk back over the runs since the last visit to this app; fold them in if
-    // together they were brief and unbroken by a long pause.
     const c = stack[stack.length - 1];
     let detourMs = 0;
     for (let i = stack.length - 2; i >= 0; i--) {
@@ -100,7 +98,6 @@ export function buildWorkBlocks(segments: readonly OsSegment[], p: InsightParams
       }
       if (r.app === c.app) {
         if (i < stack.length - 2) {
-          // The detour counts once and its titles are dropped: the block describes the main task.
           const titles = new Map(r.titles);
           c.titles.forEach((ms, title) => addTitle(titles, title, ms));
           stack.splice(i, stack.length - i, {
@@ -298,7 +295,6 @@ export function summarizeDayActivity(events: readonly TelemetryEvent[]): DayActi
   };
 }
 
-// --- local-date range helpers ('YYYY-MM-DD', the user's timezone) ---
 
 function parseDate(date: string): Date {
   const [y, m, d] = date.split('-').map(Number);

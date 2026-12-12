@@ -93,11 +93,6 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
 
   const isMaximized = maximized && !isEditable;
 
-  // The maximized tile covers the visible viewport, so it is offset by the
-  // worktable's scroll position at the moment it gets maximized (again after
-  // leaving edit mode). The worktable can't scroll while a tile is maximized
-  // (`overflow: hidden`), so one read per transition stays correct. A layout
-  // effect measures before paint, so the tile never flashes at a stale offset.
   useLayoutEffect(() => {
     if (isMaximized && viewportElRef.current) {
       setScrollTop(viewportElRef.current.scrollTop);
@@ -127,16 +122,12 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
     onDragEnd(evt);
   }, [onDragEnd]);
 
-  // The window listeners of a resize drag are attached once, on mousedown, and
-  // read the in-progress state and the latest render values through refs.
-  // Closing over them instead would re-attach the listeners on every mousemove.
   const resizingRef = useRef<ResizingState | null>(null);
   const lastDeltaUnitsRef = useRef<{ x: number, y: number }>({x: 0, y: 0});
   const latestRef = useRef({colWidth, rowHeight, resizingMinSize, onResize, onResizeEnd});
   useEffect(() => {
     latestRef.current = {colWidth, rowHeight, resizingMinSize, onResize, onResizeEnd};
   });
-  // Detaches the current drag's window listeners; also used if we unmount mid-drag.
   const detachResizeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => detachResizeRef.current?.(), []);
 
@@ -170,18 +161,10 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
         newRectPx.wPx = clamp(initialItemRectPx.wPx - deltaPx.x, minWPx, initialItemRightPx);
         newRectPx.xPx = clamp(initialItemRectPx.xPx + deltaPx.x, 0, initialItemRightPx - minWPx);
       } else {
-        // Cap the live width so the right edge can't visibly overshoot the grid
-        // (x + w <= cols), mirroring the committed-state clamp in resizeLayoutItemByEdges.
-        // Never below the starting width, so an item already past the edge doesn't
-        // shrink when dragged outward (same floor as the committed clamp).
-        // Measured from the starting rect: the live `x` prop follows the in-progress
-        // layout, which can shift the item leftward mid-drag (see below).
         const initialUnits = resizing.initialItemRectUnits;
         const capWPx = itemWUnitsToPx(widgetLayoutVisibleCols - initialUnits.x, colWidth);
         const maxWPx = Math.max(capWPx, initialItemRectPx.wPx);
         newRectPx.wPx = clamp(initialItemRectPx.wPx + deltaPx.x, minWPx, maxWPx);
-        // minSize can outrank the cap; like resizeLayoutItemByEdges, an item that
-        // fit the grid then grows leftward so its right edge stays at the grid edge.
         newRectPx.xPx = newRectPx.wPx > capWPx && initialUnits.x + initialUnits.w <= widgetLayoutVisibleCols
           ? initialItemRectPx.xPx + capWPx - newRectPx.wPx
           : initialItemRectPx.xPx;
@@ -205,7 +188,6 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
   }, [])
 
   const onResizeMouseDownHandler = useCallback((evt: ReactMouseEvent<HTMLDivElement>, handleId: ResizeHandleId) => {
-    // Only the primary button resizes; the drag ends once it is no longer held.
     if (evt.button !== 0) {
       return;
     }
@@ -226,11 +208,7 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
     lastDeltaUnitsRef.current = {x: 0, y: 0};
     setResizing(start);
 
-    // One abort removes every drag listener, whichever way the drag ends.
     const listeners = new AbortController();
-    // Commits the resize. With a mouseup we take its position; without one
-    // (focus lost, button released where we couldn't see it) we commit the last
-    // delta the user saw in the preview.
     const endDrag = (upEvt?: MouseEvent) => {
       const resizing = resizingRef.current;
       if (!resizing) {
@@ -261,8 +239,6 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
       }
     }, {signal: listeners.signal});
     window.addEventListener('mouseup', (ev: MouseEvent) => endDrag(ev), {signal: listeners.signal});
-    // Losing focus (Alt+Tab, the global hotkey hiding the window) can swallow
-    // the mouseup, which would leave `resizingItem` set and the action bars hidden.
     window.addEventListener('blur', () => endDrag(), {signal: listeners.signal});
     detachResizeRef.current = () => listeners.abort();
   }, [rectPx, x, y, w, h, id, onResizeStart, onResizeMouseMove])

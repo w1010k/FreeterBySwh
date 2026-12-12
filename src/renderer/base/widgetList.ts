@@ -8,8 +8,6 @@ import { addEntityToList, EntityList, findEntityIndexOnList, findEntityOnList } 
 
 export interface WidgetListItem extends Entity {
   readonly widgetId: string;
-  // Size (px) of this widget's popup box when shown from the Top Bar shelf.
-  // Optional: undefined falls back to the default popup size.
   readonly w?: number;
   readonly h?: number;
 }

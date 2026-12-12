@@ -237,7 +237,6 @@ export function AnalyticsPage() {
     if (!rangeValid) {
       return undefined;
     }
-    // Dropped when the range changes mid-flight, so a slow response can't overwrite a newer one.
     let stale = false;
     Promise.all([
       fetchJson<TelemetryDay[]>(eventsUrl),
@@ -258,7 +257,6 @@ export function AnalyticsPage() {
     return () => { stale = true; };
   }, [eventsUrl, requestKey, rangeValid]);
 
-  // Derived instead of stored: loading until the result answers the current request.
   const current = result?.key === requestKey ? result : null;
   const loading = rangeValid && !current;
   const data = current?.data ?? null;
@@ -313,11 +311,9 @@ export function AnalyticsPage() {
     a.href = url;
     a.download = `acedeck-activity-${range.from}_${range.to}.json`;
     a.click();
-    // Revoking right after click() can cancel the download in some browsers; give it a moment.
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
-  // Asked in the page, with Cancel focused: a browser confirm() makes OK the default, so a reflex Enter would delete.
   const [askingDelete, setAskingDelete] = useState(false);
   const deleteAllRef = useRef<HTMLButtonElement>(null);
   const closeDeleteAsk = () => {

@@ -10,7 +10,6 @@ import { ActionBar } from '@/ui/components/basic/actionBar';
 
 export function WorkflowSwitcherItem (props: WorkflowSwitcherItemProps) {
   const {
-    // id,
     name,
     isCurrent,
     isEditMode,

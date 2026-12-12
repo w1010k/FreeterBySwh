@@ -111,8 +111,6 @@ export function createTelemetryCollector({
 
   return {
     syncConsent: () => {
-      // Focus is tracked even while disabled, but disabled time and input must
-      // never leak into the first batch after enabling collection.
       const n = now();
       const collecting = focused && getConfig().enabled;
       focusStartTs = collecting ? n : null;
@@ -130,8 +128,6 @@ export function createTelemetryCollector({
       const prevPrj = current?.prjId;
       const wflChanged = workflowId !== prevWfl;
       if (current && (wflChanged || projectId !== prevPrj) && intervalStartTs !== null) {
-        // Close under the old context before switching ids. A programmatic
-        // switch while idle must not restart an active interval.
         const idle = n - lastActivityTs > getConfig().idleTimeoutMs;
         emitTick(idle ? lastActivityTs : n);
         intervalStartTs = idle ? null : n;
@@ -190,8 +186,6 @@ export function createTelemetryCollector({
         intervalKeystrokes = 0;
       }
       if (n - lastActivityTs > idleTimeoutMs) {
-        // Gap longer than the idle threshold: close the interval at the last
-        // known activity and start a fresh one now.
         emitTick(lastActivityTs);
         intervalStartTs = n;
         intervalKeystrokes = 0;
@@ -241,13 +235,11 @@ export function createTelemetryCollector({
       const n = now();
       const { idleTimeoutMs } = getConfig();
       if (n - lastActivityTs > idleTimeoutMs) {
-        // Idle since last input — close at the last activity and stop.
         emitTick(lastActivityTs);
         intervalStartTs = null;
         intervalKeystrokes = 0;
         return;
       }
-      // Active — emit elapsed up to now and continue from here (no gap, no overlap).
       emitTick(n);
       intervalStartTs = n;
       intervalKeystrokes = 0;
@@ -262,10 +254,6 @@ export function createTelemetryCollector({
       try {
         await buffer.appendEvents(batch);
       } catch (err) {
-        // Persist failed: put the unwritten events back ahead of anything buffered
-        // since, so a transient failure doesn't silently drop events. When the
-        // buffer names the failed days, only those go back; days that were
-        // written must not be appended twice.
         pending = (err instanceof TelemetryAppendError ? err.failed : batch).concat(pending);
       }
     },

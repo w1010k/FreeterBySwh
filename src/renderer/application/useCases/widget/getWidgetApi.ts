@@ -122,12 +122,6 @@ function _createWidgetApiFactory({
         logActivityHandler(type, payload);
       } : () => undefined,
       confirm: !forPreview ? (message, okLabel) => confirmDialog(dialogProvider, message, okLabel) : async () => false,
-      // The location is looked up on each call, not when the API is built:
-      // the widget's workflow can move to another project while it stays mounted.
-      // The workflow is made current first, so the project switch activates it
-      // directly instead of first activating (and maybe reloading, under Memory
-      // Saver) whatever workflow the project had open. The window is shown
-      // last (also for shelf widgets), so it comes up already on the widget.
       revealWidget: !forPreview ? () => {
         const state = appStore.get();
         const workflowId = findWidgetWorkflowId(state, widgetId);
@@ -146,20 +140,6 @@ function _createWidgetApiFactory({
         copyImageAt: (webContentsId, x, y) => clipboardProvider.copyImageAt(webContentsId, x, y)
       }),
       dataStorage: (widgetId) => {
-        // To-do scope routing for this widget API instance. One instance
-        // belongs to one mounted widget component. Moving the widget to the
-        // shelf or to another workflow mounts a new component with a new API,
-        // but the old component still flushes its pending save on unmount,
-        // and a sibling's debounced save may reuse this instance's closure.
-        // Those writes must land in the scope they were queued for. So the
-        // instance pins the workflow it sits in when the API is built
-        // (`null` = shelf) and derives the project from that workflow on each
-        // call. The pin is taken here, not on the first storage call: a
-        // second same-scope widget skips the disk read, so its first storage
-        // call can be the unmount flush after the move, which would pin the
-        // new place. A workflow dragged to another project keeps the
-        // component mounted, and its writes follow the workflow to the new
-        // project. `undefined` means the widget is not a to-do widget.
         const initState = appStore.get();
         const todoWorkflowId: EntityId | null | undefined = initState.entities.widgets[widgetId]?.type === todoListWidgetType
           ? findWidgetWorkflowId(initState, widgetId)
@@ -171,17 +151,12 @@ function _createWidgetApiFactory({
           } else if (state.entities.workflows[todoWorkflowId]) {
             todoScope = findWorkflowProjectId(state, todoWorkflowId) ?? appScope;
           }
-          // Otherwise the workflow was deleted too: keep the last known scope.
           return todoScope;
         };
-        // Resolve the storage lazily on every call so a settings change
-        // (e.g. toggling a shared key on/off) is picked up without having to
-        // rebuild the widget's cached widgetApi object.
         const getStorage = () => {
           const state = appStore.get();
           const widget = state.entities.widgets[widgetId];
           if (!widget) {
-            // A deleted to-do widget keeps writing to its scope's bucket.
             return todoWorkflowId !== undefined
               ? sharedDataStorageManager.getObject(sharedStorageId(todoListWidgetType, resolveTodoScope(state)))
               : widgetDataStorageManager.getObject(widgetId);
@@ -190,9 +165,6 @@ function _createWidgetApiFactory({
           if (sharedKey) {
             return sharedDataStorageManager.getObject(sharedStorageId(widget.type, sharedKey));
           }
-          // To-do-list is always project-wide-synced without any setting: all
-          // todo widgets in the same project (or 'app' scope for shelf) share
-          // a single data bucket.
           if (widget.type === todoListWidgetType) {
             return sharedDataStorageManager.getObject(sharedStorageId(todoListWidgetType, resolveTodoScope(state)));
           }
@@ -205,7 +177,6 @@ function _createWidgetApiFactory({
             const storage = getStorage();
             return async (key, value) => {
               const target = await storage;
-              // Explicit key deletion supersedes an editor's delayed cleanup save.
               if (sharedKey && (deletingSharedDataKeys?.has(sharedKey) || !appStore.get().entities.sharedDataKeys[sharedKey])) {
                 return;
               }

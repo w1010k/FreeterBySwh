@@ -25,7 +25,6 @@ export function AppManagerListItem(props: AppManagerListItemProps) {
   } = useAppManagerListItemViewModel(props);
 
   return (
-    // The tab holds only the name: a tab's content is presentational, so the action buttons sit next to it, not in it.
     <div
       className={clsx(styles['app-list-item'], isCurrent && styles['is-current'], isDropArea && styles['is-drop-area'])}
       draggable={true}

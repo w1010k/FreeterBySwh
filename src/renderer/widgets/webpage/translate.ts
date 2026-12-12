@@ -3,35 +3,17 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// Translate Page: scripts run in the guest page with `executeJavaScript`. They swap the text of text nodes in place,
-// so the layout, links and styles stay as they are. The text goes to Google through main (`widgetApi.translate`),
-// not from the page: page CSP and CORS can't block it. Text is set with `nodeValue`, never as HTML.
-//
-// Page state lives in `window.__freeterTranslate`:
-//   pending: the batch the last collect returned, applied by the next apply (one batch in flight per page).
-//   done:    every node we changed, with its original text, for Show Original. Removed nodes stay listed: a web app
-//            may attach them again (tab panels, virtual lists), and Show Original must still restore them.
-//            ponytail: so a long-lived page keeps its removed text nodes until Show Original or navigation.
-//   val:     node → text we set; a node whose text still equals it is not collected again.
-//   obs:     MutationObserver, started by the first collect, that reports new or changed text (debounced) with
-//            TRANSLATE_MUTATION_MARKER.
-// A navigation drops the state with the page; the widget translates the new page again on dom-ready.
 
 import { translateMaxChars, translateMaxItems, translateMaxTextChars } from '@common/base/translate';
 
 /** Logged by the page (debounced) when its text changed after a translation. The widget then translates the new text. */
 export const TRANSLATE_MUTATION_MARKER = '__FREETER_WEBPAGE_TRANSLATE_MUTATED__';
 
-// Subtrees that are code, user input, or marked not to translate. `svg` and `math` text is part of a drawing.
 const skipSelector = [
   'script', 'style', 'noscript', 'template', 'textarea', 'input', 'select', 'code', 'pre', 'kbd', 'samp', 'svg', 'math',
   '[contenteditable=""]', '[contenteditable="true"]', '[contenteditable="plaintext-only"]', '[translate="no"]', '.notranslate'
 ].join(',');
 
-// The signal waits for 500 ms without changes, but never more than 2 s after the first change, so a page that changes
-// all the time (a ticker, a typing indicator) still gets its new text translated.
-// ponytail: each signal walks the whole document again. Walk only the subtrees in the mutation records if huge,
-// always-changing pages show jank.
 const signalQuietMs = 500;
 const signalMaxWaitMs = 2000;
 

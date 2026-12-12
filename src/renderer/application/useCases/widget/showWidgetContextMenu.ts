@@ -8,12 +8,10 @@ import { ContextMenuProvider } from '@/application/interfaces/contextMenuProvide
 import { WidgetContextMenuFactory } from '@/base/widget';
 
 interface Deps {
-  // appStore: AppStore,
   contextMenuProvider: ContextMenuProvider;
 }
 
 export function createShowWidgetContextMenuUseCase({
-  // appStore,
   contextMenuProvider
 }: Deps) {
   return function showWidgetContextMenuUseCase(
@@ -22,9 +20,7 @@ export function createShowWidgetContextMenuUseCase({
     contextId: string,
     contextData: unknown
   ): void {
-    // const state = appStore.get();
-    // const widget = entityStateActions.widgets.getOne(state, widgetId);
-    if (/*widget && */contextMenuFactory) {
+    if (contextMenuFactory) {
       contextMenuProvider.show(contextMenuFactory(contextId, contextData));
     }
   }

@@ -19,8 +19,6 @@ export interface PaletteItemProps {
   onContextMenu: (itemId: string) => void;
 }
 
-// Items are Tab stops, so a mouse press focuses them. That focus goes after a click, drag or right-click (a hidden but
-// focused item would take the next Enter and add another widget); a keyboard focus (:focus-visible) stays.
 function dropMouseFocus(el: HTMLElement) {
   if (!el.matches(':focus-visible')) {
     el.blur();
@@ -44,8 +42,6 @@ const PaletteItemComponent = (props: PaletteItemProps) => {
     dropMouseFocus(e.currentTarget);
   }, [id, onClick])
 
-  // Keyboard: Tab reaches each item, Enter or Space adds (or pastes) it, as a click does. Not a held key (it would add
-  // one widget per repeat) and not with a modifier.
   const onKeyDownHandler = useCallback((e: React.KeyboardEvent) => {
     if ((e.key === 'Enter' || e.key === ' ') && !e.repeat && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
       e.preventDefault();
@@ -68,7 +64,6 @@ const PaletteItemComponent = (props: PaletteItemProps) => {
       onContextMenu={onContextMenuHandler}
       tabIndex={0}
       onKeyDown={onKeyDownHandler}
-      // The help is read with the item (one Tab stop per item, not two).
       aria-description={moreInfo}
     >
       <SvgIcon svg={icon} className={styles['palette-item-icon']}></SvgIcon>

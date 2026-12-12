@@ -14,7 +14,6 @@ export function createSubscribers<T>() {
       set.add(fn);
       return () => {
         set.delete(fn);
-        // Only its own set: a later subscriber of this id may have a new one.
         if (set.size === 0 && subs.get(id) === set) {
           subs.delete(id);
         }

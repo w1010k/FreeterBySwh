@@ -53,7 +53,6 @@ export function createSaveChangesInProjectManagerUseCase({
       state = modalScreensStateActions.closeModalScreen(state, 'projectManager');
 
       for (const prjId of projectIds) {
-        // init a workflow for each newly added, non-duplicate project
         if (!getOneFromEntityCollection(prevProjects, prjId) && !duplicateProjectIds[prjId]) {
           const prj = getOneFromEntityCollection(state.entities.projects, prjId);
           if (prj) {
@@ -148,7 +147,6 @@ export function createSaveChangesInProjectManagerUseCase({
         };
         state = setCurrentProjectSubCase(updCurrentProjectId, deactivateWorkflowUseCase, state);
 
-        // Deactivate deleted workflows in MemSaver
         let memSaver = state.ui.memSaver;
         for (const wflId of delWorkflowIds) {
           memSaver = deactivateWorkflowSubCase(wflId, memSaver);

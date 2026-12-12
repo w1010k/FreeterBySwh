@@ -29,9 +29,6 @@ export function createOpenAnalyticsUseCase({
   openAnalyticsInBrowser,
 }: Deps) {
   return async function openAnalyticsUseCase(): Promise<void> {
-    // Persist the in-memory buffer (closing the running active interval) so the
-    // page shows activity up to now; the periodic flush runs only every 15s.
-    // With consent off the buffer is empty, so this is a no-op.
     await flushTelemetryUseCase();
     try {
       await openAnalyticsInBrowser(getTelemetryEntitiesUseCase());

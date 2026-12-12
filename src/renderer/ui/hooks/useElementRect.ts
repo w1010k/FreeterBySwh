@@ -42,10 +42,6 @@ export function useElementRect(opts?: {
   const ref = useRef<HTMLElement>(null);
   const [rect, setRect] = useState<RectPx>(opts?.defaultVal || getElRect(null, useViewportRect))
 
-  // Re-measure the current element. Returned to callers so they can refresh the
-  // rect on demand — e.g. just before showing a popup positioned from it, since
-  // a ResizeObserver only fires on size changes and misses pure position shifts
-  // (a sibling being deleted/added moves this element without resizing it).
   const measure = useCallback(() => {
     if (ref.current) {
       setRect(getElRect(ref.current, useViewportRect));
@@ -54,21 +50,12 @@ export function useElementRect(opts?: {
 
   useLayoutEffect(() => {
     measure();
-    // Re-measure on window resize.
     window.addEventListener('resize', measure);
     return () => {
       window.removeEventListener('resize', measure);
     };
   }, [measure]);
 
-  // Also re-measure whenever the element itself changes size without a window
-  // resize (e.g. the workflow bar moving to a side / being drag-resized shrinks
-  // the worktable). Runs after every commit because React may swap the ref'd
-  // element without the deps changing: WidgetLayout renders a placeholder <div>
-  // first and a different <div> once mounted, and an observer bound once at mount
-  // would stay stuck on the detached placeholder. The identity check keeps
-  // ordinary re-renders free. Observing a new element fires an initial callback,
-  // so no explicit measure() is needed here. Guarded for jsdom (no ResizeObserver).
   const observedElRef = useRef<HTMLElement | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   useLayoutEffect(() => {
@@ -84,8 +71,6 @@ export function useElementRect(opts?: {
       resizeObserverRef.current.observe(el);
     }
   });
-  // Disconnect on unmount. Resetting the observed element lets a StrictMode
-  // remount re-attach instead of being skipped by the identity check above.
   useLayoutEffect(() => () => {
     resizeObserverRef.current?.disconnect();
     resizeObserverRef.current = null;

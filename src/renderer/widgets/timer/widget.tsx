@@ -13,22 +13,14 @@ import { msecsToMMSS } from '@/widgets/timer/mmss';
 import { useExposedAiFunction } from '@/widgets/aiTrigger';
 import { TimerCommand } from '@/widgets/timer/aiActions';
 
-// dataStorage key holding the running/paused state, so an active timer
-// survives widget remounts and app restarts (endMsecs is an absolute
-// timestamp, so elapsed wall-clock time is accounted for on restore).
 const stateKey = 'state';
 
 function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { setDynamicTitle, dataStorage, exposeApi } = widgetApi;
   const [endMsecs, setEndMsecs] = useState(0);
-  // Remaining ms captured on pause (null when not paused). Lets Resume continue
-  // exactly where it left off.
   const [pausedLeft, setPausedLeft] = useState<number | null>(null);
   const [mmss, setMmss] = useState(msecsToMMSS(0));
 
-  // Restore once on mount; a user click before the async read resolves wins.
-  // A timer that expired while the app was closed restores as idle (no
-  // retroactive sound/notification).
   const [restored, setRestored] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const userActedRef = useRef(false);
@@ -50,8 +42,6 @@ function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) 
       }
     })().catch(() => {
       if (!cancelled) {
-        // A user may have started before this read settled. Stop that timer
-        // before the error screen removes its Pause/Reset controls.
         setEndMsecs(0);
         setPausedLeft(null);
         setLoadFailed(true);
@@ -100,8 +90,6 @@ function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) 
   const isPaused = !isRunning && pausedLeft !== null;
   const isActive = isRunning || isPaused;
 
-  // Surface the remaining time in the widget header while active, so it's
-  // visible even when the widget is tiny or in a background workflow.
   useEffect(() => {
     setDynamicTitle(isActive ? mmss : null);
   }, [isActive, mmss, setDynamicTitle])
@@ -110,7 +98,7 @@ function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) 
   const totalMmss = useMemo(()=>msecsToMMSS(msecs), [msecs])
   const start = useCallback(() => {
     userActedRef.current = true;
-    setEndMsecs(Date.now() + msecs + 500 /* A bit more to not have -2secs mmss on a first tick */ );
+    setEndMsecs(Date.now() + msecs + 500 );
     setPausedLeft(null);
     setMmss(msecsToMMSS(msecs));
   }, [msecs])
@@ -137,7 +125,6 @@ function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) 
     setPausedLeft(null);
   }, [])
 
-  // AI action (aiActions.ts): the same buttons, refused when the button is not shown.
   const control = useCallback((command: TimerCommand) => {
     const allowed = !loadFailed && {start: !isActive, pause: isRunning, resume: isPaused, reset: isActive}[command];
     if (allowed) {

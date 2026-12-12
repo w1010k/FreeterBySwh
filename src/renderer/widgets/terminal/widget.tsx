@@ -79,7 +79,7 @@ function endShell(key: string): void {
   exitedWidgets.delete(key);
   waitingForUser.delete(key);
   titleByKey.delete(key);
-  takeRevealedByAi(key); // Restart (or delete) is the user's start: no mark is left
+  takeRevealedByAi(key);
   if (terminalId) {
     ptyOfSessions?.kill(terminalId);
   }
@@ -127,7 +127,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
   const {pty, updateActionBar, shell, clipboard, fs, confirm} = widgetApi;
   const hostRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
-  // Bumped to start a fresh shell.
   const [generation, setGeneration] = useState(0);
   const settingsRef = useRef(settings);
   useEffect(() => {
@@ -164,19 +163,12 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       return undefined;
     }
     const term = new Terminal({ cursorBlink: true, fontSize: fontSizeRef.current, scrollback: 5000, theme: themeRef.current,
-      // Text at 4.5:1 or more on whatever background a program sets (white on white, grey on blue...).
       minimumContrastRatio: 4.5,
-      // OSC 8 links (a program tags text with a URL, as Claude Code does): Ctrl+click, as for plain URLs below. xterm's
-      // default asks with window.confirm (blocks the window, OK is the default) and then calls window.open, which the
-      // main window denies. The visible text can differ from the URL, so the user still confirms it (Cancel is the
-      // default). xterm passes only http(s) links here.
       linkHandler: {
         activate: (e, uri) => {
           if (!(e.ctrlKey || e.metaKey)) {
             return;
           }
-          // The program picks the URI: shown as parsed (punycode host, bidi and zero-width characters percent-encoded),
-          // so the confirm box cannot be made to read like another site. xterm already parsed it, so this cannot throw.
           const href = new URL(uri).href;
           confirm(`Open ${href}?`, 'Open Link')
             .then(ok => (ok ? shell.openExternalUrl(href) : undefined))
@@ -187,7 +179,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
     /** null: back to the Font Size setting. */
     const zoomBy = (step: number | null) => {
       const base = settingsRef.current.fontSize;
-      // From the size shown: a zoom past the largest size (or a base changed since) gives a visible step at once.
       const shown = clampFontSize(base + (zoomByWidget.get(widgetId) ?? 0));
       const next = step === null ? 0 : clampFontSize(shown + step) - base;
       zoomByWidget.set(widgetId, next);
@@ -195,20 +186,12 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
     };
     const fit = new FitAddon();
     term.loadAddon(fit);
-    // Ctrl+click opens a link, as in Windows Terminal: a plain click stays a text selection.
     term.loadAddon(new WebLinksAddon((e, uri) => {
       if (e.ctrlKey || e.metaKey) {
         shell.openExternalUrl(uri).catch(() => undefined);
       }
     }));
     term.open(el);
-    // Ctrl+V pastes and Ctrl+C copies a selection, as in Windows Terminal: xterm would send them to the shell as
-    // ^V / ^C, and PowerShell cannot read the clipboard from a pseudo-terminal. Left to the browser, the paste goes
-    // through xterm's paste handling (bracketed paste) and the copy takes xterm's selection.
-    // Ctrl+= / Ctrl+- / Ctrl+0 zoom, as in Windows Terminal.
-    // Read-Only: xterm drops every other key (zoom and copying a selection still work). Typed text and the IME stop at
-    // the read-only textarea, and a paste at the capture listener below. Blocking onData instead would also drop the
-    // replies xterm sends for the program (cursor position, focus reports), and a TUI that asks would hang.
     term.attachCustomKeyEventHandler(e => {
       const readOnlyNow = readOnlyWidgets.has(widgetId);
       if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) {
@@ -231,7 +214,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       }
     };
     el.addEventListener('paste', onPaste, { capture: true });
-    // Ctrl+wheel zooms the terminal; caught before xterm scrolls, and not left to the page.
     let wheelDistance = 0;
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) {
@@ -239,7 +221,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       }
       e.preventDefault();
       e.stopPropagation();
-      // Lines or pages: one step per event.
       wheelDistance += e.deltaMode === 0 ? e.deltaY : Math.sign(e.deltaY) * WHEEL_STEP;
       const steps = Math.trunc(wheelDistance / WHEEL_STEP);
       if (steps !== 0) {
@@ -257,8 +238,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       () => el.removeEventListener('wheel', onWheel, { capture: true }),
       () => el.removeEventListener('paste', onPaste, { capture: true }),
     ];
-    // WebGL draws a busy TUI (Claude Code) much faster than the DOM renderer; loaded after the view opens, like Paseo.
-    // Without WebGL, or once its context is lost, xterm draws with the DOM again.
     const webglFrame = requestAnimationFrame(() => {
       if (disposed) {
         return;
@@ -267,8 +246,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
         const webgl = new WebglAddon();
         webgl.onContextLoss(() => webgl.dispose());
         term.loadAddon(webgl);
-        // The addon does not give its context back on dispose; Chromium keeps only a few, and drops the oldest
-        // (maybe a visible terminal's) when a remount makes a new one.
         offs.push(() => {
           const gl = el.querySelector('canvas')?.getContext('webgl2') as WebGL2RenderingContext | null | undefined;
           webgl.dispose();
@@ -291,7 +268,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
     /** Watched before any wait, so an exit while this view mounts is not missed. */
     const watchExit = (terminalId: string) => {
       offs.push(pty.onExit(terminalId, code => {
-        // An old shell (Restart) or the shell of a deleted widget: nothing to mark.
         if (sessionByWidget.get(sessionKey) !== terminalId) {
           return;
         }
@@ -313,8 +289,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       let terminalId = sessionByWidget.get(sessionKey);
       if (terminalId) {
         watchExit(terminalId);
-        // Listen before asking for the copy: output sent meanwhile waits here, and only what the copy does not
-        // cover (by its number) is drawn after it. Neither lost nor drawn twice (a tab switch does this every time).
         let drawing = false;
         const waiting: [string, number][] = [];
         offs.push(pty.onData(terminalId, (data, seq) => {
@@ -327,9 +301,8 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
         const copy = await pty.buffer(terminalId);
         if (copy === undefined) {
           if (sessionByWidget.get(sessionKey) !== terminalId) {
-            return; // its exit came first, and watchExit said so
+            return;
           }
-          // It ended while no view was attached.
           sessionByWidget.delete(sessionKey);
           exitedWidgets.add(sessionKey);
           if (!disposed) {
@@ -343,7 +316,7 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
           drawing = true;
         }
         if (sessionByWidget.get(sessionKey) !== terminalId) {
-          return; // it exited during the wait (watchExit showed that)
+          return;
         }
         if (!disposed) {
           setError(null);
@@ -351,13 +324,10 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
         }
         return;
       }
-      // Taken by every view of the first tab (a running shell uses up its mark too), acted on only before a shell exists.
-      // An AI write shows the widget; the tabs the user opens later are the user's own start.
       if (sessionKey === widgetId && takeRevealedByAi(widgetId) && !terminalId) {
         waitingForUser.add(sessionKey);
       }
       if (!terminalId && waitingForUser.has(sessionKey)) {
-        // Shown by an AI write that ran without the confirm box: the user starts the shell (Restart Shell).
         term.write('[This terminal was shown by an AI action. Restart Shell starts the shell.]\r\n');
         return;
       }
@@ -377,7 +347,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
           return;
         }
         if (disposed || deletedWidgets.has(sessionKey)) {
-          // The view restarted or went away while the shell started (a newer view starts its own), or the widget was deleted.
           pty.kill(res.terminalId);
           return;
         }
@@ -385,7 +354,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
         sessionByWidget.set(sessionKey, terminalId);
         ptyOfSessions = pty;
         watchExit(terminalId);
-        // The view may have resized while the shell started (its size was read before).
         sendSize(terminalId);
       }
       if (!disposed) {
@@ -426,7 +394,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
   }, [widgetId, sessionKey, pty, shell, confirm, generation]);
 
   const restart = useCallback(() => {
-    // The same clean-up as for a deleted widget (the widget stays); then a new view starts a new shell.
     ptyOfSessions = pty;
     endShell(sessionKey);
     setGeneration(g => g + 1);
@@ -470,7 +437,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
         enabled: !readOnly,
         doAction: async () => typeIntoShell(`${startCommand}\r`)
       }] : []),
-      // A space alone is input too, so only an empty one has no button.
       ...customActionBarItems(customActions, 'input', {
         icon: sendInputSvg,
         enabled: !readOnly,
@@ -481,7 +447,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
         id: 'COPY-OUTPUT',
         icon: copyOutputSvg,
         title: labelCopyOutput,
-        // Nothing to copy (no shell yet, a cleared screen) leaves the clipboard as it is.
         doAction: async () => {
           const term = termRef.current;
           const text = term ? bufferText(term.buffer.active) : '';
@@ -493,7 +458,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       {
         id: 'READ-ONLY',
         icon: readOnlySvg,
-        // A toggle: the pressed style shows the state, so the name stays the same.
         title: labelReadOnly,
         pressed: readOnly,
         doAction: async () => {
@@ -509,7 +473,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
         id: 'OPEN-FOLDER',
         icon: openFolderSvg,
         title: labelOpenStartFolder,
-        // The shell starts in the home folder when Start Folder is empty.
         doAction: async () => {
           const dir = settingsRef.current.cwd || await fs.getHomeDir();
           const failure = await shell.openPath(dir);
@@ -547,7 +510,7 @@ function TerminalTabs({id, settings, widgetApi, sharedState}: WidgetReactCompone
       shellsKnown = list;
       return list;
     }, () => {
-      shellsAsked = undefined; // asked again by the next view
+      shellsAsked = undefined;
       return [];
     });
     shellsAsked.then(list => {
@@ -559,7 +522,6 @@ function TerminalTabs({id, settings, widgetApi, sharedState}: WidgetReactCompone
       cancelled = true;
     };
   }, [pty]);
-  // Titles come from main's copy of every shell, so a tab not shown is named too.
   useEffect(() => pty.onTitle((terminalId, title) => {
     const key = tabsOf(id).keys.find(k => sessionByWidget.get(k) === terminalId);
     if (key !== undefined && titleByKey.get(key) !== title) {
@@ -591,7 +553,6 @@ function TerminalTabs({id, settings, widgetApi, sharedState}: WidgetReactCompone
       onAdd: () => addTab(),
       addTitle: 'New Tab',
       addMenu: shells.map(o => ({ label: o.label, doAction: async () => addTab(o.shell) })),
-      // The last tab has no x: a terminal keeps one shell at least.
       onClose: tabs.keys.length > 1 ? index => {
         const t = tabsOf(id);
         const [key] = t.keys.splice(index, 1);
@@ -609,7 +570,6 @@ function TerminalTabs({id, settings, widgetApi, sharedState}: WidgetReactCompone
 
   const tabs = tabsOf(id);
   const sessionKey = tabs.keys[Math.min(tabs.active, tabs.keys.length - 1)];
-  // The terminal draws its own colors: the Theme setting, or the app's light or dark theme (Follow App).
   const theme = terminalThemes[settings.theme === 'app' ? uiThemeDataById[sharedState.uiTheme.themeId].kind : settings.theme];
   return <LiveTerminal key={sessionKey} widgetId={id} theme={theme} sessionKey={sessionKey} settings={settings} widgetApi={widgetApi}/>;
 }

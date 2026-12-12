@@ -88,8 +88,6 @@ export function createWorkflowSwitcherComponent({
         <Palette pos={PalettePropsPos.TabBar} dropUp={workflowBarPos === 'bottom' || (isVertical && showPaletteRight)}/>
       </div>
 
-    // The Top Bar merged into this bar: its shelf sits next to the tabs, after them (right) or before them (left, where
-    // the tabs move to the right end of the bar).
     const compShelf =
       <div className={clsx(
         styles['workflow-switcher-bar-section'],

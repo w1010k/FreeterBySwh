@@ -28,13 +28,10 @@ export function AppManagerList(props: AppManagerListProps) {
     deleteAppIds,
   } = useAppManagerListViewModel(props);
 
-  // Presentational name filter, local to the component. Note: drag-reorder
-  // while a filter is active reorders relative to the visible items only.
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
   const visibleList = query === '' ? appList : appList.filter(item => item.settings.name.toLowerCase().includes(query));
 
-  // Only the tabs are in the tablist; the search and the Add button are around it.
   return (<div>
     {/* Keep the input while a query is active so the filter can always be cleared. */}
     {(appList.length > 1 || query !== '') && <input
@@ -65,7 +62,6 @@ export function AppManagerList(props: AppManagerListProps) {
         deleteAppAction={deleteAppAction}
         duplicateAppAction={duplicateAppAction}
         moveAppAction={moveAppAction}
-        // Not while searching: a move would go over the hidden items, so the visible order may not change.
         canMoveUp={query === '' && i > 0}
         canMoveDown={query === '' && i < appList.length - 1}
       ></AppManagerListItem>

@@ -58,36 +58,28 @@ export function createRunAiRequestUseCase({ actions, aiControl, appStore }: Deps
         return { ok: false, code: 'invalid_input', message: `Invalid input for ${action.id}` };
       }
       if (action.kind === 'write') {
-        // A settings window keeps a draft of the state; its Save would undo this write.
         if (settingsWindowOpen()) {
           return SETTINGS_WINDOW_OPEN;
         }
-        // "Always allow" (off by default) skips the box for every write but alwaysConfirm ones, deletes included:
-        // the user chose that; only what can run programs or send data off the PC keeps asking (decisions.md D77).
-        // A path to another computer in any input also asks: Windows sends the login hash when it opens one.
         const needsBox = () => !appStore.get().ui.appConfig.aiAlwaysAllow || action.alwaysConfirm?.(input) === true
           || pointsToAnotherComputer(input);
         let ask = needsBox();
         if (!ask) {
-          // The confirm path checks this through its box (main closes it); without a box, ask main directly.
           if (!await aiControl.alive(reqId)) {
             return { ok: false, code: 'failed', message: 'The request was cancelled' };
           }
           if (settingsWindowOpen()) {
             return SETTINGS_WINDOW_OPEN;
           }
-          // The user may have turned "always allow" off meanwhile: then the box is shown after all.
           ask = needsBox();
         }
         if (!ask) {
-          // A Terminal this write newly shows does not start by itself (the user starts it).
           const shownBefore = shownWidgetIds(appStore.get());
           const write = beginUnconfirmedAiWrite(shownBefore);
           try {
             return await action.run(input, { confirmed: false });
           } finally {
             const after = appStore.get();
-            // Only widgets that run programs read the mark (a Terminal); others would only fill the bounded list.
             const runsPrograms = (id: string) => !!after.entities.widgetTypes[after.entities.widgets[id]?.type ?? '']?.runsPrograms;
             endUnconfirmedAiWrite(write, [...shownWidgetIds(after)].filter(id => !shownBefore.has(id) && runsPrograms(id)));
           }
@@ -99,7 +91,6 @@ export function createRunAiRequestUseCase({ actions, aiControl, appStore }: Deps
         if (!await aiControl.confirm(reqId, req.params.origin, text)) {
           return { ok: false, code: 'denied', message: 'The user denied the action' };
         }
-        // What runs must be what the user saw: settings may have changed while the box was open.
         if (action.describe(input) !== text || settingsWindowOpen()) {
           return { ok: false, code: 'failed', message: 'AceDeck changed while the confirm box was open; nothing was done. Retry.' };
         }

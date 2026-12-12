@@ -51,7 +51,6 @@ export function createProjectAiActions({
         idGenerator(),
         name?.trim() || generateProjectName(getAllProjectNamesFromProjectIdList(state.entities.projects, projectIds))
       );
-      // Same first workflow as a project added in the Project Manager.
       const workflow = createWorkflowSubCase(generateWorkflowName([]));
       appStore.set({
         ...state,
@@ -104,7 +103,6 @@ export function createProjectAiActions({
     },
     describe: ({ projectId }) => `Delete project "${projectName(appStore.get(), projectId)}" and all its workflows`,
     run: ({ projectId }) => {
-      // Same result as deleting in the Project Manager and saving.
       let state = appStore.get();
       const { projectIds, currentProjectId } = state.ui.projectSwitcher;
       if (!state.entities.projects[projectId] || !projectIds.includes(projectId)) {

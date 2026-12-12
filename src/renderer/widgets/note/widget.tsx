@@ -17,9 +17,6 @@ import { NoteAiApi } from '@/widgets/note/aiActions';
 const keyNote = 'note';
 const noteWidgetType = 'note';
 
-// Han ideographs and kana aren't whitespace-separated, so each counts as one
-// word (the convention word processors use). Hangul stays whitespace-based —
-// Korean is written with spaces.
 const cjkCharRe = /[぀-ヿ㐀-䶿一-鿿豈-﫿]/g;
 
 export function computeCounts(text: string) {
@@ -32,22 +29,13 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
   const {updateActionBar, setContextMenuFactory, dataStorage, exposeApi} = widgetApi;
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const loadedNote = useRef('');
-  // A read that started before a local edit or a newer read must not replace it.
   const loadVersion = useRef(0);
-  // A remote change that arrived while this note was focused: applied on blur
-  // so a focused note doesn't stay stale until the next broadcast.
   const pendingReload = useRef(false);
-  // The tiny-markdown-editor instance when markdown mode is on (else null).
-  // External reloads must go through its setContent(); writing textarea.value
-  // alone wouldn't update the editor's own rendered DOM.
   const editorRef = useRef<Editor | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [counts, setCounts] = useState({ words: 0, chars: 0 });
 
-  // Update the word/char count off the keystroke path: the textarea is
-  // uncontrolled (defaultValue + ref) precisely to avoid a re-render per
-  // keystroke, so we debounce the count's setState to keep that property.
   const updateCounts = useMemo(() => debounce((text: string) => setCounts(computeCounts(text)), 250), []);
 
   useEffect(() => {
@@ -57,8 +45,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     }
   }, [isLoaded, updateActionBar, setContextMenuFactory, widgetApi]);
 
-  // Save shortly after typing stops (was 3s — too long, made sibling notes feel
-  // out of sync). Leaving the field flushes immediately (see handleBlur).
   const saveNote = useMemo(() => {
     const write = dataStorage.captureTextWriter?.() ?? dataStorage.setText;
     return debounce((note: string) => write(keyNote, note), 800);
@@ -90,7 +76,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     updateCounts.cancel();
     setCounts(computeCounts(next));
     if (editorRef.current) {
-      // Markdown mode: drive the editor so its rendered view updates too.
       if (editorRef.current.getContent() !== next) {
         editorRef.current.setContent(next);
       }
@@ -105,8 +90,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     updNote(newNote)
   }, [updNote])
 
-  // On blur: persist the pending edit right away (don't wait out the debounce),
-  // then apply any remote change that was deferred while the field was focused.
   const handleBlur = useCallback(() => {
     saveNote.flush();
     if (pendingReload.current) {
@@ -122,9 +105,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     };
   }, [loadNote, updateCounts])
 
-  // Persist a pending edit when the app quits (beforeunload) or the widget
-  // unmounts (e.g. switching workflows) — otherwise a change made within the
-  // debounce window would be lost.
   useEffect(() => {
     const flush = () => saveNote.flush();
     window.addEventListener('beforeunload', flush);
@@ -134,10 +114,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     };
   }, [saveNote])
 
-  // Live sync via shared storage; skip reload while the user is typing in
-  // this textarea, since their own debounced save echoes back as a broadcast
-  // and we don't want to clobber unsaved keystrokes.
-  // In markdown mode the focused element is the tiny-markdown-editor div, not the textarea.
   const isEditing = useCallback(() => {
     const editorEl = editorRef.current?.e;
     return editorEl ? editorEl.contains(document.activeElement) : document.activeElement === textAreaRef.current;
@@ -147,9 +123,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     noteWidgetType,
     settings.sharedKeyId,
     () => {
-      // While the user is editing this note, defer the remote change to blur
-      // (handleBlur) instead of dropping it — otherwise a focused note would
-      // stay stale until the next broadcast.
       if (isEditing()) {
         pendingReload.current = true;
         return true;
@@ -159,15 +132,9 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     loadNote
   );
 
-  // AI actions (aiActions.ts): show and save the text like a user edit. Refused while
-  // the user is typing here, so neither side's edit is lost. The exposed object closes
-  // over refs only and is cleared on unmount (pitfalls: exposed API leaks).
   const aiSetRef = useRef<(text: string, allowedByUser?: boolean) => boolean>(() => false);
   useEffect(() => {
     aiSetRef.current = (text, allowedByUser) => {
-      // The note keeps the focus after the user switches to another app (e.g. the agent's
-      // terminal); only a focused window means the user may be typing here. A write the user
-      // allowed in the confirm box (which focuses the window) is taken: the user allowed replacing or adding to this note.
       if (isEditing() && document.hasFocus() && !allowedByUser) {
         return false;
       }
@@ -190,12 +157,7 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     return () => exposeApi({});
   }, [exposeApi, isLoaded]);
 
-  // Markdown editor lifecycle. Create the tiny-markdown-editor when markdown is
-  // on, wiring its change → save and its blur (focusout) → flush/deferred-reload
-  // so the same sync guarantees as the plain textarea hold. Tear it down (and
-  // remove its DOM, which lives outside React's tree) on cleanup.
   useEffect(() => {
-    // Gated on isLoaded so it runs once the textarea is actually mounted.
     const textarea = textAreaRef.current;
     if (!isLoaded || !textarea || !settings.markdown) {
       return undefined;
@@ -213,7 +175,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
       if (editorEl) {
         editorEl.removeEventListener('focusout', handleBlur);
       }
-      // Removing the DOM alone leaves TinyMDE's document selection listener alive.
       editor.destroy();
     };
   }, [isLoaded, settings.markdown, settings.spellCheck, updNote, handleBlur])
@@ -222,7 +183,7 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     isLoaded
     ? <>
         <textarea
-          key={settings.markdown?'md':undefined} // resets element after disabling markdown
+          key={settings.markdown?'md':undefined}
           ref={textAreaRef}
           className={styles['textarea']}
           defaultValue={loadedNote.current}
@@ -240,9 +201,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
 }
 
 function WidgetComp(props: WidgetReactComponentProps<Settings>) {
-  // Remount the inner component when the shared key changes so the `useEffect`
-  // that loads from `dataStorage` runs against the new storage; the memoized
-  // widgetApi keeps the same reference and won't otherwise trigger a reload.
   return <NoteInner key={props.settings.sharedKeyId ?? '__self__'} {...props} />;
 }
 

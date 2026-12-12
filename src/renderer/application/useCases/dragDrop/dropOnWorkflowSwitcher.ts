@@ -19,10 +19,6 @@ export function createDropOnWorkflowSwitcherUseCase({
     const { from: draggingFrom } = state.ui.dragDrop;
     if (draggingFrom?.workflowSwitcher) {
       const { projectId: sourceProjectId, workflowId } = draggingFrom.workflowSwitcher;
-      // Only a reorder within the tab's own project. The tab bar shows the current project alone, so a drop never
-      // targets another one. Moving a workflow to another project would also have to move its Memory Saver
-      // `activeWorkflows[].prjId`: To-Do widgets read their scope from it, and a stale one makes them save their old
-      // project's list over the new project's.
       const project = sourceProjectId === targetProjectId ? entityStateActions.projects.getOne(state, targetProjectId) : undefined;
       if (project) {
         const { workflowIds } = project;

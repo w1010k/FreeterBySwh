@@ -43,7 +43,7 @@ interface WidgetApiCommon {
   readonly updateActionBar: (actionBarItems: ActionBarItems) => void;
   readonly setHeaderTabs: (tabs: WidgetHeaderTabs | null) => void;
   readonly setContextMenuFactory: (factory: WidgetContextMenuFactory) => void;
-  readonly exposeApi: <T extends object>(api: T) => void; // exposes api for consumption by other widgets via WidgetAPI.widgets
+  readonly exposeApi: <T extends object>(api: T) => void;
   /**
    * Publish a runtime title for this widget. Shown in the widget header only
    * when the user hasn't set a name in widget core settings. Pass `null` to
@@ -67,11 +67,10 @@ interface WidgetApiCommon {
   readonly revealWidget: () => void;
 }
 
-// Widget things available for use by other widgets via WidgetAPI.widgets
 export interface WidgetApiWidget<T extends object = object> {
   id: EntityId;
   name: string;
-  api: Partial<T>; // api exposed by widget
+  api: Partial<T>;
 }
 /** Shells in pseudo-terminals run by the main process (in-app terminals). */
 export interface WidgetApiPty {

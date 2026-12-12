@@ -31,28 +31,24 @@ function dispatch<T>(eventName: string, detail: T) {
  * since they cross the process seam. Call once at startup: the listeners live for the app's lifetime.
  */
 export function startWidgetEventRelay(): void {
-  // CmdOrCtrl+Shift+=/-/0 in a Webpage widget's <webview>, caught in main (D21).
   electronIpcRenderer.on(ipcZoomWebpageChannel, (webContentsId, direction) => {
     if (typeof webContentsId === 'number' && isOneOf(ipcZoomWebpageDirections, direction)) {
       dispatch<WebpageZoomEventDetail>(WEBPAGE_ZOOM_EVENT, { webContentsId, direction });
     }
   });
 
-  // Alt+Home in a Webpage widget's <webview>: the start page URL lives in renderer-side widget settings.
   electronIpcRenderer.on(ipcGoHomeWebpageChannel, (webContentsId) => {
     if (typeof webContentsId === 'number') {
       dispatch<WebpageGoHomeEventDetail>(WEBPAGE_GO_HOME_EVENT, { webContentsId });
     }
   });
 
-  // A webview page's request that main did not open (a new window, an app link): the widget shows a notice (D81).
   electronIpcRenderer.on(ipcWebpageWindowBlockedChannel, (webContentsId, url, reason) => {
     if (typeof webContentsId === 'number' && typeof url === 'string' && isOneOf(ipcWebpageWindowBlockedReasons, reason)) {
       dispatch<WebpageWindowBlockedEventDetail>(WEBPAGE_WINDOW_BLOCKED_EVENT, { webContentsId, url, reason });
     }
   });
 
-  // A write to a shared data key: widgets sharing that key reload (D33).
   electronIpcRenderer.on(ipcSharedDataChangedChannel, (widgetType, sharedKeyId) => {
     if (typeof widgetType === 'string' && typeof sharedKeyId === 'string') {
       dispatch<SharedDataChangedEventDetail>(SHARED_DATA_CHANGED_EVENT, { widgetType, sharedKeyId });

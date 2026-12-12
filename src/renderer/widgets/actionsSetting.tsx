@@ -9,7 +9,6 @@ import { ActionBarLayout, arrangeActions } from './actionLayout';
 import { BuiltinActionInfo, CustomAction, customActionItemId, genCustomActionId } from './customActions';
 import styles from './actionsSetting.module.scss';
 
-// A row of the Actions setting: a built-in button or a custom action.
 type ActionEntry<K extends string> =
   | { id: string; info: BuiltinActionInfo; custom?: undefined }
   | { id: string; info?: undefined; custom: { action: CustomAction<K>; index: number } };
@@ -32,9 +31,6 @@ export interface ActionsSettingProps<K extends string> {
   onChange: (customActions: CustomAction<K>[], layout: ActionBarLayout, shouldDebounce: boolean) => void;
 }
 
-// The built-in action bar buttons and the custom actions in one list: a checkbox shows or hides
-// a button, the arrows set the order, and custom actions can be added (empty or from a preset),
-// edited and deleted.
 export function ActionsSetting<K extends string>({
   idPrefix, moreInfo, builtinsBefore, builtinsAfter, field, fieldLabel, fieldPlaceholder, presets, customActions, layout, onChange
 }: ActionsSettingProps<K>) {
@@ -45,9 +41,6 @@ export function ActionsSetting<K extends string>({
   ], layout);
   const updAction = (i: number, patch: Partial<CustomAction<K>>, shouldDebounce: boolean) =>
     onChange(customActions.map((a, _i) => i !== _i ? a : { ...a, ...patch }), layout, shouldDebounce);
-  // With a saved order, a new action goes right after the last custom action (before the first
-  // built-in that follows the custom actions when there is none), the place it gets in the default
-  // order. Without one, the default order puts it there.
   const addAction = (name: string, value: string) => {
     const action = { id: genCustomActionId(), name, [field]: value } as CustomAction<K>;
     let newLayout = layout;
@@ -60,10 +53,7 @@ export function ActionsSetting<K extends string>({
     }
     onChange([...customActions, action], newLayout, false);
   };
-  // The preset select only picks; the button adds. On Windows a closed select fires change on
-  // each arrow key, so adding on change would add a preset per key press.
   const [presetIdx, setPresetIdx] = useState('');
-  // Drops the deleted action's id from the layout too, so the saved lists hold only live ids.
   const deleteAction = (i: number) => {
     const itemId = customActionItemId(customActions[i]);
     onChange(customActions.filter((_a, _i) => i !== _i), {
@@ -71,19 +61,16 @@ export function ActionsSetting<K extends string>({
       order: layout.order.filter(id => id !== itemId)
     }, false);
   };
-  // The same customActions array: a widget that redraws its action bar on a new array does not for a layout change.
   const setActionShown = (itemId: string, shown: boolean) => onChange(customActions, {
     ...layout,
     hidden: shown ? layout.hidden.filter(id => id !== itemId) : [...layout.hidden, itemId]
   }, false);
-  // Saves the order of the whole list, so every row keeps its place from then on.
   const moveAction = (i: number, dir: -1 | 1) => {
     const ids = actionEntries.map(entry => entry.id);
     [ids[i], ids[i + dir]] = [ids[i + dir], ids[i]];
     onChange(customActions, { ...layout, order: ids }, false);
   };
 
-  // The title points at the preset select: a checkbox there would toggle when the title is clicked.
   const presetId = idPrefix + '-preset';
   return (
     <SettingBlock titleForId={presetId} title='Actions' moreInfo={moreInfo}>

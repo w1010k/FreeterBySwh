@@ -33,8 +33,6 @@ type RawEntry = Partial<DDayEntry> & Record<string, unknown>;
 
 function normalizeEntry(raw: RawEntry | undefined): DDayEntry {
   const src: RawEntry = raw || {};
-  // Keep only real, parseable calendar dates — rejects both malformed strings
-  // and format-valid-but-impossible ones like "2026-99-99".
   const date = typeof src.date === 'string' && parseLocalDate(src.date) ? src.date : '';
   return {
     id: typeof src.id === 'string' && src.id !== '' ? src.id : genEntryId(),

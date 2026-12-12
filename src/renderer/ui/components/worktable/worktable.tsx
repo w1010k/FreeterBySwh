@@ -38,8 +38,6 @@ export function createWorktableComponent({
       bgOpacity,
     } = useWorktableViewModel();
 
-    // The custom background lives on its own layer (behind the widgets) so its
-    // opacity doesn't fade the widgets too. Undefined when nothing is configured.
     const bgStyle = useMemo<CSSProperties | undefined>(() => {
       const style: CSSProperties = {};
       if (bgColor !== '') {

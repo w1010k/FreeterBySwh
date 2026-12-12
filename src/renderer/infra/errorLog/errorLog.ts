@@ -20,14 +20,12 @@ export function logError(context: string, err: unknown): void {
  */
 export function logGlobalErrors(target: Window): void {
   target.addEventListener('error', event => {
-    // Chromium's harmless ResizeObserver notice comes without an Error and fires on every resize.
     if (!event.error && String(event.message).startsWith('ResizeObserver loop')) {
       return;
     }
     logError('uncaught error', event.error ?? event.message);
   });
   target.addEventListener('unhandledrejection', event => {
-    // A failed invoke is already in the log: main records every IPC handler error.
     if (event.reason instanceof Error && event.reason.message.startsWith('Error invoking remote method')) {
       return;
     }

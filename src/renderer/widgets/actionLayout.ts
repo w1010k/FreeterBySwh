@@ -3,8 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// Which action bar buttons the user hid, and the order they put them in (the Actions setting of
-// the Webpage and Terminal widgets). Both lists hold action bar item ids.
 export interface ActionBarLayout {
   hidden: string[];
   order: string[];
@@ -19,9 +17,6 @@ export function sanitizeActionBarLayout(val: unknown): ActionBarLayout {
   return { hidden: sanitizeIdList(hidden), order: sanitizeIdList(order) };
 }
 
-// Sorts the items by the saved order. An item the order does not name (a button an update
-// added, a new custom action) keeps its default place relative to the other such items and
-// goes after the named ones. An empty order keeps the default order.
 export function arrangeActions<T extends { id: string }>(items: readonly T[], layout: ActionBarLayout): T[] {
   const rank = new Map(layout.order.map((id, i) => [id, i]));
   const rankOf = (id: string) => rank.get(id) ?? Number.MAX_SAFE_INTEGER;
@@ -31,7 +26,6 @@ export function arrangeActions<T extends { id: string }>(items: readonly T[], la
     .map(({ item }) => item);
 }
 
-// The buttons the action bar shows: arranged, without the hidden ones.
 export function applyActionBarLayout<T extends { id: string }>(items: readonly T[], layout: ActionBarLayout): T[] {
   return arrangeActions(items, layout).filter(item => !layout.hidden.includes(item.id));
 }

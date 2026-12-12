@@ -49,9 +49,6 @@ export function createWidgetLayoutComponent({
       onContextMenu,
     } = useWidgetLayoutViewModel(props);
 
-    // The scrollbar stays hidden (an upstream look, commit a8461d4), so a line at the bottom edge tells that widgets
-    // sit below it. From the layout data and the scroll position, not scrollHeight:
-    // item moves animate, so a measured scrollHeight lags. (The grid does not grow sideways: x + w <= cols.)
     const [scrollTop, setScrollTop] = useState(0);
     const rowHeightPx = calcGridRowHeight(viewportSize);
     const contentBottomPx = useMemo(() => Math.max(0, ...viewLayoutItems.map(
@@ -79,7 +76,6 @@ export function createWidgetLayoutComponent({
         onDrop={onDrop}
         ref={viewportElRef as React.RefObject<HTMLDivElement | null>}
         onContextMenu={onContextMenu}
-        // Each scroll re-renders the layout; the items are memo'd, so they do not re-render.
         onScroll={e => setScrollTop(e.currentTarget.scrollTop)}
         data-testid="widget-layout"
         {...{inert: !isVisible ? true : undefined}}

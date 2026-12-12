@@ -60,7 +60,6 @@ export function createDeleteSharedDataKeyUseCase({
         throw failure.reason;
       }
 
-      // Re-read state in case anything changed during the dialog await.
       let next = appStore.get();
       next = entityStateActions.sharedDataKeys.removeOne(next, keyId);
       for (const w of affectedWidgets) {
@@ -75,9 +74,6 @@ export function createDeleteSharedDataKeyUseCase({
           },
         });
       }
-      // The settings editor that triggered the delete keeps its own draft copy of
-      // the widget. Clear the key there too, or clicking OK writes the deleted id
-      // back onto the widget and it reads the orphaned folder.
       const draft = next.ui.modalScreens.data.widgetSettings.widgetInEnv;
       if (draft && resolveWidgetSharedKeyId(draft.widget) === keyId) {
         next = modalScreensStateActions.updateModalScreen(next, 'widgetSettings', {

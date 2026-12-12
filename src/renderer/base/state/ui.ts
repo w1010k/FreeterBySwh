@@ -38,8 +38,6 @@ export interface DragDropFromWorktableLayoutState {
   widgetId: EntityId;
   layoutItemId: EntityId;
   layoutItemWH: WidgetLayoutItemWH;
-  // Rendered pixel size of the dragged widget, captured at drag start. Used to
-  // seed the popup size if the widget is dropped onto the Top Bar shelf.
   sizePx?: { wPx: number; hPx: number };
 }
 
@@ -161,7 +159,7 @@ export interface WorktableState {
 }
 
 export interface ModalScreensDataState {
-  about?: void; // no data - key is used for consistency
+  about?: void;
   appManager: AppManagerState;
   applicationSettings: ApplicationSettingsState;
   projectManager: ProjectManagerState;
@@ -251,8 +249,6 @@ export function createUiState(): UiState {
     dragDrop: {},
     editMode: false,
     menuBar: true,
-    // A new install starts with one bar at the top: the Top Bar merged into the workflow bar, its widgets on the left,
-    // the tabs and the Edit Mode toggle at the right end (CHANGES #114). Saved settings win over these.
     topBar: true,
     editTogglePos: EditTogglePos.TabBarRight,
     appConfig: {

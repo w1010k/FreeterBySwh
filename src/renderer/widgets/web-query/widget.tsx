@@ -132,11 +132,8 @@ function QueryRow({ entry, mode, widgetApi, historyListId, onSubmitted }: QueryR
 function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { dataStorage, setContextMenuFactory } = widgetApi;
   const [history, setHistory] = useState<string[]>([]);
-  // Source of truth so addToHistory can compute the next list without doing
-  // side effects inside a setState updater (which can double-fire).
   const historyRef = useRef<string[]>([]);
   const historyLoaded = useRef(false);
-  // One datalist per widget instance, shared by all of its query boxes.
   const listId = useId();
 
   useEffect(() => {
@@ -166,15 +163,12 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
     dataStorage.setJson(historyKey, next);
   }, [dataStorage]);
 
-  // AI action (aiActions.ts): the same query as typing into entry `entryIndex`.
   const queryForAi = useCallback((text: string, entryIndex: number): WebQueryAiResult => {
     const entry = settings.entries[entryIndex];
     const computed = entry && computeEntry(entry, settings.mode);
     if (!computed || computed.notConfigNotes.length > 0) {
       return 'not_configured';
     }
-    // Webpages mode drives the webpages of the workflow on screen; a query typed by the user
-    // always comes from there, an agent's can come from a workflow in the background.
     if (settings.mode === SettingsMode.Webpages && !widgetApi.widgets.getWidgetsInCurrentWorkflow('web-query').some(w => w.id === id)) {
       return 'not_current';
     }
@@ -193,9 +187,6 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
     dataStorage.setJson(historyKey, []);
   }, [dataStorage]);
 
-  // Register a context-menu item to clear the recent-search history. The factory
-  // reads historyRef at menu-open time, so it stays correct without re-running
-  // this effect on every history change.
   useEffect(() => {
     setContextMenuFactory(createContextMenuFactory(() => historyRef.current.length > 0, clearHistory));
   }, [setContextMenuFactory, clearHistory]);

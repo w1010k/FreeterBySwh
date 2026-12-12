@@ -21,7 +21,6 @@ export function parseLocalDate(dateStr: string): Date | null {
   const month = Number(m[2]);
   const day = Number(m[3]);
   const date = new Date(year, month - 1, day);
-  // Reject rolled-over values (e.g. 2026-02-31 -> Mar 3).
   if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
     return null;
   }

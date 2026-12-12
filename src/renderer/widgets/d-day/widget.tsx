@@ -11,9 +11,6 @@ import clsx from 'clsx';
 import { useEffect, useState } from 'react';
 
 function WidgetComp({settings}: WidgetReactComponentProps<Settings>) {
-  // Re-evaluate at local midnight so the counts roll over without a manual
-  // refresh. `now` drives the recompute; the effect reschedules itself for the
-  // next midnight after each tick (no per-second/minute churn).
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const current = new Date();

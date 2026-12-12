@@ -15,8 +15,6 @@ type Deps = {
  */
 export function createInitWidgetDeleteHooksUseCase({ appStore }: Deps) {
   return () => {
-    // Runs only when the widgets collection object changes; a scan of its keys (hundreds at most) costs microseconds.
-    // A size check would miss a delete and an add in one change.
     appStore.subscribeWithStrictEq(state => state.entities.widgets, (widgets, prev) => {
       for (const id of Object.keys(prev)) {
         const widget = prev[id];

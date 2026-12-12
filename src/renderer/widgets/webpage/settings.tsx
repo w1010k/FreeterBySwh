@@ -47,7 +47,6 @@ export interface TabSettings {
 
 function sanitizeTabSetting(val: unknown): TabSettings | null {
   if (typeof val === 'string') {
-    // legacy format (pre object-tabs): plain url, optionally 'url | name'
     const sep = val.indexOf('|');
     if (sep < 0) {
       return { url: val.trim(), name: '' };
@@ -81,9 +80,6 @@ export interface Settings {
 }
 
 export const createSettingsState: CreateSettingsState<Settings> = (settings) => {
-  // Settings saved before urlName existed may carry a legacy 'url | name' in the
-  // url field; split it once. Settings saved with urlName never get re-parsed,
-  // so urls containing a literal pipe stay intact from then on.
   const legacyUrl = typeof settings.urlName !== 'string' && typeof settings.url === 'string'
     ? sanitizeTabSetting(settings.url)
     : null;
@@ -107,9 +103,6 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
 
 const debounceUpdate3s = debounce((fn: () => void) => fn(), 3000);
 
-// Text settings that mirror their value in local state and write to settings debounced (3s)
-// while typing, immediately on blur. The three fields share one debounce instance so switching
-// fields flushes the previous one via blur — keep that behavior when changing this.
 type DebouncedTextField = 'url' | 'urlName' | 'injectedJS' | 'userAgent';
 
 function useDebouncedTextSettingUpdater(
@@ -136,16 +129,10 @@ function useDebouncedTextSettingUpdater(
 export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponentProps<Settings>) {
   const {updateSettings} = settingsApi;
 
-  // The debounce instance is module-wide. Drop a pending write when the editor
-  // closes, so it can't land in the next Webpage widget's settings modal.
   useEffect(() => () => debounceUpdate3s.cancel(), []);
 
   const [url, setUrl] = useState(settings.url);
   const [urlName, setUrlName] = useState(settings.urlName);
-  // Tab url/name edits mirror local state and write debounced (3s), immediately
-  // on blur — same debounce instance as the text fields below, so switching
-  // fields flushes the pending write. Typing a tab url live would otherwise
-  // reload its webview on every keystroke.
   const [tabs, setTabs] = useState(settings.tabs);
   const updateTabs = useCallback((newTabs: TabSettings[], shouldDebounce: boolean) => {
     setTabs(newTabs);
@@ -164,16 +151,12 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
     updateTabs(tabs.map((tab, _i) => i !== _i ? tab : { ...tab, ...patch }), shouldDebounce);
   const addTab = () => updateTabs([...tabs, { url: '', name: '' }], false);
   const deleteTab = (i: number) => updateTabs(tabs.filter((_tab, _i) => i !== _i), false);
-  // Swaps a tab with its neighbor. The header tab bar follows this order; the
-  // URL field above always stays the first tab, so it isn't part of the swap.
   const moveTab = (i: number, dir: -1 | 1) => {
     const newTabs = [...tabs];
     [newTabs[i], newTabs[i + dir]] = [newTabs[i + dir], newTabs[i]];
     updateTabs(newTabs, false);
   };
 
-  // Actions (ActionsSetting): custom action rows follow the same mirror-and-debounce contract as
-  // the tab rows; the layout (shown, order) goes in the same write and always saves at once.
   const [customActions, setCustomActions] = useState(settings.customActions);
   const updateActions = useCallback((
     newActions: CustomActionSettings[],

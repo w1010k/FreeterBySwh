@@ -40,7 +40,6 @@ interface ThemePalette {
   selected: string;
 }
 
-// The light/dark kind comes from uiThemeDataById, so the colors and the kind the toggle and Terminal use cannot disagree.
 function createTheme(id: UiThemeId, p: ThemePalette): UiTheme {
   const isDark = uiThemeDataById[id].kind === 'dark';
   const base = isDark ? darkTheme : lightTheme;
@@ -198,8 +197,6 @@ function createTheme(id: UiThemeId, p: ThemePalette): UiTheme {
   };
 }
 
-// Palettes from the themes' published colors: Solarized (Ethan Schoonover), Catppuccin, One Dark (Atom), Nord,
-// Tokyo Night, Dracula.
 export const solarizedLightTheme = createTheme('solarized-light', {
   chrome: '#EEE8D5', surface: '#FDF6E3', widget: '#EEE8D5', border: '#E3DCC6',
   text: '#073642', textSecondary: '#52676E', primary: '#1B6CA8', onPrimary: '#FFFFFF', accentText: '#1B6CA8',

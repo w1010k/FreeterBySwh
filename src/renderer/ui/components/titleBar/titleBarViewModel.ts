@@ -34,8 +34,6 @@ export function createTitleBarViewModelHook({
       state.ui.appConfig.uiTheme,
       state.ui.systemThemeKind,
     ]);
-    // Not from the Window Controls Overlay API: navigator.windowControlsOverlay and env(titlebar-area-*) were not ready
-    // when the page first rendered, and later changes did not reach the page's styles (observed in the dev app).
     const visible = hasAppTitleBar;
     const themeId = resolveUiThemeId(uiTheme, systemThemeKind);
 

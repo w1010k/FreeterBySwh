@@ -55,8 +55,6 @@ export function createTelemetryBuffer({ storage, dateOf = (ts) => toLocalDateStr
   let chain: Promise<void> = Promise.resolve();
   let cached: { key: string, events: TelemetryEvent[] } | null = null;
 
-  // Reads a day file. Throws when the file exists but could not be read, so the
-  // caller keeps that day's events; backs up and returns [] when it is not an event array.
   const readDay = async (key: string): Promise<TelemetryEvent[]> => {
     if (cached?.key === key) {
       if ((await storage.getKeys()).includes(key)) {
@@ -98,8 +96,6 @@ export function createTelemetryBuffer({ storage, dateOf = (ts) => toLocalDateStr
         byDate.set(date, [ev]);
       }
     }
-    // Each day succeeds or fails on its own, so one unreadable day neither
-    // blocks the other days nor gets them written twice on the retry.
     const failed: TelemetryEvent[] = [];
     let firstErr: unknown;
     for (const [date, dayEvents] of byDate) {
@@ -109,7 +105,6 @@ export function createTelemetryBuffer({ storage, dateOf = (ts) => toLocalDateStr
         try {
           await storage.setJson(key, next);
         } catch (err) {
-          // Unknown what reached disk; re-read the file next time.
           cached = null;
           throw err;
         }
@@ -127,7 +122,6 @@ export function createTelemetryBuffer({ storage, dateOf = (ts) => toLocalDateStr
   return {
     appendEvents: (events) => {
       const next = chain.then(() => doAppend(events));
-      // Keep the chain alive even if a write rejects, so later appends still run.
       chain = next.catch(() => undefined);
       return next;
     }

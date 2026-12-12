@@ -27,16 +27,13 @@ export function deleteWorkflowsSubCase(
         const wfl = entityStateActions.workflows.getOne(appState, wflId);
         workflowIds = removeIdFromListAtIndex(workflowIds, removeIdx);
         if (wfl) {
-          // Delete widgets
           const wflWidgetIdsToDelete = wfl.layout.map(item => item.widgetId);
           appState = entityStateActions.widgets.removeMany(appState, wflWidgetIdsToDelete);
 
-          // Shift current workflow if needed
           if (wflId === currentWorkflowId) {
             currentWorkflowId = workflowIds[Math.min(removeIdx, workflowIds.length - 1)] || '';
           }
 
-          // Deactivate deleted workflows
           appState = {
             ...appState,
             ui: {

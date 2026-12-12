@@ -69,8 +69,6 @@ function keyToAction(key: string): CalcAction | null {
 function WidgetComp({widgetApi}: WidgetReactComponentProps<Settings>) {
   const [state, dispatch] = useReducer(calcReducer, initialCalcState);
 
-  // Click on the display (or Ctrl/Cmd+C) copies the shown value; a brief
-  // "Copied" flash confirms it.
   const [copied, setCopied] = useState(false);
   const copiedTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copiedTimeoutRef.current), []);
@@ -81,7 +79,6 @@ function WidgetComp({widgetApi}: WidgetReactComponentProps<Settings>) {
     copiedTimeoutRef.current = setTimeout(() => setCopied(false), 800);
   };
 
-  // Any calc input cancels the "Copied" flash so the display shows the new value.
   const dispatchInput = (action: CalcAction) => {
     clearTimeout(copiedTimeoutRef.current);
     setCopied(false);
@@ -89,7 +86,6 @@ function WidgetComp({widgetApi}: WidgetReactComponentProps<Settings>) {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    // Before keyToAction: a plain 'c' means clear, Ctrl/Cmd+C means copy.
     if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
       e.preventDefault();
       copyResult();

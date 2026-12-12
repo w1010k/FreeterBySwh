@@ -35,12 +35,8 @@ export function useAudioFile(file: string, volume: number) {
     }
 
     audio.currentTime = 0;
-    // A failed playback (no output device, decode error) must not surface as an
-    // unhandled rejection; the timer itself has already finished.
     Promise.resolve(audio.play()).catch(() => undefined);
   }, []);
 
-  // Stable identity: the timer widgets list this object in their tick
-  // callback's deps, so a new object per render would re-arm their interval.
   return useMemo(() => ({ play }), [play]);
 }
