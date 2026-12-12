@@ -47,7 +47,6 @@ describe('To-Do List Widget', () => {
     const setContextMenuFactory = jest.fn();
     const api: { current?: { todo: { set(s: ToDoListState): void } } } = {};
     const confirm = jest.fn(async () => {
-      // Another writer (here the AI api) adds an item while the dialog is open.
       act(() => api.current!.todo.set({ items: [{ id: 1, isDone: true, text: 'Done' }, { id: 2, isDone: false, text: 'Added' }], nextItemId: 3 }));
       return true;
     });
@@ -322,7 +321,7 @@ describe('To-Do List Widget', () => {
     })
 
     await user.click(screen.getAllByRole('checkbox')[0]);
-    expect(setJson).toHaveBeenCalledTimes(0); // still within the 500ms debounce window
+    expect(setJson).toHaveBeenCalledTimes(0);
 
     act(() => { window.dispatchEvent(new Event('beforeunload')); });
     expect(setJson).toHaveBeenCalledTimes(1);
@@ -351,13 +350,11 @@ describe('To-Do List Widget', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Ship the release' }));
     expect(logActivity).toHaveBeenCalledWith('todo_done', { text: 'Ship the release' });
 
-    // Un-checking an already-done item must NOT log.
     logActivity.mockClear();
     await user.click(screen.getByRole('checkbox', { name: 'Already done' }));
     expect(logActivity).not.toHaveBeenCalled();
   })
 
-  // TODO: more tests needed for the rest features
 })
 
 describe('To-Do List Widget — cross-widget sync within a scope', () => {
@@ -451,7 +448,6 @@ describe('To-Do List Widget — cross-widget sync within a scope', () => {
       items: [{ id: 1, isDone: false, text: 'Task 1' }],
       nextItemId: 99,
     };
-    // Mount widget A first, let it finish hydrating, then mount widget B.
     const getJsonA = jest.fn().mockResolvedValue(testState);
     setupToDoListWidgetSut(fixtureSettings({}), {
       widgetId: 'WIDGET-A',
@@ -470,8 +466,6 @@ describe('To-Do List Widget — cross-widget sync within a scope', () => {
       mockWidgetApi: { dataStorage: { getJson: getJsonB } },
     });
 
-    // Widget B sees populated store — renders the list immediately on its
-    // first render without going to disk.
     await waitFor(() => {
       expect(screen.getAllByRole('list')).toHaveLength(2);
     });

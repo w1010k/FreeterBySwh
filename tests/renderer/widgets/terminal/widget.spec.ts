@@ -14,7 +14,6 @@ import terminalType from '@/widgets/terminal';
 import { markRevealedByAi, resetAiActivity } from '@/base/ai/aiActivity';
 import { builtinActionsAfterCustom, builtinActionsBeforeCustom } from '@/widgets/terminal/actions';
 
-// xterm needs a real canvas/DOM layout; the widget is tested against a stand-in.
 const terms: FakeTerminal[] = [];
 interface FakeTerminalOptions {
   fontSize?: number;
@@ -41,8 +40,8 @@ class FakeTerminal {
   /** Pastes xterm would have sent to the shell. */
   pasted = 0;
   open(el: HTMLElement) {
-    el.appendChild(document.createElement('canvas')); // where WebGL draws
-    this.textarea = document.createElement('textarea'); // where keys, the IME and pastes go
+    el.appendChild(document.createElement('canvas'));
+    this.textarea = document.createElement('textarea');
     this.textarea.addEventListener('paste', () => { this.pasted++; });
     el.appendChild(this.textarea);
   }
@@ -322,7 +321,7 @@ describe('Terminal widget', () => {
     await waitFor(() => expect(items.find(i => i.id === 'RESTART')).toBeDefined());
     await act(async () => { items.find(i => i.id === 'RESTART')?.doAction(); });
     await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(pty.onData).toHaveBeenCalledWith('T1', expect.any(Function))); // the shell is shown
+    await waitFor(() => expect(pty.onData).toHaveBeenCalledWith('T1', expect.any(Function)));
     expect(pty.kill).not.toHaveBeenCalledWith('T1');
   });
 
@@ -413,8 +412,8 @@ describe('Terminal widget', () => {
     pty.buffer.mockImplementationOnce(() => new Promise(r => { answer = r; }));
     setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
     await waitFor(() => expect(pty.buffer).toHaveBeenCalledTimes(1));
-    act(() => data.get('T1')?.('old', 1)); // sent while main made the copy: in the copy
-    act(() => data.get('T1')?.('new', 3)); // after the copy
+    act(() => data.get('T1')?.('old', 1));
+    act(() => data.get('T1')?.('new', 3));
     await act(async () => answer({ screen: 'SCREEN', seq: 2 }));
     expect(terms[1].written).toEqual(['SCREEN', 'new']);
   });
@@ -424,11 +423,11 @@ describe('Terminal widget', () => {
     setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty } });
     await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
     const key = (k: Partial<KeyboardEvent>) => terms[0].keyHandler?.({ type: 'keydown', ...k } as KeyboardEvent);
-    expect(key({ ctrlKey: true, key: 'v' })).toBe(false); // the browser pastes into xterm
+    expect(key({ ctrlKey: true, key: 'v' })).toBe(false);
     expect(key({ ctrlKey: true, shiftKey: true, key: 'V' })).toBe(false);
-    expect(key({ ctrlKey: true, key: 'c' })).toBe(true); // no selection: ^C to the shell
+    expect(key({ ctrlKey: true, key: 'c' })).toBe(true);
     terms[0].selection = true;
-    expect(key({ ctrlKey: true, key: 'c' })).toBe(false); // the browser copies the selection
+    expect(key({ ctrlKey: true, key: 'c' })).toBe(false);
     expect(key({ key: 'a' })).toBe(true);
   });
 
@@ -437,7 +436,7 @@ describe('Terminal widget', () => {
       const { pty, title } = setupPty();
       let n = 0;
       pty.create.mockImplementation(async () => ({ ok: true as const, terminalId: `T${++n}` }));
-      pty.buffer.mockResolvedValue({ screen: '', seq: 0 }); // the shells run: a view that attaches again gets their screen
+      pty.buffer.mockResolvedValue({ screen: '', seq: 0 });
       let header: WidgetHeaderTabs | null = null;
       let calls = 0;
       const setHeaderTabs = (t: WidgetHeaderTabs | null) => {
@@ -465,7 +464,7 @@ describe('Terminal widget', () => {
       expect(tabs()?.active).toBe(1);
       expect(pty.kill).not.toHaveBeenCalled();
       await act(async () => { tabs()?.onSelect(0); });
-      await waitFor(() => expect(pty.buffer).toHaveBeenCalledWith('T1')); // its screen is drawn again
+      await waitFor(() => expect(pty.buffer).toHaveBeenCalledWith('T1'));
       expect(pty.create).toHaveBeenCalledTimes(2);
     });
 
@@ -514,7 +513,7 @@ describe('Terminal widget', () => {
       await act(async () => { items.find(i => i.id === 'RESTART')?.doAction(); });
       await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(3));
       expect(pty.create).toHaveBeenLastCalledWith(expect.objectContaining({ shell: 'cmd.exe' }));
-      await act(async () => { tabs()?.onAdd?.(); }); // + uses the setting
+      await act(async () => { tabs()?.onAdd?.(); });
       await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(4));
       expect(pty.create).toHaveBeenLastCalledWith(expect.objectContaining({ shell: 'bash' }));
     });
@@ -540,11 +539,11 @@ describe('Terminal widget', () => {
       await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(1));
       await act(async () => { tabs()?.onAdd?.(); });
       await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(2));
-      act(() => title('T1', 'Claude Code')); // tab 1 is not shown
+      act(() => title('T1', 'Claude Code'));
       await waitFor(() => expect(tabs()?.tabs.map(t => t.label)).toEqual(['Claude Code', 'Shell 2']));
       const calls = headerCalls();
       act(() => title('T1', 'Claude Code'));
-      expect(headerCalls()).toBe(calls); // the same title again draws nothing
+      expect(headerCalls()).toBe(calls);
     });
   });
 
@@ -602,7 +601,6 @@ describe('Terminal widget', () => {
     await waitFor(() => expect(terms).toHaveLength(2));
     expect(terms[1].options.theme).toBe(terminalThemes.light);
 
-    // A named theme: the palette of its kind.
     resetTerminalSessions();
     setupWidgetSut(terminalType, settings({ theme: 'app' }), { mockWidgetApi: { pty }, sharedState: { uiTheme: { themeId: 'nord' } }, widgetId: 'W3' });
     await waitFor(() => expect(terms).toHaveLength(3));
@@ -619,7 +617,6 @@ describe('Terminal widget', () => {
 
     await waitFor(() => expect(terms[0].options.theme).toBe(terminalThemes.light));
     expect(terms).toHaveLength(1);
-    // Readable on any background a program sets.
     expect(terms[0].options.minimumContrastRatio).toBe(4.5);
   });
 
@@ -638,11 +635,10 @@ describe('Terminal widget', () => {
     const host = document.querySelector('canvas')?.parentElement as HTMLElement;
     const wheel = new WheelEvent('wheel', { deltaY: -100, ctrlKey: true, bubbles: true, cancelable: true });
     act(() => { host.dispatchEvent(wheel); });
-    expect(wheel.defaultPrevented).toBe(true); // no page zoom
+    expect(wheel.defaultPrevented).toBe(true);
     expect(term.options.fontSize).toBe(16);
-    act(() => { host.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true })); }); // a plain wheel scrolls
+    act(() => { host.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true })); });
     expect(term.options.fontSize).toBe(16);
-    // A touchpad pinch sends many small steps: one size per notch's distance, not one per event.
     const pinch = (deltaY: number) => host.dispatchEvent(new WheelEvent('wheel', { deltaY, ctrlKey: true, bubbles: true, cancelable: true }));
     act(() => {
       for (let i = 0; i < 9; i++) {
@@ -652,9 +648,9 @@ describe('Terminal widget', () => {
     expect(term.options.fontSize).toBe(16);
     act(() => { pinch(10); });
     expect(term.options.fontSize).toBe(15);
-    act(() => { host.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, ctrlKey: true, bubbles: true, cancelable: true })); }); // sideways: no zoom
+    act(() => { host.dispatchEvent(new WheelEvent('wheel', { deltaX: 100, ctrlKey: true, bubbles: true, cancelable: true })); });
     expect(term.options.fontSize).toBe(15);
-    expect(term.keyHandler?.({ type: 'keydown', ctrlKey: true, shiftKey: true, key: '_' } as KeyboardEvent)).toBe(true); // Ctrl+_ still sends ^_
+    expect(term.keyHandler?.({ type: 'keydown', ctrlKey: true, shiftKey: true, key: '_' } as KeyboardEvent)).toBe(true);
     key({ key: '0' });
     expect(term.options.fontSize).toBe(14);
   });
@@ -755,17 +751,14 @@ describe('Terminal widget', () => {
       expect(item('READ-ONLY').pressed).toBe(true);
       expect(item('CUSTOM-ACTION-a1').enabled).toBe(false);
       expect(item('RUN-START').enabled).toBe(false);
-      // xterm drops the keys; text and the IME stop at the read-only textarea; a paste stops before xterm sees it.
       expect(key('a')).toBe(false);
       expect(key('Enter')).toBe(false);
       expect(key('v', true)).toBe(false);
       expect(terms[0].textarea!.readOnly).toBe(true);
       terms[0].textarea!.dispatchEvent(new Event('paste', { bubbles: true, cancelable: true }));
       expect(terms[0].pasted).toBe(0);
-      // A button called some other way (not through its enabled state) does not type either.
       await act(() => item('CUSTOM-ACTION-a1').doAction());
       expect(pty.write).not.toHaveBeenCalled();
-      // Zoom still works, and xterm's own replies to the program (cursor position, focus) still reach the shell.
       act(() => { expect(key('=', true)).toBe(false); });
       await waitFor(() => expect(terms[0].options.fontSize).toBe(14));
       terms[0].type('\x1b[I');

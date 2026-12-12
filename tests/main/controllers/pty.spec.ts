@@ -26,7 +26,7 @@ describe('PtyControllers', () => {
     const input = createPtyInputListener({ terminalHost });
     expect(input.channel).toBe(ipcPtyWriteChannel);
     input.listener(e, 't1', 'ls\r');
-    input.listener(e, 't1', 5); // not text: ignored
+    input.listener(e, 't1', 5);
     await resize.handle(e, 't1', 100, 30);
     await expect(buffer.handle(e, 't1')).resolves.toEqual({ screen: 'out', seq: 3 });
     await kill.handle(e, 't1');

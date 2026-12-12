@@ -77,7 +77,6 @@ describe('Shared State', () => {
       const a = createSharedState(state, []);
       const b = createSharedState(state, []);
 
-      // fresh wrapper objects, but no slices -> equal
       expect(a).not.toBe(b);
       expect(sharedStateEquals(a, b)).toBe(true);
     })
@@ -88,10 +87,8 @@ describe('Shared State', () => {
       const a = createSharedState(state, ['apps']);
       const b = createSharedState(state, ['apps']);
 
-      // createSharedState builds new wrapper + new slice objects each call...
       expect(a).not.toBe(b);
       expect(a.apps).not.toBe(b.apps);
-      // ...but the underlying source references are identical -> equal -> no re-render
       expect(sharedStateEquals(a, b)).toBe(true);
     })
 
@@ -102,7 +99,6 @@ describe('Shared State', () => {
       const a = createSharedState(stateA, ['apps']);
       const b = createSharedState(stateB, ['apps']);
 
-      // appIds is a different array reference -> not equal -> re-render (no stale data)
       expect(sharedStateEquals(a, b)).toBe(false);
     })
 
@@ -110,7 +106,7 @@ describe('Shared State', () => {
       const stateA = fixtureStateWithApps(['SOME-APP-ID']);
       const stateB = fixtureAppState({
         entities: {
-          apps: {} // different collection reference
+          apps: {}
         },
         ui: {
           apps: fixtureApps({ appIds: stateA.ui.apps.appIds })

@@ -110,14 +110,12 @@ describe('runAiRequestUseCase()', () => {
     const show = makeAction({ run: jest.fn(() => {
       const s = appStore.get();
       appStore.set({ ...s, ui: { ...s.ui, memSaver: { ...s.ui.memSaver, activeWorkflows: [{ prjId: 'P', wflId: 'W-1' }, { prjId: 'P', wflId: 'W-2' }] } } });
-      // A view can mount (and ask) while the write still runs.
       seenDuringRun = takeRevealedByAi('HIDDEN');
       return { ok: true, value: null } as const;
     }) });
     const { runAiRequestUseCase } = await setup([show], false, appStore);
     await runAiRequestUseCase(run('thing.do', { n: 1 }));
     expect(seenDuringRun).toBe(true);
-    // It took its mark while the write ran: Restart Shell later starts the shell.
     expect(takeRevealedByAi('HIDDEN')).toBe(false);
     expect(takeRevealedByAi('SHOWN')).toBe(false);
   });

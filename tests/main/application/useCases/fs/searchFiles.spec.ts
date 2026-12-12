@@ -15,7 +15,6 @@ function setup() {
 describe('searchFilesUseCase()', () => {
   it('searches with the query trimmed, lowercased and NFC-normalized, and the fixed limits', async () => {
     const { search, searchFilesUseCase } = setup();
-    // '한' typed as decomposed jamo (NFD) must match a name stored as one syllable (NFC).
     await searchFilesUseCase(['/a', '/b'], '  Re\u1112\u1161\u11ab  ', { includeHidden: false });
 
     expect(search).toHaveBeenCalledWith(['/a', '/b'], 're한', { includeHidden: false, maxResults: fsSearchMaxResults, maxScanned: fsSearchMaxScanned });

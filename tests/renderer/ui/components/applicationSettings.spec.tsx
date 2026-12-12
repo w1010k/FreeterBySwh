@@ -302,7 +302,6 @@ describe('<ApplicationSettings />', () => {
         await userEvent.type(input, '300');
 
         expect(input).toHaveValue(300);
-        // "3" and "30" are out of range and must not be pushed as 120.
         expect(updateApplicationSettingsUseCase).toHaveBeenCalledTimes(1);
         expect(updateApplicationSettingsUseCase).toHaveBeenCalledWith({...appConfig, workflowBarWidth: 300});
       });

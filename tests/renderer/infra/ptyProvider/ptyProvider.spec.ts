@@ -31,7 +31,7 @@ describe('PtyProvider', () => {
     await expect(provider.create({ cols: 80, rows: 24 })).resolves.toEqual({ ok: true, terminalId: 't1' });
     sendMock.mockReset();
     provider.write('t1', 'ls\r');
-    expect(sendMock.mock.calls).toEqual([[ipcPtyWriteChannel, 't1', 'ls\r']]); // no answer to wait for
+    expect(sendMock.mock.calls).toEqual([[ipcPtyWriteChannel, 't1', 'ls\r']]);
     provider.resize('t1', 100, 30);
     provider.kill('t1');
     provider.buffer('t1');

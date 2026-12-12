@@ -16,7 +16,7 @@ describe('createHeadlessMirror', () => {
   it('turns the output into the screen it draws (a redraw replaces the old text), and follows resizes', async () => {
     const m = createHeadlessMirror(20, 4, 100);
     m.write('hello\r\nworld');
-    m.write('\r\x1b[2Kthere'); // the TUI redraws the line
+    m.write('\r\x1b[2Kthere');
     const screen = await m.serialize();
     expect(screen).toContain('hello');
     expect(screen).toContain('there');
@@ -46,7 +46,7 @@ describe('createHeadlessMirror', () => {
 
   it('applies a resize after the output written before it (that output was made for the old size)', async () => {
     const m = createHeadlessMirror(10, 3, 10);
-    m.write('\x1b[1;15HX'); // column 15 at width 10: the last column
+    m.write('\x1b[1;15HX');
     m.resize(20, 3);
     await expect(m.serialize()).resolves.toBe('\x1b[9CX');
     m.dispose();

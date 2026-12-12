@@ -48,7 +48,6 @@ describe('createSettingsAiActions()', () => {
     expect(parse({ bgOpacity: 101 })).toBeUndefined();
     expect(parse({ bgOpacity: 1.5 })).toBeUndefined();
     expect(parse({ workflowBarWidth: 0 })).toBeUndefined();
-    // Same bounds as the settings window and the bar's drag handle.
     expect(parse({ workflowBarWidth: 119 })).toBeUndefined();
     expect(parse({ workflowBarWidth: 601 })).toBeUndefined();
     expect(parse({ workflowBarWidth: 300 })).toEqual({ workflowBarWidth: 300 });

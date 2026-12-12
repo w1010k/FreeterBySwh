@@ -195,7 +195,6 @@ describe('StateStorage', () => {
 
       stateStorage.saveState({ kept: 'layout', runtimeOnly: '00:59' });
       jest.advanceTimersByTime(3000);
-      // A timer ticking its header title: the persistent part is unchanged.
       stateStorage.saveState({ kept: 'layout', runtimeOnly: '00:58' });
       jest.advanceTimersByTime(2000);
 

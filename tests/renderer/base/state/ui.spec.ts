@@ -38,7 +38,6 @@ describe('createUiState()', () => {
 });
 
 describe('migrateAppState() to version 3 (the new layout defaults)', () => {
-  // What an update loads: the saved data, migrated, then merged over the new defaults.
   const load = (savedUi: object, ver = 2) => {
     const saved = { entities: {}, ui: savedUi } as unknown as PersistentAppState;
     return mergeAppStateWithPersistentAppState(fixtureAppState({ ui: createUiState() }), migrateAppState(saved, ver)).ui;

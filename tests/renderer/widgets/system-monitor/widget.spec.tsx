@@ -35,17 +35,17 @@ describe('System Monitor Widget', () => {
     setupWidgetSut(widgetType, {} as Settings, { mockWidgetApi: { systemStats: { getStats } } });
 
     await waitFor(() => {
-      expect(screen.getByText('42%')).toBeInTheDocument(); // CPU
-      expect(screen.getByText('50%')).toBeInTheDocument(); // RAM 8/16
+      expect(screen.getByText('42%')).toBeInTheDocument();
+      expect(screen.getByText('50%')).toBeInTheDocument();
     });
     expect(screen.getByText('8.0 GB / 16.0 GB')).toBeInTheDocument();
     expect(screen.getByTitle('Per-core usage').children).toHaveLength(2);
-    expect(screen.getByText('25%')).toBeInTheDocument(); // Disk 1/4
+    expect(screen.getByText('25%')).toBeInTheDocument();
     expect(screen.getByText('1.0 GB / 4.0 GB')).toBeInTheDocument();
-    expect(screen.getByText('3%')).toBeInTheDocument(); // AceDeck CPU
+    expect(screen.getByText('3%')).toBeInTheDocument();
     expect(screen.getByText('512 MB')).toBeInTheDocument();
     expect(screen.getByText('Uptime 1h 2m')).toBeInTheDocument();
-    expect(screen.queryByText('Battery')).not.toBeInTheDocument(); // jsdom has no getBattery
+    expect(screen.queryByText('Battery')).not.toBeInTheDocument();
     expect(getStats).toHaveBeenCalled();
   });
 

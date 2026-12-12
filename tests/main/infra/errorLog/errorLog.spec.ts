@@ -102,7 +102,6 @@ describe('createErrorLog', () => {
 
   it('should resolve and keep working when a write fails', async () => {
     const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    // A file where the folder should be makes mkdir fail.
     await writeFile(join(dirPath, 'logs'), '');
     const log = createErrorLog(filePath, () => 0);
 

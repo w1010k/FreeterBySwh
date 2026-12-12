@@ -114,7 +114,6 @@ describe('<Shelf />', () => {
         }
       }));
       const box = comp.container.querySelector<HTMLElement>('.shelf-item-widget-box');
-      // The tab's bottom edge (30 + 38), minus the 4px overlap.
       expect(box?.style.top).toBe('64px');
       expect(box?.style.left).toBe('300px');
     } finally {
@@ -467,53 +466,11 @@ describe('<Shelf />', () => {
   })
 
   describe('when dragging item from Shelf', () => {
-    // it('should set "is-dragging" style to the dragged item, when edit mode is on', async () => {
-    //   const {comp} = await setup(fixtureAppState({
-    //     ui: {
-    //       editMode: true,
-    //       dragDrop: {
-    //         ...fixtureDragDropFromTopBarList({listItemId: dragItemId})
-    //       },
-    //       shelf: fixtureShelf({
-    //         widgetList: [
-    //           fixtureWidgetListItemA(),
-    //           fixtureWidgetListItemB({id:dragItemId}),
-    //           fixtureWidgetListItemC(),
-    //           fixtureWidgetListItemD(),
-    //         ]
-    //       })
-    //     },
-    //   }));
 
-    //   const elDrag = screen.getAllByRole('listitem')[1];
 
-    //   expect(comp.container.getElementsByClassName(classIsDragging).length).toBe(1);
-    //   expect(elDrag).toHaveClass(classIsDragging);
-    // });
 
-    // it('should set "is-dragging" style to the dragged item, when edit mode is off', async () => {
-    //   const {comp} = await setup(fixtureAppState({
-    //     ui: {
-    //       editMode: false,
-    //       dragDrop: {
-    //         ...fixtureDragDropFromTopBarList({listItemId: dragItemId})
-    //       },
-    //       shelf: fixtureShelf({
-    //         widgetList: [
-    //           fixtureWidgetListItemA(),
-    //           fixtureWidgetListItemB({id:dragItemId}),
-    //           fixtureWidgetListItemC(),
-    //           fixtureWidgetListItemD(),
-    //         ]
-    //       })
-    //     },
-    //   }));
 
-    //   const elDrag = screen.getAllByRole('listitem')[1];
 
-    //   expect(comp.container.getElementsByClassName(classIsDragging).length).toBe(1);
-    //   expect(elDrag).toHaveClass(classIsDragging);
-    // });
 
     it('should set "is-drop-area" style to Shelf, when dragging over it and edit mode is on', async () => {
       await setup(fixtureAppState({
@@ -954,7 +911,6 @@ describe('<Shelf />', () => {
     it('should drop the window drag listeners on unmount, if a resize drag is still in progress', async () => {
       const { comp, setShelfItemSizeUseCase } = await setupResizable();
 
-      // Start a drag but never release the mouse, then unmount mid-drag.
       fireEvent.mouseDown(screen.getByRole('separator'), {clientX: 100, clientY: 100});
       comp.unmount();
       fireEvent.mouseMove(window, {buttons: 1, clientX: 150, clientY: 120});

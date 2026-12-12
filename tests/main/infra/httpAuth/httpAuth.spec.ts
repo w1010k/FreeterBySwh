@@ -3,8 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// Only the pure parts are under test; stub electron so importing the module
-// doesn't require a real Electron environment.
 jest.mock('electron', () => ({
   app: { on: () => undefined },
   BrowserWindow: { fromWebContents: () => null },

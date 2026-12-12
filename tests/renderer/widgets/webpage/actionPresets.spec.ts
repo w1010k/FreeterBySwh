@@ -5,7 +5,6 @@
 
 import { actionPresets } from '@/widgets/webpage/actionPresets';
 
-// Runs a preset the way the widget does (a script in the page), here in the jsdom page.
 function run(name: string) {
   const preset = actionPresets.find(p => p.name === name);
   if (!preset) {
@@ -30,7 +29,6 @@ describe('Webpage action presets', () => {
   });
 
   it('Toggle Dark Filter adds a sheet of its own, leaves the page styles alone, and a second run removes the sheet', () => {
-    // jsdom has no constructable stylesheets: a stub records the rules the preset writes.
     class SheetStub {
       text = '';
       replaceSync(text: string) {
@@ -46,7 +44,6 @@ describe('Webpage action presets', () => {
     run('Toggle Dark Filter');
     expect(sheets()).toHaveLength(1);
     expect(sheets()[0].text).toContain('html { filter: invert(1) hue-rotate(180deg) !important;');
-    // The counter-invert goes on the <img> only, not on the <picture> around it.
     expect(sheets()[0].text).toContain('img, video, canvas, iframe { filter: invert(1) hue-rotate(180deg) !important; }');
     expect(sheets()[0].text).not.toContain('picture');
 

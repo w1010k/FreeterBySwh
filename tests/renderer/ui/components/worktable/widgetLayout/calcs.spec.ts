@@ -6,7 +6,6 @@
 import { itemXDeltaPxToUnits, itemYDeltaPxToUnits } from '@/ui/components/worktable/widgetLayout/calcs';
 
 describe('item delta px to units', () => {
-  // One step = 100px column + 4px gap; the half-step is 52px in both directions.
   it('snaps growing and shrinking at the same distance', () => {
     expect(itemXDeltaPxToUnits(51, 100)).toBe(0);
     expect(Math.abs(itemXDeltaPxToUnits(-51, 100))).toBe(0);

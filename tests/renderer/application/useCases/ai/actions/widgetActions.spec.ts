@@ -170,7 +170,6 @@ describe('createWidgetAiActions() settings and move', () => {
     const { get, appStore, widget } = await setup2();
     const state = appStore.get();
     const type = state.entities.widgetTypes[widget.type]!;
-    // A type that keeps the setting, as Webpage does.
     const keeps = (s: Record<string, unknown>) => ({ size: typeof s.size === 'number' ? s.size : 10, injectedJS: typeof s.injectedJS === 'string' ? s.injectedJS : '' });
     appStore.set({ ...state, entities: { ...state.entities, widgetTypes: { [type.id]: { ...type, confirmSettings: ['injectedJS'], createSettingsState: keeps } } } });
     expect(get('widget.updateSettings').alwaysConfirm?.({ widgetId: widget.id, settings: { size: 1 } }) ?? false).toBe(false);
@@ -191,7 +190,6 @@ describe('createWidgetAiActions() settings and move', () => {
     const { get, appStore, widget } = await setup2();
     const state = appStore.get();
     const type = state.entities.widgetTypes[widget.type]!;
-    // This widget type derives 'size' from 'zoom' (like Webpage's url from a legacy urlName).
     const derived = { ...type, confirmSettings: ['size'], createSettingsState: (s: Record<string, unknown>) => ({ size: typeof s.zoom === 'number' ? s.zoom : 12 }) };
     appStore.set({ ...state, entities: { ...state.entities, widgetTypes: { [type.id]: derived } } });
     expect(get('widget.updateSettings').alwaysConfirm?.({ widgetId: widget.id, settings: { zoom: 99 } })).toBe(true);
@@ -229,7 +227,6 @@ describe('createWidgetAiActions() settings and move', () => {
   it('describes settings and move for the confirm dialog', async () => {
     const { get, widget, to } = await setup2();
     const d = (id: string, input: unknown) => get(id).describe(get(id).parse(input));
-    // Every value that will change is shown in full, after the widget type's own checks (here 'a' is dropped, size is kept).
     expect(d('widget.updateSettings', { widgetId: widget.id, settings: { size: 1, a: 'x' } })).toBe('Change settings of widget "Ideas": size = 1');
     expect(d('widget.updateSettings', { widgetId: widget.id, settings: { size: 12 } })).toBe('Change settings of widget "Ideas": (no change)');
     const padded = { '0': 'x'.repeat(320), size: 99 };

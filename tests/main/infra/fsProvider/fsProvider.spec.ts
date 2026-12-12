@@ -87,7 +87,6 @@ describe('FsProvider', () => {
       await Promise.all(['a', 'b', 'c'].map(n => writeFile(join(dirPath, n), '')));
       const provider = createFsProvider();
 
-      // 4 entries at the top level use up the limit before 'deep' is read.
       const res = await provider.search([dirPath], 'match', { ...limits, maxScanned: 4 });
 
       expect(res.hits).toEqual([]);
@@ -114,7 +113,7 @@ describe('FsProvider', () => {
       try {
         await symlink(join(dirPath, 'real'), join(dirPath, 'link'), 'junction');
       } catch {
-        return; // No permission to create links here: nothing to check.
+        return;
       }
       const provider = createFsProvider();
 
@@ -138,7 +137,6 @@ describe('FsProvider', () => {
       await writeFile(join(docs, 'sub', 'match'), '');
       const provider = createFsProvider();
 
-      // The same folder twice, and a folder inside another root.
       const res = await provider.search([dirPath, docs, dirPath + '/'], 'match', limits);
 
       expect(res.hits).toEqual([{ name: 'match', path: join(docs, 'sub', 'match'), isDirectory: false, rootIndex: 1, folder: 'sub' }]);

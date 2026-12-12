@@ -285,7 +285,7 @@ describe('Timer Widget', () => {
     expect(screen.getByText('89:55')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /pause/i }));
-    act(() => jest.advanceTimersByTime(10000)); // time passes, but we're paused
+    act(() => jest.advanceTimersByTime(10000));
     expect(screen.getByText('89:55')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /resume/i })).toBeInTheDocument();
 

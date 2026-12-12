@@ -37,7 +37,7 @@ describe('nudgeLayoutItemUseCase()', () => {
 
     nudge('WF', 'W', { w: 1 });
     nudge('WF', 'W', { h: -1 });
-    nudge('WF', 'W', { h: -1 }); // at the minimum height already
+    nudge('WF', 'W', { h: -1 });
 
     expect(rect()).toEqual({ x: 2, y: 2, w: 5, h: 2 });
   });
@@ -61,18 +61,18 @@ describe('nudgeLayoutItemUseCase.canNudge()', () => {
     const { nudge } = await setup({ w: 4, h: 3 });
 
     expect(nudge.canNudge('WF', 'W', { x: -1 })).toBe(true);
-    expect(nudge.canNudge('WF', 'W', { w: -1 })).toBe(false); // at the minimum width
+    expect(nudge.canNudge('WF', 'W', { w: -1 })).toBe(false);
     expect(nudge.canNudge('WF', 'NO-SUCH-ID', { x: 1 })).toBe(false);
   });
 
   it('grows a widget at the right edge of the grid to the left', async () => {
     const { rect, nudge } = await setup();
-    nudge('WF', 'W', { x: 26 }); // x 28, w 4: touches the right edge (32 columns)
+    nudge('WF', 'W', { x: 26 });
 
     nudge('WF', 'W', { w: 1 });
     expect(rect()).toEqual({ x: 27, y: 2, w: 5, h: 3 });
 
-    nudge('WF', 'W', { w: -1 }); // undoes it
+    nudge('WF', 'W', { w: -1 });
     expect(rect()).toEqual({ x: 28, y: 2, w: 4, h: 3 });
   });
 });

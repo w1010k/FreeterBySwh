@@ -179,7 +179,6 @@ describe('<WorkflowSwitcher />', () => {
       }));
       const shelfEl = screen.getByText(`${strShelf} compact`);
       expect(shelfEl.compareDocumentPosition(screen.getByRole('tablist')) & tabsFromShelf).toBeTruthy();
-      // The class that moves the tabs to the right end of the bar.
       expect(screen.getByRole('tablist').closest('.workflow-switcher-bar')?.classList.contains('is-shelf-left')).toBe(tabsAtRightEnd);
     });
     it('should put the Top Bar position of ProjectSwitcher on the side of the shelf, and keep EditModeToggle at the right end', async () => {
@@ -998,7 +997,6 @@ describe('<WorkflowSwitcher />', () => {
         })
       );
 
-      // expect(screen.queryAllByRole('button', {name: /workflow settings/i}).length).toBe(1);
       expect(screen.queryAllByRole('button', {name: /delete workflow/i}).length).toBe(1);
     })
 
@@ -1029,36 +1027,8 @@ describe('<WorkflowSwitcher />', () => {
       expect(screen.queryAllByRole('button', {name: /delete workflow/i}).length).toBe(0);
     })
 
-    // Enable this test when there are workflow settings besides the workflow name
-    // it('should call the open settings usecase with right params, when clicking the Workflow Settings button', async () => {
-    //   const idP = 'P';
-    //   const idWA = 'W-A';
-    //   const {openWorkflowSettingsUseCase} = await setup(
-    //     fixtureAppState({
-    //       entities: {
-    //         projects: {
-    //           ...fixtureProjectAInColl({id: idP, workflowIds: [idWA]})
-    //         },
-    //         workflows: {
-    //           ...fixtureWorkflowAInColl({id: idWA, settings: fixtureWorkflowSettingsA()}),
-    //         }
-    //       },
-    //       ui: {
-    //         editMode: true,
-    //         projectSwitcher: fixtureProjectSwitcher({
-    //           projectIds: [idP],
-    //           currentProjectId: idP
-    //         })
-    //       }
-    //     })
-    //   );
 
-    //   const elButton = screen.getByRole('button', {name: /workflow settings/i});
-    //   fireEvent.click(elButton);
 
-    //   expect(openWorkflowSettingsUseCase).toHaveBeenCalledTimes( 1);
-    //   expect(openWorkflowSettingsUseCase).toHaveBeenCalledWith(idWA);
-    // })
 
     it('should call the delete workflow usecase with right params, when clicking the Delete Workflow button', async () => {
       const idP = 'P';
@@ -1239,33 +1209,7 @@ describe('<WorkflowSwitcher />', () => {
     })
 
     describe('when not dragging tab', () => {
-    //   it('should display tabs without "is-dragging" style', async () => {
-    //     const workflowA = fixtureWorkflowA();
-    //     const workflowB = fixtureWorkflowB();
-    //     const projectA = {
-    //       ...fixtureProjectA(),
-    //       workflowIds: [workflowA.id, workflowB.id]
-    //     }
-    //     const {comp} = await setup({
-    //       projectsState: {
-    //         entities: {
-    //           [projectA.id]: projectA
-    //         }
-    //       },
-    //       workflowsState: {
-    //         entities: {
-    //           [workflowA.id]: workflowA,
-    //           [workflowB.id]: workflowB
-    //         }
-    //       },
-    //       projectSwitcherState: {
-    //         projectIds: [projectA.id],
-    //         currentProjectId: projectA.id
-    //       }
-    //     });
 
-    //     expect(comp.container.getElementsByClassName(classIsDragging).length).toBe(0);
-    //   });
 
       it('should not display Workflow Switcher as a drop target', async () => {
         const idP = 'P';
@@ -1320,47 +1264,8 @@ describe('<WorkflowSwitcher />', () => {
     });
 
     describe('when dragging tab from Workflow Switcher', () => {
-      // it('should display a dragged tab with "is-dragging" style', async () => {
-      //   const workflowA = fixtureWorkflowA();
-      //   const workflowB = fixtureWorkflowB({
-      //     id: dragItemId
-      //   });
-      //   const projectA = {
-      //     ...fixtureProjectA(),
-      //     workflowIds: [workflowA.id, workflowB.id]
-      //   }
-      //   const {comp} = await setup({
-      //     dragDropState: {
-      //       ...fixtureDragDropStateDraggingItemFromWorkflowSwitcher(),
-      //       from: {
-      //         workflowSwitcher: {
-      //           projectId: projectA.id,
-      //           workflowId: dragItemId
-      //         }
-      //       }
-      //     },
-      //     projectsState: {
-      //       entities: {
-      //         [projectA.id]: projectA
-      //       }
-      //     },
-      //     workflowsState: {
-      //       entities: {
-      //         [workflowA.id]: workflowA,
-      //         [workflowB.id]: workflowB
-      //       }
-      //     },
-      //     projectSwitcherState: {
-      //       projectIds: [projectA.id],
-      //       currentProjectId: projectA.id
-      //     }
-      //   });
 
-      //   const elDrag = screen.getAllByRole('tab')[1];
 
-      //   expect(comp.container.getElementsByClassName(classIsDragging).length).toBe(1);
-      //   expect(elDrag).toHaveClass(classIsDragging);
-      // });
 
       it('should set "is-drop-area" style to Workflow Switcher, when dragging over it and edit mode is on', async () => {
         const idP = 'P';

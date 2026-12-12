@@ -353,7 +353,6 @@ describe('<Palette />', () => {
       }
     }))
     const palAdd = screen.getByTestId('palette-add');
-    // DOM order is Tab order: the Add trigger, its search and items, then the Paste trigger.
     const trigger = screen.getByRole('button', { name: 'Add Widget' });
     expect(trigger.nextElementSibling).toBe(palAdd);
     const item = within(palAdd).getByRole('listitem');
@@ -362,7 +361,6 @@ describe('<Palette />', () => {
     fireEvent.keyDown(item, { key: 'Enter' });
     fireEvent.keyDown(item, { key: ' ' });
 
-    // A held key or a modifier does not add.
     fireEvent.keyDown(item, { key: 'Enter', repeat: true });
     fireEvent.keyDown(item, { key: 'Enter', ctrlKey: true });
     fireEvent.keyDown(item, { key: ' ', repeat: true });
@@ -370,17 +368,14 @@ describe('<Palette />', () => {
     expect(addWidgetToWorkflowUseCase).toHaveBeenCalledTimes(2);
     expect(addWidgetToWorkflowUseCase).toHaveBeenCalledWith(widgetTypeId, workflowId);
 
-    // Enter on the trigger goes into its section (the search field first).
     trigger.focus();
     fireEvent.keyDown(trigger, { key: 'Enter' });
     expect(within(palAdd).getByRole('textbox')).toHaveFocus();
 
-    // Escape closes the open section by taking the focus out of it.
     item.focus();
     fireEvent.keyDown(item, { key: 'Escape' });
     expect(item).not.toHaveFocus();
 
-    // The Paste trigger comes right before its section too.
     expect(screen.getByRole('button', { name: 'Paste Widget' }).nextElementSibling).toHaveClass('palette-section-paste');
   });
 

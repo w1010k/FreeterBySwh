@@ -63,7 +63,7 @@ describe('execCmdLinesInTerminalUseCase()', () => {
   it('should call spawnDetached() with right params for each cmdLine, when exec on mac', async () => {
     const testTerminal = 'some-terminal';
     const testCmdLines = ['cmd line 1', 'cmd "str \\"sub str\\"" 2'];
-    const expectCmdLines = ['cmd line 1', 'cmd \\\\"str \\\\\\\\\\\\"sub str\\\\\\\\\\\\"\\\\" 2']; // incl escapes for the RegExps
+    const expectCmdLines = ['cmd line 1', 'cmd \\\\"str \\\\\\\\\\\\"sub str\\\\\\\\\\\\"\\\\" 2'];
     const testCwd = 'some/dir';
     const { useCase, childProcessProviderMock } = setup(fixtureProcessInfoMac(), testTerminal)
 

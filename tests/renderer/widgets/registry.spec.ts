@@ -13,7 +13,7 @@ import fileExplorer from '@/widgets/file-explorer';
 test('widgets that open URLs in the OS (any scheme can start a program) always ask the AI user', () => {
   expect(linkOpener.runsPrograms).toBe(true);
   expect(webQuery.runsPrograms).toBe(true);
-  expect(fileExplorer.runsPrograms).toBe(true); // a double-click opens the entry with the OS
+  expect(fileExplorer.runsPrograms).toBe(true);
 });
 
 test('the Webpage widget names its settings that run code in pages', () => {
@@ -28,8 +28,6 @@ describe('widget registry', () => {
   });
 
   it('lists every registered widget type in the default palette', () => {
-    // Guards the bug where a new widget was registered but forgotten in the
-    // hardcoded default palette list (ui.ts), so it never showed in "Add Widget".
     const paletteIds = createUiState().palette.widgetTypeIds;
     const missing = widgetTypes.map(w => w.id).filter(id => !paletteIds.includes(id));
     expect(missing).toEqual([]);

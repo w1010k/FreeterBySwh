@@ -126,7 +126,6 @@ describe('telemetryCollector', () => {
     const events = await flushAndGet();
     const close = events.find(e => e.type === 'workflow_close');
     expect(close).toMatchObject({ type: 'workflow_close', wflId: 'w1', durationMs: 3000 });
-    // new workflow opened, project not switched again
     expect(events.filter(e => e.type === 'workflow_open').map(e => e.wflId)).toEqual(['w1', 'w2']);
     expect(events.filter(e => e.type === 'project_switch')).toHaveLength(1);
   });
@@ -135,7 +134,7 @@ describe('telemetryCollector', () => {
     const { collector, advance, flushAndGet } = setup();
     collector.onAppFocus();
     advance(2000);
-    collector.onActivity(false); // activity within idle window
+    collector.onActivity(false);
     advance(1000);
     collector.onAppBlur();
 
@@ -143,7 +142,6 @@ describe('telemetryCollector', () => {
     const blur = events.find(e => e.type === 'app_blur');
     expect(blur).toMatchObject({ type: 'app_blur', durationMs: 3000 });
     const tick = events.find(e => e.type === 'activity_tick');
-    // active interval closed at last activity (t+2000), so 2000ms active
     expect(tick).toMatchObject({ type: 'activity_tick', durationMs: 2000 });
   });
 
@@ -164,18 +162,17 @@ describe('telemetryCollector', () => {
 
   it('trims an idle gap: closes the interval at last activity', async () => {
     const { collector, advance, flushAndGet } = setup({ idleTimeoutMs: 5000 });
-    collector.onAppFocus(); // t0, interval starts
+    collector.onAppFocus();
     advance(2000);
-    collector.onActivity(false); // active up to t0+2000
-    advance(10000); // idle for 10s (> 5s threshold)
-    collector.onActivity(false); // resumes; previous interval closed at t0+2000
+    collector.onActivity(false);
+    advance(10000);
+    collector.onActivity(false);
     advance(1000);
-    collector.onActivity(false); // last activity at resume+1000
-    collector.onAppBlur(); // trims second interval to last activity
+    collector.onActivity(false);
+    collector.onAppBlur();
 
     const events = await flushAndGet();
     const ticks = events.filter(e => e.type === 'activity_tick');
-    // first interval: t0..t0+2000 = 2000ms; second: resume..resume+1000 = 1000ms
     expect(ticks.map(t => t.durationMs)).toEqual([2000, 1000]);
   });
 
@@ -184,38 +181,37 @@ describe('telemetryCollector', () => {
     collector.onAppFocus();
     advance(30_000);
     collector.onActivity(false);
-    advance(40_000); // 70s since interval start (> 60s split)
-    collector.heartbeat(); // should split here
+    advance(40_000);
+    collector.heartbeat();
     collector.onAppBlur();
 
     const events = await flushAndGet();
     const ticks = events.filter(e => e.type === 'activity_tick');
     expect(ticks.length).toBeGreaterThanOrEqual(1);
-    // total active time preserved (~70s) across splits
     const total = ticks.reduce((s, t) => s + (t.durationMs ?? 0), 0);
     expect(total).toBe(70_000);
   });
 
   it('markActiveBoundary emits in-progress active time and continues the interval', async () => {
     const { collector, advance, flushAndGet } = setup();
-    collector.onAppFocus(); // interval starts at t0
+    collector.onAppFocus();
     advance(2000);
-    collector.onActivity(false); // last activity t0+2000
-    advance(1000); // now t0+3000, still within idle window
+    collector.onActivity(false);
+    advance(1000);
 
-    collector.markActiveBoundary(); // should emit [t0, t0+3000] = 3000ms and continue
+    collector.markActiveBoundary();
 
     advance(1000);
-    collector.onActivity(false); // last activity t0+4000
-    collector.onAppBlur(); // closes [t0+3000, t0+4000] = 1000ms
+    collector.onActivity(false);
+    collector.onAppBlur();
 
     const ticks = (await flushAndGet()).filter(e => e.type === 'activity_tick');
-    expect(ticks.map(t => t.durationMs)).toEqual([3000, 1000]); // no overlap, no lost time
+    expect(ticks.map(t => t.durationMs)).toEqual([3000, 1000]);
   });
 
   it('markActiveBoundary is a no-op when blurred or idle-with-no-interval', async () => {
     const { collector, flushAndGet } = setup();
-    collector.markActiveBoundary(); // not focused
+    collector.markActiveBoundary();
     expect(await flushAndGet()).toEqual([]);
   });
 
@@ -253,7 +249,6 @@ describe('telemetryCollector', () => {
 
   it('does not start a workflow presence interval while blurred', async () => {
     const { collector, advance, flushAndGet } = setup();
-    // sync while not focused -> open event but no presence timer
     collector.syncCurrent('p1', 'w1');
     advance(5000);
     collector.syncCurrent('p1', 'w2');

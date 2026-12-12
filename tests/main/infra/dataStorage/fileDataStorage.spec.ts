@@ -7,8 +7,6 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-// 'node:original-fs' is an Electron-only built-in; alias it to the standard fs
-// module so fileDataStorage (which imports it) can be loaded under Jest.
 jest.mock('node:original-fs', () => jest.requireActual('node:fs'), { virtual: true });
 jest.mock('@/infra/utils/atomicFile', () => {
   const actual = jest.requireActual<typeof import('@/infra/utils/atomicFile')>('@/infra/utils/atomicFile');
@@ -209,7 +207,6 @@ describe('FileDataStorage', () => {
     const clearing = storage.clear();
     const afterClear = storage.setText('later', 'new');
     try {
-      // Let queued microtasks run while the earlier real filesystem write is gated.
       await new Promise<void>(resolve => setImmediate(resolve));
       expect(readdirSpy).not.toHaveBeenCalled();
     } finally {
@@ -252,8 +249,6 @@ describe('FileDataStorage', () => {
 
     await storage.setText(key, 'sanitized-key-data');
 
-    // Regression: setText used to write to the raw key path while getText read
-    // from the sanitized path, so the value would be invisible on read-back.
     expect(await storage.getText(key)).toBe('sanitized-key-data');
   })
 
@@ -300,8 +295,6 @@ describe('FileDataStorage', () => {
   })
 
   it('should skip temp files when copying a storage folder', async () => {
-    // A write in flight renames its temp file away after cp lists it; copying
-    // temp files would then fail the whole copy with ENOENT.
     const fromDir = join(dirPath, 'from');
     const toDir = join(dirPath, 'to');
     const storage = await createFileDataStorage('string', fromDir);

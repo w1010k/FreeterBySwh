@@ -64,7 +64,6 @@ describe('Webpage zoom step helpers', () => {
   })
 })
 
-// Guest-page URLs must not reach the OS unless they use a web or mail scheme.
 describe('Webpage open-in-browser actions', () => {
   function mockWidgetApi() {
     const openExternalUrl = jest.fn();

@@ -287,7 +287,6 @@ describe('saveChangesInProjectManagerUseCase()', () => {
   });
 
   it('should delete projects from the state after applying project and project order changes and resetting the project manager state, when there are marked projects', async () => {
-    // const workflowA = fixtureWorkflowA({ id: newItemId + '1', settings: fixtureWorkflowSettingsA({ name: 'Workflow 1' }) });
     const workflowB = fixtureWorkflowB({ id: newItemId + '2', settings: fixtureWorkflowSettingsB({ name: 'Workflow 1' }) });
     const projectA = fixtureProjectA({ currentWorkflowId: '', workflowIds: [] });
     const projectB = fixtureProjectB({ currentWorkflowId: '', workflowIds: [] });

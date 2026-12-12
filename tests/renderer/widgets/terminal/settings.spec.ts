@@ -34,7 +34,7 @@ describe('Terminal Widget Settings', () => {
     userEvent.clear(input);
     userEvent.type(input, '99');
     userEvent.tab();
-    await waitFor(() => expect(input).toHaveValue(20)); // out of range: the size stays
+    await waitFor(() => expect(input).toHaveValue(20));
     expect(getSettings()).toMatchObject({ fontSize: 20 });
   });
 
@@ -91,7 +91,6 @@ describe('Terminal Widget Settings', () => {
 
   it('hides Run Start Command until the user turns it on (a stray click would type the command into Claude Code)', () => {
     expect(createSettingsState({}).actionBar.hidden).toEqual(['RUN-START']);
-    // A saved layout is the user's: an empty one shows the button.
     expect(createSettingsState({ actionBar: { hidden: [], order: [] } }).actionBar.hidden).toEqual([]);
   });
 });

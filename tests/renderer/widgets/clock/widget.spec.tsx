@@ -22,7 +22,6 @@ describe('Clock Widget', () => {
   it('shows the time and label for a clock entry', () => {
     setup({ entries: [{ id: '1', label: 'UTC', timeZone: 'UTC' }] });
 
-    // Compare against the same formatter the widget uses (system locale).
     const expected = formatClock(NOW, { timeZone: 'UTC', hour12: false, showSeconds: false, showDate: false }).time;
     expect(screen.getByText('UTC')).toBeInTheDocument();
     expect(screen.getByText(expected)).toBeInTheDocument();

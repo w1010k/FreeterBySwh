@@ -71,8 +71,6 @@ describe('Store', () => {
 
     it('should keep init state, if StateStorage has invalid data', done => {
       const initState = { state: 'init state' };
-      // A merge that actually folds in the persisted state, so the test fails if
-      // loadState lets invalid data through instead of falling back to defaults.
       const merge = (s: typeof initState, ps: object) => ({ ...s, ...ps });
       const [store] = createStore({
         stateStorage: fixtureStateStorageWithInvalidData({ 'invalid': 'data' })
@@ -235,54 +233,17 @@ describe('Store', () => {
     })
   })
 
-  // it('should allow to subscribe to state changes', () => {
-  //   const [stateObject1, stateObject2] = mockStateObjects();
 
-  //   const subs1 = jest.fn();
-  //   const subs2 = jest.fn();
 
-  //   const [store] = createStore(stateObject1);
-  //   store.subscribe(subs1);
-  //   store.subscribe(subs2);
 
-  //   store.set(stateObject2);
 
-  //   expect(subs1.mock.calls.length).toBe(1);
-  //   expect(subs1.mock.calls[0][0]).toEqual(stateObject2);
-  //   expect(subs1.mock.calls[0][1]).toEqual(stateObject1);
 
-  //   expect(subs2.mock.calls.length).toBe(1);
-  //   expect(subs2.mock.calls[0][0]).toEqual(stateObject2);
-  //   expect(subs2.mock.calls[0][1]).toEqual(stateObject1);
-  // })
 
-  // it('should allow to subscribe to selected state properties\' changes', () => {
-  //   const [stateObject] = mockStateObjects();
 
-  //   const subs1 = jest.fn();
-  //   const subs2 = jest.fn();
 
-  //   const [store] = createStore(stateObject);
-  //   store.subscribeWithSelector(state => state.str, subs1);
-  //   store.subscribeWithSelector(state => state.num, subs2);
 
-  //   store.set({
-  //     str: 'newtext'
-  //   });
 
-  //   expect(subs1.mock.calls.length).toBe(1);
-  //   expect(subs1.mock.calls[0][0]).toBe('newtext');
-  //   expect(subs1.mock.calls[0][1]).toBe(stateObject.str);
-  //   expect(subs2.mock.calls.length).toBe(0);
 
-  //   store.set({
-  //     num: 9999
-  //   });
 
-  //   expect(subs1.mock.calls.length).toBe(1);
-  //   expect(subs2.mock.calls.length).toBe(1);
-  //   expect(subs2.mock.calls[0][0]).toBe(9999);
-  //   expect(subs2.mock.calls[0][1]).toBe(stateObject.num);
 
-  // })
 })

@@ -393,7 +393,6 @@ describe('getWidgetApiUseCase()', () => {
       dialog: { showMessageBox, showOpenDirDialog: jest.fn(), showOpenFileDialog: jest.fn(), showSaveFileDialog: jest.fn() },
     });
     const pendingDelete = remove('KEY');
-    // Resolve the confirmation and storage-manager promises, but keep private clear pending.
     for (let i = 0; i < 5; i++) { await Promise.resolve(); }
     expect(ctx.sharedDataStorage.clear).toHaveBeenCalled();
     await writer('note', 'during delete');
@@ -556,9 +555,7 @@ describe('getWidgetApiUseCase()', () => {
 
       expect(switchProjectUseCase).toHaveBeenCalledWith(project.id);
       expect(switchWorkflowUseCase).toHaveBeenCalledWith(project.id, workflow.id);
-      // Workflow first, so the project switch activates the target workflow directly.
       expect(switchWorkflowUseCase.mock.invocationCallOrder[0]).toBeLessThan(switchProjectUseCase.mock.invocationCallOrder[0]);
-      // The window comes up last, already showing the widget.
       expect(showBrowserWindowUseCase).toHaveBeenCalledTimes(1);
       expect(switchProjectUseCase.mock.invocationCallOrder[0]).toBeLessThan(showBrowserWindowUseCase.mock.invocationCallOrder[0]);
     })
@@ -586,9 +583,6 @@ describe('getWidgetApiUseCase()', () => {
   })
 
   describe('to-do-list dataStorage scope', () => {
-    // Project P holds a workflow with the to-do widget. The widget's API
-    // instance resolves its storage once while it sits in P, unless
-    // `readFirst` is false (a second same-scope widget skips the disk read).
     async function setupTodoInProject(readFirst = true) {
       const ctx = await setup();
       const workflow = fixtureWorkflowA({ layout: [fixtureWidgetLayoutItemA({ widgetId })] });
@@ -641,11 +635,9 @@ describe('getWidgetApiUseCase()', () => {
         }
       });
 
-      // The workflow instance's pending flush must not land in the shelf list.
       await widgetApi.dataStorage.setJson('todo', { items: [] });
       expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', project.id));
 
-      // The shelf instance gets a new widget API and uses the app bucket.
       const shelfApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['dataStorage']);
       await shelfApi.dataStorage.setJson('todo', { items: [] });
       expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', 'app'));

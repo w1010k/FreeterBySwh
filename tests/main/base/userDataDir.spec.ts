@@ -6,7 +6,6 @@
 import { userDataDirName } from '@/base/userDataDir';
 
 describe('userDataDirName()', () => {
-  // Existing installs keep their data in these folders. A change here makes the app start empty.
   it('keeps the data folder of the installed app, whatever the product is called', () => {
     expect(userDataDirName(true)).toBe('freeter-swh');
   });

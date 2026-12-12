@@ -15,7 +15,7 @@ const electronIpcMainEvent = {
     parent: null,
     url: 'some://url/'
   }
-} as unknown as ElectronIpcMainEvent; // subset of properties needed for tests
+} as unknown as ElectronIpcMainEvent;
 
 const ipcMainEvent: IpcMainEvent = {
   getSenderBrowserWindow: () => null,

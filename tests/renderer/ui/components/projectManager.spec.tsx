@@ -447,7 +447,6 @@ describe('<ProjectManager />', () => {
 
       expect(updateProjectsOrderInProjectManagerUseCase).toHaveBeenCalledWith([idB, idA]);
 
-      // Not while searching: a move would go over hidden projects.
       fireEvent.change(screen.getByRole('textbox', {name: /search projects/i}), {target: {value: 'PROJECT'}});
       screen.getAllByRole('button', {name: /Move (Up|Down)/}).forEach(button => expect(button).toBeDisabled());
     })

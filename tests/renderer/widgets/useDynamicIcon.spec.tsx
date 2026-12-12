@@ -63,7 +63,6 @@ describe('useDynamicIcon', () => {
     });
 
     rerender({ k: 'b' });
-    // Resolve the first (now-cancelled) fetch last — its result must not leak.
     await act(async () => {
       d2.resolve('data:image/png;base64,b');
       d1.resolve('data:image/png;base64,a');
@@ -118,7 +117,6 @@ describe('useDynamicIcon', () => {
     const d1 = deferred<string | null>();
     const retryA = deferred<string | null>();
     const bNeverResolves = deferred<string | null>();
-    // Call order: #1 initial 'a', #2 bypass retry for 'a', #3 initial 'b'.
     const fetchFn = jest.fn()
       .mockReturnValueOnce(d1.promise)
       .mockReturnValueOnce(retryA.promise)
@@ -138,8 +136,6 @@ describe('useDynamicIcon', () => {
       await Promise.resolve();
     });
 
-    // The stale 'a' retry must not paint onto the 'b' widget; 'b' fetch is
-    // still pending so icon stays null.
     expect(result.current.icon).toBeNull();
     expect(fetchFn).toHaveBeenNthCalledWith(1, 'a');
     expect(fetchFn).toHaveBeenNthCalledWith(2, 'a', true);

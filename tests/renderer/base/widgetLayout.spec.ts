@@ -174,8 +174,6 @@ describe('WidgetLayout', () => {
 
     it('should set x,y to the closest free area based on the provided w,h size', () => {
       const size = {w: 3, h: 3};
-      // Grid is 32 cols wide: after item B (cols 6-15) there is room for a 3-wide
-      // item at x:16 on the top row, so that is the closest free area.
       const expectRect = {x: 16, y: 0, ...size};
       const layout: WidgetLayout = [
         fixtureWidgetLayoutItemA({rect: {x: 2, y: 2, w: 2, h: 2}}),
@@ -277,13 +275,13 @@ describe('WidgetLayout', () => {
       };
       const origLayout: WidgetLayout = [
         fixtureWidgetLayoutItemA({rect: {x: 3, y: 1, w: 3, h: 2}}),
-        fixtureWidgetLayoutItemB({id, rect: {x: 0, y: 0, w: 2, h: 3}}), // Will move this
+        fixtureWidgetLayoutItemB({id, rect: {x: 0, y: 0, w: 2, h: 3}}),
         fixtureWidgetLayoutItemC({rect: {x: 2, y: 4, w: 4, h: 14}}),
         fixtureWidgetLayoutItemD({rect: {x: 3, y: 0, w: 3, h: 1}})
       ];
       const expectLayout: WidgetLayout = [
         {...origLayout[0], rect: {x: 3, y: 4, w: 3, h: 2}},
-        {...origLayout[1], rect: {x: 2, y: 0, w: 2, h: 3}}, // Will move this
+        {...origLayout[1], rect: {x: 2, y: 0, w: 2, h: 3}},
         {...origLayout[2], rect: {x: 2, y: 6, w: 4, h: 14}},
         {...origLayout[3], rect: {x: 3, y: 3, w: 3, h: 1}}
       ];
@@ -310,7 +308,6 @@ describe('WidgetLayout', () => {
     })
 
     it('should apply the width clamp even when x and y stay the same', () => {
-      // An item saved wider than the grid, dropped back at its own position.
       const id = 'TEST-ID';
       const origLayout: WidgetLayout = [
         fixtureWidgetLayoutItemA({id, rect: {x: 0, y: 0, w: widgetLayoutVisibleCols + 4, h: 2}})
@@ -527,13 +524,13 @@ describe('WidgetLayout', () => {
       };
       const origLayout: WidgetLayout = [
         fixtureWidgetLayoutItemA({rect: {x: 3, y: 1, w: 3, h: 2}}),
-        fixtureWidgetLayoutItemB({id, rect: {x: 0, y: 0, w: 2, h: 3}}), // Will resize this
+        fixtureWidgetLayoutItemB({id, rect: {x: 0, y: 0, w: 2, h: 3}}),
         fixtureWidgetLayoutItemC({rect: {x: 2, y: 4, w: 4, h: 14}}),
         fixtureWidgetLayoutItemD({rect: {x: 3, y: 0, w: 3, h: 1}})
       ];
       const expectLayout: WidgetLayout = [
         {...origLayout[0], rect: {x: 3, y: 4, w: 3, h: 2}},
-        {...origLayout[1], rect: {x: 0, y: 0, w: 4, h: 3}}, // Will resize this
+        {...origLayout[1], rect: {x: 0, y: 0, w: 4, h: 3}},
         {...origLayout[2], rect: {x: 2, y: 6, w: 4, h: 14}},
         {...origLayout[3], rect: {x: 3, y: 3, w: 3, h: 1}}
       ];
@@ -560,7 +557,6 @@ describe('WidgetLayout', () => {
     })
 
     it('should not shrink an item already past the right edge when its right edge is dragged outward', () => {
-      // Layouts saved before the horizontal clamp can hold x + w > cols.
       const id = 'TEST-ID';
       const origRect = {x: widgetLayoutVisibleCols - 2, y: 0, w: 6, h: 2};
       const origLayout: WidgetLayout = [
@@ -573,7 +569,6 @@ describe('WidgetLayout', () => {
     })
 
     it('should grow leftward when minSize forces an in-grid item at the right edge past the grid', () => {
-      // An item saved smaller than a (later raised) minSize, flush with the right edge.
       const id = 'TEST-ID';
       const origLayout: WidgetLayout = [
         fixtureWidgetLayoutItemA({id, rect: {x: widgetLayoutVisibleCols - 1, y: 0, w: 1, h: 2}})

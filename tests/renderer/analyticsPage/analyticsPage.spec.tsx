@@ -40,7 +40,6 @@ describe('AnalyticsPage', () => {
     expect(await screen.findByText('컴퓨터 사용 시간')).toBeInTheDocument();
     const prev = previousPeriod(addDays(today, -6), today);
     expect(fetchMock).toHaveBeenCalledWith(`api/events?from=${prev.from}&to=${today}`, undefined);
-    // 30m + a 20s Slack detour + 10m folds into one focused Code block.
     expect(screen.getAllByText('40m').length).toBeGreaterThan(0);
     expect(screen.getByText('끼어듦 1회')).toBeInTheDocument();
     expect(screen.getByText(/react useMemo/)).toBeInTheDocument();
@@ -61,7 +60,6 @@ describe('AnalyticsPage', () => {
     await screen.findByText('컴퓨터 사용 시간');
 
     fireEvent.click(screen.getByRole('button', { name: '사용 통계 모두 삭제' }));
-    // Cancel is focused, so Enter does not delete.
     expect(screen.getByRole('button', { name: '취소' })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole('button', { name: '취소' }), { key: 'Escape' });
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();

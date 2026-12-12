@@ -9,7 +9,6 @@ import { createForegroundWindowReader } from '@/infra/osActivity/foregroundWindo
 
 jest.mock('node:child_process', () => ({ spawn: jest.fn() }));
 
-// A stand-in PowerShell process: stdout emits text lines, 'exit' simulates a death.
 function fakeProc() {
   const stdout = Object.assign(new EventEmitter(), { setEncoding: jest.fn() });
   return Object.assign(new EventEmitter(), { stdout, kill: jest.fn() });

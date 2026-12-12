@@ -54,7 +54,6 @@ describe('trigger widgets', () => {
     const [open] = linkOpenerAiActions;
     expect(open.name).toBe('openLinks');
     expect(open.describe({}, 'Docs', { urls: ['https://a.test', '', 'https://b.test'] })).toBe('Open 2 links from "Docs": https://a.test, https://b.test');
-    // All of them: the user approves each link that opens.
     const five = ['1', '2', '3', '4', '5'].map(n => `https://${n}.test`);
     expect(open.describe({}, 'Docs', { urls: five })).toBe(`Open 5 links from "Docs": ${five.join(', ')}`);
   });

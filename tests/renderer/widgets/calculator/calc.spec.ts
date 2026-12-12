@@ -38,7 +38,7 @@ describe('calcReducer', () => {
     const errored = run([digit('5'), op('/'), digit('0'), equals]);
     expect(errored.display).toBe('Error');
     expect(errored.error).toBe(true);
-    expect(calcReducer(errored, digit('7')).display).toBe('Error'); // ignored
+    expect(calcReducer(errored, digit('7')).display).toBe('Error');
     expect(calcReducer(errored, { type: 'clear' })).toEqual(initialCalcState);
   });
 

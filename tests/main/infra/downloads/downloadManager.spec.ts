@@ -3,7 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// Exercise the manager's real event wiring without launching Electron.
 jest.mock('electron', () => {
   const { EventEmitter } = jest.requireActual<typeof import('node:events')>('node:events');
   return {
@@ -57,7 +56,6 @@ describe('DownloadManager', () => {
     const third = download();
     session.defaultSession.emit('will-download', {}, third);
 
-    // existsSync is false: the completed file may have been moved/deleted.
     expect(second.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', 'a (1).txt'));
     expect(third.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', 'a.txt'));
   });
@@ -101,7 +99,6 @@ describe('resolveUniqueSavePath()', () => {
 
   it('should only suffix the base name, keeping multi-dot extensions intact', () => {
     const taken = new Set([p('C:', 'dl', 'archive.tar.gz')]);
-    // extname() treats only the last segment as the extension, matching browser behavior.
     expect(resolveUniqueSavePath(p('C:', 'dl'), 'archive.tar.gz', path => taken.has(path))).toBe(p('C:', 'dl', 'archive.tar (1).gz'));
   });
 });

@@ -9,7 +9,6 @@ function reply(body: unknown, status = 200) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };
 }
 
-// Echo service: answers each `q` with "KO:" + the decoded text, in the `[text, lang]` shape.
 function echoFetch(): jest.MockedFunction<FetchFn> {
   return jest.fn(async (_url, init) => {
     const qs = new URLSearchParams(init.body).getAll('q');
@@ -81,7 +80,6 @@ describe('translateProvider', () => {
       inFlight++;
       maxInFlight = Math.max(maxInFlight, inFlight);
       const qs = new URLSearchParams(init.body).getAll('q');
-      // The first chunk answers last.
       await new Promise(res => setTimeout(res, qs[0] === 't0' ? 5 : 1));
       inFlight--;
       return reply(qs.map(q => `KO:${q}`));
@@ -118,7 +116,6 @@ describe('translateProvider', () => {
     const fetchFn = echoFetch();
     const provider = createTranslateProvider(fetchFn);
 
-    // 2500 Korean characters encode to 22500 bytes each: two would pass 40000.
     await provider.translate(['가'.repeat(2500), '나'.repeat(2500)], 'ko');
 
     expect(fetchFn).toHaveBeenCalledTimes(2);

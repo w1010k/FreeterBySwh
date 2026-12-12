@@ -8,7 +8,6 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { RendererGlobals } from '@/infra/interfaces/globals';
 import '@/preload/index';
 
-// The mocked ipcRenderer is an EventEmitter: on, once and removeListener behave like Electron's.
 jest.mock('electron', () => {
   const { EventEmitter: Emitter } = jest.requireActual<typeof import('node:events')>('node:events');
   return {
@@ -25,7 +24,7 @@ describe('preload', () => {
     const listener = jest.fn();
     api?.electronIpcRenderer.on('freeter:x', listener);
     ipc.emit('freeter:x', {}, 1);
-    expect(listener).toHaveBeenCalledWith(1); // the event is dropped, the arguments arrive
+    expect(listener).toHaveBeenCalledWith(1);
     api?.electronIpcRenderer.removeListener('freeter:x', listener);
     ipc.emit('freeter:x', {}, 2);
     expect(listener).toHaveBeenCalledTimes(1);

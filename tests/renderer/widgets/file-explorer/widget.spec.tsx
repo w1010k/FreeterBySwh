@@ -7,9 +7,6 @@ import { Settings } from '@/widgets/file-explorer/settings';
 import widgetType from '@/widgets/file-explorer';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut';
-// moduleNameMapper redirects this to the manual mock; a plain import (not
-// jest.requireMock, which would auto-mock it) yields the same model instance
-// the widget uses.
 import * as pierreTreesReact from '@pierre/trees/react';
 
 interface MockModel {
@@ -44,8 +41,6 @@ describe('File Explorer Widget', () => {
   })
 
   it('should render the configured favorite folders as root directory nodes, preserving registration order', () => {
-    // 'Downloads' before 'Documents' is the configured order, NOT alphabetical —
-    // roots are fed as presorted input so the tree keeps the user's order.
     setupSut(fixtureSettings({ paths: ['/home/user/Downloads', '/home/user/Documents'] }));
 
     expect(treesMock.__getModel().resetPaths).toHaveBeenCalledWith({ preparedInput: { paths: ['Downloads/', 'Documents/'] } });
@@ -80,13 +75,11 @@ describe('File Explorer Widget', () => {
     const openPath = jest.fn(async () => '');
     const readDir = jest.fn(async () => [{ name: 'a.txt', path: '/home/user/Downloads/a.txt', isDirectory: false, size: 12 }]);
     const model = treesMock.__getModel();
-    // Simulate the 'Downloads' favorite being expanded so its file gets loaded.
     model.getItem.mockImplementation((p: string) => (p === 'Downloads/' ? { isDirectory: () => true, isExpanded: () => true } : null));
 
     setupSut(fixtureSettings({ paths: ['/home/user/Downloads'] }), { mockWidgetApi: { fs: { readDir }, shell: { openPath } } });
 
     await waitFor(() => expect(model.resetPaths).toHaveBeenCalled());
-    // Fire the expansion listener the widget registered via subscribe().
     const loadExpanded = model.subscribe.mock.calls[0][0];
     loadExpanded();
     await waitFor(() => expect(model.add).toHaveBeenCalledWith('Downloads/a.txt'));
@@ -148,11 +141,9 @@ describe('File Explorer Widget', () => {
     await waitFor(() => expect(model.resetPaths).toHaveBeenCalled());
     const loadExpanded = model.subscribe.mock.calls[0][0];
 
-    // First expansion fails; the dir must not stay marked as loaded.
     loadExpanded();
     await waitFor(() => expect(readDir).toHaveBeenCalledTimes(1));
 
-    // Second expansion retries and succeeds.
     loadExpanded();
     await waitFor(() => expect(model.add).toHaveBeenCalledWith('Downloads/a.txt'));
     expect(readDir).toHaveBeenCalledTimes(2);
@@ -169,13 +160,11 @@ describe('File Explorer Widget', () => {
     await waitFor(() => expect(model.resetPaths).toHaveBeenCalled());
     const loadExpanded = model.subscribe.mock.calls[0][0];
 
-    // First expansion reads from disk; a second expansion alone does NOT (cached as loaded).
     loadExpanded();
     await waitFor(() => expect(readDir).toHaveBeenCalledTimes(1));
     loadExpanded();
     expect(readDir).toHaveBeenCalledTimes(1);
 
-    // Refresh clears the cache, so the next expansion reads from disk again.
     const refresh = updateActionBar.mock.calls.at(-1)![0].find((i: { id: string }) => i.id === 'REFRESH');
     await act(async () => { await refresh.doAction(); });
     loadExpanded();
@@ -323,7 +312,6 @@ describe('File Explorer Widget', () => {
       await typeQuery('rep');
       expect(screen.getByRole('status')).toHaveTextContent('Showing the first 2 matches. Type more to narrow the search.');
 
-      // Stopped at the scan limit with no hits: not "No matches" (the file may be in a folder not searched).
       await typeQuery('deep');
       expect(screen.getByRole('status')).toHaveTextContent(/^Stopped early: .*Register smaller folders/);
     });
@@ -342,11 +330,9 @@ describe('File Explorer Widget', () => {
       expect(screen.getAllByRole('option')).toHaveLength(2);
       expect(screen.getByRole('status')).toHaveTextContent('Searching…');
 
-      // Still waiting for 'repo': 'repor' is not sent yet.
       await typeQuery('repor');
       expect(search).toHaveBeenCalledTimes(2);
 
-      // 'repo' answers late and is dropped; then only 'repor' is sent.
       await act(async () => { resolveSecond({ hits: [hits[0]], limit: null }); });
       expect(search).toHaveBeenCalledTimes(3);
       expect(search).toHaveBeenLastCalledWith(['/home/user/Documents'], 'repor', { includeHidden: false });
@@ -359,7 +345,6 @@ describe('File Explorer Widget', () => {
       await typeQuery('rep');
 
       const row = screen.getAllByRole('option')[1];
-      // fireEvent returns false when the handler prevented the default (the focus move).
       expect(fireEvent.mouseDown(row)).toBe(false);
       fireEvent.click(row);
 
@@ -462,7 +447,6 @@ describe('File Explorer Widget', () => {
 
         expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
         expect(input).toHaveFocus();
-        // The menu's Escape does not also close the search.
         expect(input).toBeInTheDocument();
       });
 
@@ -516,7 +500,6 @@ describe('File Explorer Widget', () => {
       expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
       expect(screen.getByTestId('file-tree')).toBeVisible();
 
-      // Focus stays in the widget, so Ctrl+F opens the search again.
       fireEvent.keyDown(document.activeElement!, { key: 'f', ctrlKey: true });
       expect(screen.getByRole('combobox', { name: 'Search in folders' })).toHaveFocus();
     });

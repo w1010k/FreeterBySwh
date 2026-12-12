@@ -20,7 +20,7 @@ describe('computeDailyRollup', () => {
 
     expect(r.activeMs).toBe(3000);
     expect(r.keystrokeCount).toBe(5);
-    expect(r.typingActiveMs).toBe(2000); // only the tick with keystrokes
+    expect(r.typingActiveMs).toBe(2000);
   });
 
   it('counts sessions from app_focus events', () => {

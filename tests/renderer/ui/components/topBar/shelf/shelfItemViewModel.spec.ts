@@ -13,7 +13,6 @@ describe('clampShelfPopupBox', () => {
   });
 
   it('should shift the left edge so the box stays within the window width', () => {
-    // box at left=900 with width 300 would end at 1200 > 1000 → shift left to 700
     expect(clampShelfPopupBox(900, 300, 150, 1000, 800, topPx)).toEqual({ leftPx: 700, wPx: 300, hPx: 150 });
   });
 
@@ -24,7 +23,6 @@ describe('clampShelfPopupBox', () => {
   });
 
   it('should clamp height to the space below the popup top offset', () => {
-    // window height 500, top offset 46 → max height 454
     expect(clampShelfPopupBox(100, 300, 900, 1000, 500, topPx).hPx).toBe(454);
   });
 

@@ -172,12 +172,12 @@ describe('createTerminalHost', () => {
   it('numbers the output, and gives with the screen copy the number it covers (held output is sent first)', async () => {
     const { host, ptys, data, seqs } = setup();
     host.create({ cols: 80, rows: 24 });
-    ptys[0].out('a'); // sent at once: chunk 1
-    ptys[0].out('b'); // held: chunk 2
+    ptys[0].out('a');
+    ptys[0].out('b');
     const copy = host.buffer('t1');
-    ptys[0].out('c'); // after the copy was asked for: chunk 3
-    await expect(copy).resolves.toEqual({ screen: '[screen:ab]', seq: 2 }); // 'c' (chunk 3) is not in the copy: it is sent after
-    expect(data).toEqual([['t1', 'a'], ['t1', 'b']]); // the held 'b' went before the copy
+    ptys[0].out('c');
+    await expect(copy).resolves.toEqual({ screen: '[screen:ab]', seq: 2 });
+    expect(data).toEqual([['t1', 'a'], ['t1', 'b']]);
     expect(seqs).toEqual([1, 2]);
     jest.advanceTimersByTime(16);
     expect(seqs).toEqual([1, 2, 3]);

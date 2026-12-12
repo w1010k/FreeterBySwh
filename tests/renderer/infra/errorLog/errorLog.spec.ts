@@ -32,7 +32,6 @@ describe('logError()', () => {
     jest.mocked(electronIpcRenderer.invoke).mockRejectedValue(new Error('no main'));
 
     expect(() => logError('startup', 'x')).not.toThrow();
-    // Lets the rejected promise settle: an unhandled rejection would fail the test run.
     await Promise.resolve();
   });
 });

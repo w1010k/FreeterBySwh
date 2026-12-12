@@ -51,8 +51,6 @@ export function fixtureStateStorageWithInvalidData(
     dataInDataStorage: {
       [stateKey]: createVersionedObject(initData, curVer)
     },
-    // Structurally a valid VersionedObject, but its content fails validation —
-    // loadState must discard it so the store keeps its init state.
     validate: () => false
   })
 }

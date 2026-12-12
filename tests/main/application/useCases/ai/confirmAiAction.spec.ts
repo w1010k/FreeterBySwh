@@ -78,7 +78,6 @@ describe('confirmAiActionUseCase', () => {
     jest.advanceTimersByTime(1000);
     await expect(p1).resolves.toBe(false);
     await expect(p2).resolves.toBe(false);
-    // B's time ran out while A was open, so B's box is never shown.
     expect(showConfirmBox).toHaveBeenCalledTimes(1);
   });
 

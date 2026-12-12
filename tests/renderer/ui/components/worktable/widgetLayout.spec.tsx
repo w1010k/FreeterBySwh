@@ -20,9 +20,7 @@ const widgetLayoutItemResizeHandleTestId = 'widget-layout-item-resize-handle';
 const classIsVisible = 'is-visible';
 const classIsDragging = 'is-dragging';
 const classIsWidget = 'is-widget';
-// const classIsResizing = 'is-resizing';
 const dragItemId = 'DRAG-ITEM-ID';
-// const resizeItemId = 'RESIZE-ITEM-ID';
 const wgtTypeId = 'WGT-TYPE-ID';
 
 async function setup(
@@ -97,7 +95,6 @@ async function setup(
 
 describe('<WidgetLayout />', () => {
   describe('bottom edge line', () => {
-    // A 1200x600 worktable: a row is 33.25px plus a 4px margin, so 16 rows fill 600px.
     beforeEach(() => {
       jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);
       jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1200);
@@ -111,11 +108,11 @@ describe('<WidgetLayout />', () => {
       expect(comp.container.querySelector('.more-below')).toBeInTheDocument();
 
       const layout = screen.getByTestId(widgetLayoutTestId);
-      layout.scrollTop = 40; // part of the widget is still below
+      layout.scrollTop = 40;
       fireEvent.scroll(layout);
       expect(comp.container.querySelector('.more-below')).toBeInTheDocument();
 
-      layout.scrollTop = 100; // past its end (about 671px)
+      layout.scrollTop = 100;
       fireEvent.scroll(layout);
       expect(comp.container.querySelector('.more-below')).not.toBeInTheDocument();
     });
@@ -606,23 +603,7 @@ describe('<WidgetLayout />', () => {
     });
   });
 
-  /*
-  TODO:
 
-  describe('when resizing item', () => {
-    it('should display the item with "is-resizing" style', () => {
-      //
-    });
-
-    it('should display an item ghost, if dragging over Widget Layout', () => {
-      //
-    });
-  });
-  */
-
-  /*
-  TODO: tests for usecase calls on drag/resize events
-  */
 
 
 });

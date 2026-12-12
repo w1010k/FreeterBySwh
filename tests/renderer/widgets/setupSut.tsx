@@ -176,8 +176,6 @@ export function setupWidgetSut<T>(widgetType: WidgetType<T>, initSettings: T, op
       ...mockWidgetApi.pty
     }
   };
-  // Like the app (createWidgetApiFactory), the widget gets only the modules its type declares in `requiresApi`, so a
-  // missing declaration fails the widget's tests too.
   const allModules = Object.keys(modules) as WidgetApiModuleName[];
   const declared = widgetType.requiresApi ?? [];
   const undeclaredMocks = allModules.filter(name => name in mockWidgetApi && !declared.includes(name));

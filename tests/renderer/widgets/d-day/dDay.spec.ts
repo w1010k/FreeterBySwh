@@ -6,7 +6,7 @@
 import { formatDDay, parseLocalDate } from '@/widgets/d-day/dDay';
 
 describe('formatDDay', () => {
-  const now = new Date(2026, 0, 1, 9, 0, 0); // 2026-01-01, mid-morning
+  const now = new Date(2026, 0, 1, 9, 0, 0);
 
   it('returns D-DAY on the target day (any time of day)', () => {
     expect(formatDDay('2026-01-01', now)).toEqual({ text: 'D-DAY', days: 0, isToday: true });
@@ -26,8 +26,8 @@ describe('formatDDay', () => {
   it('returns null for an empty or invalid date', () => {
     expect(formatDDay('', now)).toBeNull();
     expect(formatDDay('not-a-date', now)).toBeNull();
-    expect(formatDDay('2026-02-31', now)).toBeNull(); // rolled-over day
-    expect(formatDDay('2026-13-01', now)).toBeNull(); // bad month
+    expect(formatDDay('2026-02-31', now)).toBeNull();
+    expect(formatDDay('2026-13-01', now)).toBeNull();
   });
 });
 
@@ -41,6 +41,6 @@ describe('parseLocalDate', () => {
   it('rejects malformed or rolled-over dates', () => {
     expect(parseLocalDate('2026-02-31')).toBeNull();
     expect(parseLocalDate('garbage')).toBeNull();
-    expect(parseLocalDate('2026-1-1')).toBeNull(); // not zero-padded
+    expect(parseLocalDate('2026-1-1')).toBeNull();
   });
 });

@@ -6,8 +6,6 @@
 import {useElementRect} from '@/ui/hooks/useElementRect';
 import {fireEvent, render, screen} from '@testing-library/react';
 
-// jsdom has no real layout, so getBoundingClientRect() returns zeros. We drive
-// it from a mutable rect to simulate the element moving without a resize event.
 let currentRect: { left: number; top: number; width: number; height: number };
 
 function Harness() {
@@ -51,8 +49,6 @@ describe('useElementRect', () => {
   });
 
   it('re-measures via the returned callback when the element shifts without a resize', () => {
-    // This is the Top Bar popup bug: deleting a sibling tab moves this element
-    // horizontally without changing its size, so a ResizeObserver never fires.
     render(<Harness/>);
     expect(screen.getByTestId('x')).toHaveTextContent(/^100$/);
 
@@ -85,9 +81,6 @@ describe('useElementRect', () => {
       (global as { ResizeObserver?: unknown }).ResizeObserver = origResizeObserver;
     });
 
-    // The ref'd element can be replaced by React (e.g. WidgetLayout renders a
-    // placeholder <div> first, then a different <div> once mounted). The observer
-    // must follow the live element, or worktable size changes go unnoticed.
     function SwappingHarness({swapped}: { swapped: boolean }) {
       const [ref] = useElementRect();
       return swapped

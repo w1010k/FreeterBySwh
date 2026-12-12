@@ -272,12 +272,12 @@ describe('<Widget />', () => {
     });
 
     const tablist = screen.getByRole('tablist');
-    expect(within(tablist).queryAllByRole('button')).toEqual([]); // a tab list holds tabs only
+    expect(within(tablist).queryAllByRole('button')).toEqual([]);
     fireEvent.click(screen.getByRole('button', { name: 'New Tab' }));
     expect(onAdd).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTitle('Close Shell 2'));
     expect(onClose).toHaveBeenCalledWith(1);
-    expect(onSelect).not.toHaveBeenCalled(); // closing a tab does not select it
+    expect(onSelect).not.toHaveBeenCalled();
     fireEvent.keyDown(screen.getAllByRole('tab')[0], { key: 'Delete' });
     expect(onClose).toHaveBeenLastCalledWith(0);
   })
@@ -337,7 +337,6 @@ describe('<Widget />', () => {
     expect(screen.getByRole('tablist', { name: 'Shells tabs' })).toBeInTheDocument();
     expect(screen.getByRole('toolbar', { name: 'Shells actions' })).toBeInTheDocument();
     expect(screen.getByRole('tab')).toHaveAttribute('title', 'A long shell title');
-    // The flex header layout (tabs, +, the action bar in one row) hangs on this class.
     expect(screen.getByRole('tablist').closest('.widget-header')).toHaveClass('widget-header-with-tabs');
   })
 
@@ -433,7 +432,6 @@ describe('<Widget />', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs[0].getElementsByTagName('img')[0]).toHaveAttribute('src', 'https://one/favicon.ico');
     expect(tabs[0].querySelector('[role="progressbar"]')).toBeNull();
-    // loading replaces the favicon with a spinner
     expect(tabs[1].getElementsByTagName('img').length).toBe(0);
     expect(tabs[1].querySelector('[role="progressbar"]')).not.toBeNull();
   })

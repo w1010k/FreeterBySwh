@@ -77,14 +77,12 @@ describe('extractMimeFromBytes', () => {
   });
 
   it('detects WebP (RIFF + WEBP) from magic bytes', () => {
-    // "RIFF" size×4 "WEBP"
     expect(extractMimeFromBytes(bytes([
       0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50
     ]))).toBe('image/webp');
   });
 
   it('does not match RIFF container when body is not WEBP', () => {
-    // RIFF but WAVE fourCC
     expect(extractMimeFromBytes(bytes([
       0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45
     ]))).toBeNull();
@@ -217,7 +215,6 @@ describe('parseFaviconCandidates', () => {
   });
 
   it('ignores icon rels with spurious additional tokens only (alternate icon is still icon)', () => {
-    // rel="alternate icon" is an icon; rel="alternate" alone is not.
     expect(parseFaviconCandidates('<link rel="alternate icon" href="/x.ico">')).toHaveLength(1);
     expect(parseFaviconCandidates('<link rel="alternate" href="/x.html">')).toHaveLength(0);
   });
@@ -267,7 +264,6 @@ describe('sortFaviconCandidates', () => {
 });
 
 describe('readBodyCapped', () => {
-  // A chunked body: no content-length header, so only the streaming cap can stop it.
   function chunkedResponse(chunks: number[]): Response {
     return new Response(new ReadableStream<Uint8Array>({
       start(ctrl) {

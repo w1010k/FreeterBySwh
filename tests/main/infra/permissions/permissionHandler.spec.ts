@@ -3,8 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// Only the pure decision is under test; stub the module-level electron import
-// so importing the module doesn't require a real Electron environment.
 const mockSetHandler = jest.fn();
 jest.mock('electron', () => ({
   app: { on: () => undefined },

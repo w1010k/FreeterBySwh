@@ -7,7 +7,6 @@ import { createTelemetryBuffer, TelemetryAppendError } from '@/infra/telemetry/t
 import { DataStorage, DataStorageJson } from '@common/application/interfaces/dataStorage';
 import { TelemetryEvent } from '@common/base/telemetry';
 
-// Keeps parsed values in `store` and raw text in `raw`, like the file-backed storage.
 function fakeStorage() {
   const store = new Map<string, unknown>();
   const raw = new Map<string, string>();
@@ -107,7 +106,7 @@ describe('telemetryBuffer', () => {
   it('does not overwrite a day file whose read failed', async () => {
     const { raw, getText, storage } = fakeStorage();
     raw.set('events-2026-06-17', JSON.stringify([ev(1)]));
-    getText.mockResolvedValueOnce(undefined); // locked file: read fails, file still listed
+    getText.mockResolvedValueOnce(undefined);
     const buffer = createTelemetryBuffer({ storage, dateOf: () => '2026-06-17' });
 
     await expect(buffer.appendEvents([ev(2)])).rejects.toThrow();

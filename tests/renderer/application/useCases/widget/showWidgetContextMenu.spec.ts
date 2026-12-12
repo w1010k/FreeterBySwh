@@ -23,24 +23,8 @@ async function setup() {
 }
 
 describe('showWidgetContextMenuUseCase()', () => {
-  // it('should do nothing, if the widget id does not exist', async () => {
-  //   const widget = fixtureWidgetA({ id: widgetId })
-  //   const initState = fixtureAppState({
-  //     entities: {
-  //       widgets: {
-  //         [widgetId]: widget
-  //       }
-  //     }
-  //   })
-  //   const {
-  //     contextMenuProviderMock,
-  //     useCase
-  //   } = await setup(initState)
 
-  //   useCase('NO-SUCH-ID', () => [], '', undefined);
 
-  //   expect(contextMenuProviderMock.show).not.toHaveBeenCalled();
-  // })
 
   it('should do nothing, if contextMenuFactory is undefined', async () => {
     const {

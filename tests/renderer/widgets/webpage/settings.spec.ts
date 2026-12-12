@@ -236,7 +236,6 @@ describe('Webpage Widget Settings', () => {
     const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
     const user = userEvent.setup({ delay: null });
 
-    // The first row has no Move Up, so the first Move Down belongs to Home.
     await user.click(screen.getAllByRole('button', { name: /move down/i })[0]);
     expect(getSettings().actionBar.order.slice(0, 3)).toEqual(['BACK', 'HOME', 'FORWARD']);
     expect(getSettings().actionBar.order).toHaveLength(12);
@@ -252,7 +251,6 @@ describe('Webpage Widget Settings', () => {
     const addPreset = screen.getByRole('button', { name: /add preset/i });
     expect(addPreset).toBeDisabled();
 
-    // Choosing only picks the preset: on Windows a closed select fires change on each arrow key.
     await user.selectOptions(screen.getByRole('combobox', { name: /^preset$/i }), 'Expand All Sections');
     expect(getSettings().customActions).toEqual([]);
 

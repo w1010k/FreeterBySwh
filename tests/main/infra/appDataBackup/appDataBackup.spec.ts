@@ -90,7 +90,6 @@ describe('appDataBackup', () => {
     await backup.write(dataDir, target, info);
     await writeFile(join(target, 'app'), '{"v":"backup"}');
     await rm(join(target, 'window'));
-    // Changed after the backup:
     await writeFile(join(dataDir, 'widgets', 'w1', 'note'), 'newer note');
     await mkdir(join(dataDir, 'shared'));
     const aside = join(root, 'aside');
@@ -113,8 +112,6 @@ describe('appDataBackup', () => {
     await writeFile(join(target, 'app'), '{"v":"backup"}');
     await mkdir(join(dataDir, 'shared'));
     const aside = join(root, 'aside');
-    // 'app' is replaced first; then moving the current 'shared' aside fails, because the aside folder already holds a
-    // non-empty 'shared'.
     await mkdir(join(aside, 'shared', 'blocker'), { recursive: true });
 
     await expect(backup.apply(dataDir, target, aside)).rejects.toThrow('The current data was kept.');

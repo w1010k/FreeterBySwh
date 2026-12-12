@@ -137,7 +137,6 @@ describe('Webpage Widget', () => {
     it('logs a page_visit on navigation, deduped by URL', () => {
       const logActivity = jest.fn();
       const { webview } = setupWebpageWidgetSut(fixtureSettings({ url: 'https://x.com' }), { mockWidgetApi: { logActivity } });
-      // Stub the webview's title/URL accessors (not present in jsdom).
       (webview as unknown as { getURL: () => string; getTitle: () => string }).getURL = () => 'https://x.com/page';
       (webview as unknown as { getURL: () => string; getTitle: () => string }).getTitle = () => 'Page Title';
 
@@ -145,11 +144,9 @@ describe('Webpage Widget', () => {
       expect(logActivity).toHaveBeenCalledTimes(1);
       expect(logActivity).toHaveBeenCalledWith('page_visit', { text: 'Page Title', detail: 'https://x.com/page' });
 
-      // Same URL again → no new entry.
       act(() => { webview.dispatchEvent(new Event('did-navigate')); });
       expect(logActivity).toHaveBeenCalledTimes(1);
 
-      // New URL → a new entry.
       (webview as unknown as { getURL: () => string }).getURL = () => 'https://x.com/other';
       act(() => { webview.dispatchEvent(new Event('did-navigate')); });
       expect(logActivity).toHaveBeenCalledTimes(2);
@@ -157,7 +154,6 @@ describe('Webpage Widget', () => {
   })
 
   describe('notification click', () => {
-    // The injected script reports a page notification click as this marker.
     const clickEvent = (message = NOTIFICATION_CLICK_MARKER) => Object.assign(new Event('console-message'), { message });
 
     it('reveals the widget and activates the tab whose page raised the notification', () => {
@@ -287,7 +283,6 @@ describe('Webpage Widget', () => {
   })
 
   describe('translate page', () => {
-    // A guest page with one text: the first collect returns it, later collects find nothing new.
     function setupTranslate(translateTexts: jest.Mock) {
       const updateActionBar = jest.fn();
       const sut = setupWebpageWidgetSut(fixtureSettings({ url: 'https://x/' }), { mockWidgetApi: { updateActionBar, translate: { translateTexts } } });
@@ -400,7 +395,6 @@ describe('Webpage Widget', () => {
     it('sends nothing once the webview has moved to another origin during a run', async () => {
       const translateTexts = jest.fn(async (texts: string[]) => texts);
       const { webview, translateItem, executeJavaScript } = setupTranslate(translateTexts);
-      // The collect runs on the new page: the webview navigated after translation was turned on.
       executeJavaScript.mockImplementation(async (js: string) => {
         if (js === translateCollectJs) {
           (webview as unknown as { getURL: () => string }).getURL = () => 'https://intranet.example/';
@@ -512,8 +506,6 @@ describe('Webpage Widget', () => {
   })
 
   describe('tabs', () => {
-    // The tab bar itself is rendered by the widget shell header; the widget
-    // publishes it via widgetApi.setHeaderTabs.
     type HeaderTabs = {
       tabs: Array<{ label: string; title?: string; icon?: string; loading?: boolean; audioIcon?: string }>;
       active: number;
@@ -562,7 +554,6 @@ describe('Webpage Widget', () => {
       expect(lastHeaderTabs(setHeaderTabs)?.active).toBe(1);
       expect(panes()[1]).not.toHaveStyle({ visibility: 'hidden' });
       expect(panes()[0]).toHaveStyle({ visibility: 'hidden' });
-      // the webview element survived the switch (state preserved)
       expect(comp.container.getElementsByTagName('webview')[1]).toBe(secondWebview);
     })
     it('should label tabs with the url hostname until a page title is known', () => {
@@ -597,7 +588,6 @@ describe('Webpage Widget', () => {
 
       setSettings(fixtureSettings({ url: 'https://a/', tabs: [{ url: 'https://c/', name: '' }] }));
 
-      // the remaining second tab is now c — it must not inherit b's title
       expect(lastHeaderTabs(setHeaderTabs)?.tabs[1].label).toBe('c');
     })
     it('should keep webview elements in place when tabs are reordered', () => {
@@ -610,7 +600,6 @@ describe('Webpage Widget', () => {
 
       setSettings(fixtureSettings({ url: 'https://a/', tabs: [{ url: 'https://c/', name: '' }, { url: 'https://b/', name: '' }] }));
 
-      // moving a webview in the DOM reloads it, so the DOM order must not change
       expect(Array.from(comp.container.getElementsByTagName('webview'))).toEqual(before);
       expect(lastHeaderTabs(setHeaderTabs)?.tabs.map(t => t.label)).toEqual(['a', 'c', 'b']);
       act(() => lastHeaderTabs(setHeaderTabs)?.onSelect(1));
@@ -739,7 +728,7 @@ describe('Webpage Widget', () => {
     it('cancels a pending reload when the page is focused mid-countdown', () => {
       const { webview, reload } = setupAutoReload(10);
 
-      act(() => jest.advanceTimersByTime(5000)); // halfway through the countdown
+      act(() => jest.advanceTimersByTime(5000));
       act(() => { webview.dispatchEvent(new Event('focus')); });
       act(() => jest.advanceTimersByTime(10000));
 
@@ -755,7 +744,7 @@ describe('Webpage Widget', () => {
 
       act(() => { webview.dispatchEvent(new Event('blur')); });
       act(() => jest.advanceTimersByTime(9000));
-      expect(reload).not.toHaveBeenCalled(); // 10s not elapsed yet
+      expect(reload).not.toHaveBeenCalled();
       act(() => jest.advanceTimersByTime(1000));
       expect(reload).toHaveBeenCalledTimes(1);
     });

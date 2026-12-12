@@ -18,13 +18,10 @@ describe('decodeInput()', () => {
   it('types a backslash for \\\\, and leaves other backslashes as typed', () => {
     expect(decodeInput('cd C:\\\\temp')).toBe('cd C:\\temp');
     expect(decodeInput('cd C:\\Users')).toBe('cd C:\\Users');
-    // A path with \t, \n, \r or \e in it needs \\ (the help text says so): here \t is a Tab.
     expect(decodeInput('cd C:\\temp')).toBe('cd C:\temp');
     expect(decodeInput('\\q \\x4')).toBe('\\q \\x4');
-    // Past ASCII the shell would get two UTF-8 bytes, not the one byte asked for: left as typed.
     expect(decodeInput('\\x9B\\xFF')).toBe('\\x9B\\xFF');
     expect(decodeInput('\\x7F')).toBe('\x7f');
-    // \\r is a backslash and then the letter r, not Enter.
     expect(decodeInput('\\\\r')).toBe('\\r');
   });
 

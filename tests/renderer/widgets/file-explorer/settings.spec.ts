@@ -7,8 +7,6 @@ import { createSettingsState, Settings, settingsEditorComp } from '@/widgets/fil
 import { screen } from '@testing-library/react';
 import { setupSettingsSut } from '@tests/widgets/setupSut';
 
-// createSettingsState hardens against malformed persisted data, so some tests
-// deliberately pass values the Settings type forbids.
 const malformed = (settings: unknown) => createSettingsState(settings as Partial<Settings>);
 
 describe('file-explorer createSettingsState()', () => {

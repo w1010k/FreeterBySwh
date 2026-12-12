@@ -11,9 +11,6 @@ import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
 import { SHARED_DATA_CHANGED_EVENT } from '@/base/sharedDataEvents';
 import { Editor } from 'tiny-markdown-editor';
 
-// Lightweight stand-in for the markdown editor so we can assert the widget
-// drives it via setContent() on remote reloads (jsdom can't host the real
-// contenteditable editor reliably). markdown:false tests never construct it.
 jest.mock('tiny-markdown-editor', () => {
   class Editor {
     static last: Editor | null = null;
@@ -236,7 +233,6 @@ describe('Note Widget', () => {
     act(() => jest.advanceTimersByTime(500));
     expect(setText).toHaveBeenCalledTimes(0);
 
-    // Another keystroke resets the debounce timer.
     await user.type(textbox, 'CD');
     act(() => jest.advanceTimersByTime(500));
     expect(setText).toHaveBeenCalledTimes(0);
@@ -263,7 +259,7 @@ describe('Note Widget', () => {
 
     const textbox = screen.getByRole('textbox');
     await user.type(textbox, 'HELLO');
-    expect(setText).toHaveBeenCalledTimes(0); // still within the debounce window
+    expect(setText).toHaveBeenCalledTimes(0);
 
     act(() => { fireEvent.blur(textbox); });
     expect(setText).toHaveBeenCalledWith('note', 'HELLO');
@@ -285,7 +281,7 @@ describe('Note Widget', () => {
     })
 
     await user.type(screen.getByRole('textbox'), 'BYE');
-    expect(setText).toHaveBeenCalledTimes(0); // still within the debounce window
+    expect(setText).toHaveBeenCalledTimes(0);
 
     act(() => { window.dispatchEvent(new Event('beforeunload')); });
     expect(setText).toHaveBeenCalledWith('note', 'BYE');
@@ -301,13 +297,12 @@ describe('Note Widget', () => {
     const textbox = screen.getByRole<HTMLTextAreaElement>('textbox');
 
     act(() => { textbox.focus(); });
-    getText.mockResolvedValue('NEW'); // a sibling note changed the shared data
+    getText.mockResolvedValue('NEW');
 
     act(() => {
       window.dispatchEvent(new CustomEvent(SHARED_DATA_CHANGED_EVENT, { detail: { widgetType: 'note', sharedKeyId: 'K' } }));
     });
 
-    // Focused → the reload is deferred, not dropped.
     expect(textbox).toHaveValue('OLD');
 
     act(() => { fireEvent.blur(textbox); });
@@ -368,12 +363,11 @@ describe('Note Widget', () => {
     const editor = Editor.last!;
     expect(editor).toBeTruthy();
 
-    getText.mockResolvedValue('NEW'); // a sibling note changed the shared data
+    getText.mockResolvedValue('NEW');
     act(() => {
       window.dispatchEvent(new CustomEvent(SHARED_DATA_CHANGED_EVENT, { detail: { widgetType: 'note', sharedKeyId: 'K' } }));
     });
 
-    // Not focused → reload runs and pushes content into the editor (not just the textarea).
     await waitFor(() => expect(editor.getContent()).toBe('NEW'));
   })
 

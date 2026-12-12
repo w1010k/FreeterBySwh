@@ -97,7 +97,6 @@ describe('<App />', () => {
     setOrder(['about', 'applicationSettings']);
     expect(screen.getByRole('dialog', { name: strApplicationSettings })).toHaveFocus();
 
-    // Closing the top one leaves the one below on top, and it takes the focus.
     setOrder(['about']);
     expect(screen.getByRole('dialog', { name: strAbout })).toHaveFocus();
   });
@@ -188,8 +187,6 @@ describe('<App />', () => {
   });
 
   it('should keep the same Worktable instance when the workflow bar position changes', async () => {
-    // Remounting the Worktable reloads every webview widget, so switching the
-    // bar position must only re-style the layout, never rebuild the tree.
     const projectId = 'PROJECT-ID';
     const stateFor = (workflowBarPos: 'top' | 'bottom' | 'left' | 'right') => fixtureAppState({
       entities: {

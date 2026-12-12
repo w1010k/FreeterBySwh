@@ -19,9 +19,6 @@ const fixtures = {
   'workflows': [fixtureWorkflowA, fixtureWorkflowB, fixtureWorkflowC]
 }
 
-// These types are used for typecasting from union types to a specific one in the
-// describe.each loop to overcome the "Each member of the union type '...' has signatures,
-// but none of those signatures are compatible with each other.ts(2349)" issue
 type StateActions = typeof entityStateActions.projects;
 type Fixtures = typeof fixtures.projects;
 

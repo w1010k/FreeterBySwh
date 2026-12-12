@@ -42,8 +42,8 @@ describe('osActivityMonitor', () => {
     t.monitor.start();
 
     t.setNow(1000); t.sample({ app: 'Code', title: 'a.ts' });
-    t.setNow(4000); t.sample({ app: 'Code', title: 'a.ts' }); // same → no emit
-    t.setNow(8000); t.sample({ app: 'Chrome', title: 'github' }); // change → close Code
+    t.setNow(4000); t.sample({ app: 'Code', title: 'a.ts' });
+    t.setNow(8000); t.sample({ app: 'Chrome', title: 'github' });
 
     expect(t.events).toEqual([{ type: 'os_window', text: 'Code', detail: 'a.ts', durationMs: 7000 }]);
   });
@@ -53,12 +53,10 @@ describe('osActivityMonitor', () => {
     t.monitor.start();
     t.setNow(8000); t.sample({ app: 'Chrome', title: 'github' });
 
-    t.setNow(100000); t.setIdle(70); t.sample({ app: 'Chrome', title: 'github' }); // idle ≥ 60s
+    t.setNow(100000); t.setIdle(70); t.sample({ app: 'Chrome', title: 'github' });
 
-    // closed at 100000 - 70000 = 30000 → duration 30000-8000 = 22000
     expect(t.events).toEqual([{ type: 'os_window', text: 'Chrome', detail: 'github', durationMs: 22000 }]);
 
-    // While still idle, no new segment / no further emits.
     t.setNow(110000); t.sample({ app: 'Chrome', title: 'github' });
     expect(t.events).toHaveLength(1);
   });
@@ -66,9 +64,8 @@ describe('osActivityMonitor', () => {
   it('never emits a negative/garbage duration when idle start precedes segment start', () => {
     const t = setup();
     t.monitor.start();
-    t.setNow(50000); t.sample({ app: 'Code', title: 'x' }); // segment starts at 50000
+    t.setNow(50000); t.sample({ app: 'Code', title: 'x' });
 
-    // Idle reported as 200s → idle-start = 50000-200000 < since(50000). Clamped → no emit.
     t.setNow(60000); t.setIdle(200); t.sample({ app: 'Code', title: 'x' });
 
     expect(t.events).toEqual([]);
@@ -122,7 +119,7 @@ describe('osActivityMonitor', () => {
   it('is idempotent on double start/stop', () => {
     const t = setup();
     t.monitor.start();
-    t.monitor.start(); // no throw / no double-register
+    t.monitor.start();
     t.monitor.stop();
     t.monitor.stop();
     expect(t.events).toEqual([]);

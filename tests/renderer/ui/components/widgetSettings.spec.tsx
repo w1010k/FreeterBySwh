@@ -435,7 +435,6 @@ describe('<WidgetSettings />', () => {
     );
 
     expect(getWidgetSettingsApiUseCase).toHaveBeenCalledTimes( 1);
-    // expect(getWidgetSettingsApiUseCase).toHaveBeenCalledWith();
     expect(screen.queryByText(getWidgetSettingsApiUseCaseRes)).toBeInTheDocument();
   })
 
