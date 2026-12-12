@@ -6,9 +6,7 @@
 import { FsProvider } from '@/application/interfaces/fsProvider';
 import { FsSearchResult } from '@common/base/fs';
 
-// A longer result list is not read; the widget asks for a narrower query instead.
 export const fsSearchMaxResults = 200;
-// Bounds the disk work of one search (a home folder with node_modules has millions of entries).
 export const fsSearchMaxScanned = 50000;
 const maxRoots = 100;
 const maxQueryChars = 200;
@@ -18,7 +16,6 @@ interface Deps {
 }
 
 export function createSearchFilesUseCase({ fsProvider }: Deps) {
-  // The arguments come from the renderer over IPC: checked here, not trusted by type.
   return async function searchFilesUseCase(roots: unknown, query: unknown, opts?: unknown): Promise<FsSearchResult> {
     if (!Array.isArray(roots) || roots.length > maxRoots) {
       throw new Error('Invalid search roots');

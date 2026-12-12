@@ -172,8 +172,7 @@ import {getAiPipePath, removeAiEndpointSync, writeAiEndpoint} from '@/infra/aiCo
 import {ipcAiActionRequestChannel, ipcPtyDataChannel, ipcPtyExitChannel, ipcPtyTitleChannel} from '@common/ipc/channels';
 import {userDataDirName} from '@/base/userDataDir';
 
-let appWindow: BrowserWindow | null = null; // ref to the app window
-// Held so the shown notification is not garbage-collected before the user clicks it.
+let appWindow: BrowserWindow | null = null;
 let updateNotification: Notification | null = null;
 
 /**
@@ -187,11 +186,10 @@ function sendToAppWindow(channel: string, ...args: unknown[]): boolean {
   if (!win || win.isDestroyed()) {
     return false;
   }
-  // The window can be torn down between the check and send.
   try {
     win.webContents.send(channel, ...args);
     return true;
-  } catch { /* window gone */
+  } catch {
     return false;
   }
 }
@@ -209,15 +207,10 @@ function sendToAppWindow(channel: string, ...args: unknown[]): boolean {
 const dataDirName = userDataDirName(app.isPackaged);
 app.setPath('userData', join(app.getPath('appData'), dataDirName));
 if (!app.isPackaged) {
-  // Marks the dev window and its taskbar entry so it can't be mistaken for the
-  // installed app. After setPath, since setName also feeds the default userData.
   app.setName('AceDeck (dev)');
 }
 
 if (!app.requestSingleInstanceLock()) {
-  // there is another instance of the app running. quit() is async, so the
-  // `else` keeps this process from registering handlers, opening storage and
-  // creating a tray/window against the running instance's data meanwhile.
   app.quit();
 } else {
   app.on('second-instance', (_event, _commandLine, _workingDirectory, _additionalData) => {
@@ -234,26 +227,14 @@ if (!app.requestSingleInstanceLock()) {
 
   const globalShortcutProvider = createGlobalShortcutProvider();
 
-  // Set once the window store is created; flushed on quit so a pending (debounced)
-  // window position/size save isn't lost. Best-effort: the underlying disk write is
-  // async and not awaited, but flushing here shrinks the loss window from the
-  // debounce delay (~5s) to a few ms.
   let flushWindowStore: (() => void) | undefined;
 
-  // Set after the OS activity monitor is created; stopped on quit so the
-  // long-lived PowerShell foreground-window reader isn't left orphaned (Windows
-  // does not auto-kill child processes when the parent exits).
   let stopOsMonitor: (() => void) | undefined;
 
-  // Set after the analytics server is created; stopped on quit so its loopback
-  // port is released with the app.
   let stopAnalyticsServer: (() => void) | undefined;
 
-  // Set after the AI control server starts; on quit it closes the pipe and
-  // removes ai/endpoint.json so the `acedeck` CLI reports "not running".
   let stopAiControl: (() => void) | undefined;
 
-  // Set after the terminal host is created; on quit it ends the in-app terminals' shells.
   let stopTerminals: (() => void) | undefined;
 
   const processProvider = createProcessProvider();
@@ -262,13 +243,6 @@ if (!app.requestSingleInstanceLock()) {
 
   registerAppFileProtocol(isDevMode);
 
-  // Rebuild userAgentFallback as a plain Chrome UA. The default Electron UA
-  // includes the app name token (e.g. `Freeter-SWH/...`) which many sites treat
-  // as "unknown browser" and refuse to grant a persistent session.
-  //
-  // `uaOriginal` is captured before the overwrite because a handful of sites
-  // (Google Apps, see `reUrlsRequiringOriginalUA` in browserWindow.ts) need the
-  // raw Electron UA to work correctly.
   const uaOriginal = app.userAgentFallback;
   const chromeMajor = process.versions.chrome.split('.')[0];
   const platformSlug = process.platform === 'darwin'
@@ -281,44 +255,27 @@ if (!app.requestSingleInstanceLock()) {
     + `Chrome/${chromeMajor}.0.0.0 Safari/537.36`;
 
   app.on('will-quit', () => {
-    // Persist any pending (debounced) window state before exiting.
     flushWindowStore?.();
-    // Stop the OS activity monitor (kills its PowerShell child process).
     stopOsMonitor?.();
-    // Close the local Analytics page server.
     stopAnalyticsServer?.();
-    // Close the AI control pipe and remove its endpoint file.
     stopAiControl?.();
     stopTerminals?.();
-    // Unregister global shortcuts
     globalShortcutProvider.destroy();
   })
 
   app.whenReady().then(async () => {
     const ipcMainEventValidator = createIpcMainEventValidator(channelPrefix, hostFreeterApp, schemeFreeterFile);
     const ipcMain = createIpcMain(ipcMainEventValidator);
-    // Outside freeter-data, so Back Up Data does not copy it. An installed app has no DevTools and no visible
-    // console, so this file is the only record of an error a user hits.
     const errorLog = createErrorLog(join(app.getPath('appData'), dataDirName, 'logs', 'error.log'));
 
-    // Route downloads (app window + every webview partition) to a folder instead
-    // of prompting each time. Created before any window/webview so its
-    // session-created listener catches partition sessions. Default = OS Downloads;
-    // the renderer pushes the configured override via the download controller.
     const downloadManager = createDownloadManager();
     const setDownloadDirUseCase = createSetDownloadDirUseCase({downloadManager});
 
-    // Prompt for credentials on HTTP Basic/Digest auth challenges from any
-    // webview; without this Electron cancels such requests outright.
     registerHttpAuthHandler();
 
-    // Stop web pages from launching app protocols through session permission
-    // requests (Electron grants all of them by default). Registered before any
-    // window/webview so its session-created listener catches partition sessions.
     registerPermissionHandler((webContents, url) => reportBlockedRequest(webContents, url, 'scheme'));
 
     const appDataDir = join(app.getPath('appData'), dataDirName, 'freeter-data');
-    // Restore Data writes this file and restarts the app; the restore runs here, before any data is read.
     const restorePendingFile = join(app.getPath('appData'), dataDirName, 'restore-pending.json');
     const appDataBackup = createAppDataBackup();
     const dialogProvider = createDialogProvider();
@@ -329,8 +286,6 @@ if (!app.requestSingleInstanceLock()) {
     const getTextFromAppDataStorageUseCase = createGetTextFromAppDataStorageUseCase({appDataStorage});
     const setTextInAppDataStorageUseCase = createSetTextInAppDataStorageUseCase({appDataStorage});
 
-    // The path functions throw on an invalid id. The copiers are `async` so the throw becomes a rejection, as it does
-    // for the factories inside the async `getObject`.
     const getWidgetDataStoragePath = (id: string) => widgetDataStoragePath(appDataDir, id);
     const widgetDataStorageManager = createObjectManager(
       (id) => createFileDataStorage('string', getWidgetDataStoragePath(id)),
@@ -354,8 +309,6 @@ if (!app.requestSingleInstanceLock()) {
     const clearSharedDataStorageUseCase = createClearSharedDataStorageUseCase({sharedDataStorageManager});
     const getKeysFromSharedDataStorageUseCase = createGetKeysFromSharedDataStorageUseCase({sharedDataStorageManager});
 
-    // Local usage telemetry lives in its own dir, isolated from app/widget data,
-    // so the user can wipe it independently (and inspect it as plain files).
     const telemetryDataStorage = await createFileDataStorage('string', join(appDataDir, 'telemetry'));
     const getTextFromTelemetryDataStorageUseCase = createGetTextFromTelemetryDataStorageUseCase({telemetryDataStorage});
     const setTextInTelemetryDataStorageUseCase = createSetTextInTelemetryDataStorageUseCase({telemetryDataStorage});
@@ -363,9 +316,6 @@ if (!app.requestSingleInstanceLock()) {
     const clearTelemetryDataStorageUseCase = createClearTelemetryDataStorageUseCase({telemetryDataStorage});
     const getKeysFromTelemetryDataStorageUseCase = createGetKeysFromTelemetryDataStorageUseCase({telemetryDataStorage});
 
-    // OS-wide activity monitor (foreground app/window + power/idle). Started only
-    // when the renderer reports consent is on. Events are pushed to the renderer,
-    // which records them through the same consent-gated telemetry pipeline.
     const osActivityMonitor = createOsActivityMonitor({
       reader: createForegroundWindowReader(),
       powerMonitor,
@@ -400,15 +350,10 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
 
-    // Serves the browser Analytics page (built next to main.js) and the raw
-    // telemetry files it reads; started on first open, closed on quit.
     const analyticsServer = createAnalyticsServer({pageDir: join(__dirname, 'analytics'), storage: telemetryDataStorage});
     const openAnalyticsInBrowserUseCase = createOpenAnalyticsInBrowserUseCase({analyticsServer, shellProvider});
     stopAnalyticsServer = () => analyticsServer.stop();
 
-    // AI control: external agents reach the app through a local pipe (spec
-    // docs/specs/2026-11-07-ai-infra-design.md). Requests run in the
-    // renderer, which owns the app state; writes are confirmed here first.
     const aiActionBridge = createAiActionBridge({
       send: (reqId, req) => sendToAppWindow(ipcAiActionRequestChannel, reqId, req),
       timeoutMs: 150000,
@@ -421,7 +366,6 @@ if (!app.requestSingleInstanceLock()) {
         if (appWindow?.isMinimized()) {
           appWindow.restore();
         }
-        // A visible window behind the agent's terminal would open the box out of sight.
         appWindow?.focus();
       },
       showConfirmBox: async (message, signal) => {
@@ -446,7 +390,6 @@ if (!app.requestSingleInstanceLock()) {
         };
       })
       .catch(err => {
-        // The app works without AI control; e.g. another process holds the pipe name.
         console.error('AI control server failed to start', err);
         aiControlServer.stop();
       });
@@ -471,22 +414,16 @@ if (!app.requestSingleInstanceLock()) {
         .join(';');
       process.env.PATH = mergePath(process.env.PATH ?? '', fromRegistry);
     }
-    // In-app terminals (pseudo-terminals). The shell gets the AI control endpoint and, in
-    // an installed app, the `acedeck` wrappers (and their `freeter` alias) on PATH, so agents started in it can use them.
     const baseEnv: Record<string, string> = {
       ...Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => typeof e[1] === 'string')),
       FREETER_AI_ENDPOINT: join(aiDir, 'endpoint.json'),
       FREETER_AI_ORIGIN: 'terminal',
     };
     const ptyEnv = app.isPackaged ? prependPath(baseEnv, join(process.resourcesPath, 'bin'), pathDelimiter) : baseEnv;
-    // Loaded lazily: if the native module cannot load (e.g. no build for this platform),
-    // only terminals are unavailable; the app still starts.
     let nodePty: typeof NodePty | undefined;
     import('node-pty').then(m => {
       nodePty = m;
     }, err => console.error('Terminals unavailable: node-pty failed to load', err));
-    // Found when first needed (a new tab, the shell menu), so app start does not wait for it; the PATH merge above
-    // comes first, so PowerShell 7 on the user's PATH is found.
     let shellList: ShellOption[] | undefined;
     const shells = () => shellList ??= detectShells({
       platform: process.platform,
@@ -499,7 +436,6 @@ if (!app.requestSingleInstanceLock()) {
           return undefined;
         }
       },
-      // Each installed distribution has a subkey here.
       hasWslDistro: () => {
         try {
           const out = execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss'], {encoding: 'utf8', windowsHide: true, timeout: 5000});
@@ -524,8 +460,6 @@ if (!app.requestSingleInstanceLock()) {
       emitExit: (id, code) => sendToAppWindow(ipcPtyExitChannel, id, code),
       newId: () => randomUUID(),
       batchMs: 16,
-      // A re-attached view gets this much history (the view itself keeps 5000 lines). ponytail: about 1.5 MB per
-      // 120-column terminal (estimate); the parser runs on main for all output (measured about 6 us per TUI chunk).
       createMirror: (cols, rows) => createHeadlessMirror(cols, rows, 1000),
     });
     stopTerminals = () => terminalHost.killAll();
@@ -542,12 +476,9 @@ if (!app.requestSingleInstanceLock()) {
     const systemStatsProvider = createSystemStatsProvider(() => app.getAppMetrics());
     const getSystemStatsUseCase = createGetSystemStatsUseCase({systemStatsProvider});
 
-    // net.fetch (not Node fetch) so requests follow the system proxy, as company networks often require.
     const translateProvider = createTranslateProvider((url, init) => net.fetch(url, init));
     const translateTextsUseCase = createTranslateTextsUseCase({translateProvider});
 
-    // New version notice: the installed app asks GitHub for the latest release once soon after start and then daily
-    // (the app often runs for days). Repo runs (`yarn dev`, `yarn prod:run`) do not ask.
     if (app.isPackaged) {
       const checkForUpdateUseCase = createCheckForUpdateUseCase({
         releaseProvider: createReleaseProvider((url, init) => net.fetch(url, init)),
@@ -688,14 +619,12 @@ if (!app.requestSingleInstanceLock()) {
       const appWebContents = ElectronBrowserWindow.getAllWindows().find(w => w === appWindow)?.webContents;
       if (appWebContents) {
         closeAiWhenAppPageGoes(appWebContents, aiActionBridge);
-        // A new page (reload) has no view for the old shells, and starts its own.
         appWebContents.on('did-navigate', () => {
           stopTerminals?.();
         });
       }
 
       app.on('browser-window-created', (_e, win) => {
-        // Disable menu in child windows
         if (win !== appWindow) {
           win.removeMenu();
         }

@@ -20,7 +20,6 @@ const requestTimeoutMs = 15000;
 export function createReleaseProvider(fetchFn: ReleaseFetchFn): ReleaseProvider {
   return {
     async getLatestTag() {
-      // `releases/latest` skips drafts and pre-releases, so a release still being built is not announced.
       const res = await fetchFn(latestReleaseUrl, {
         headers: { Accept: 'application/vnd.github+json' },
         signal: AbortSignal.timeout(requestTimeoutMs)

@@ -12,7 +12,6 @@ import { AiActionInfo, createLineSplitter, encodeLine } from '@common/ai/protoco
  * @modelcontextprotocol/sdk; switch to the SDK if protocol versions start to matter.
  */
 export function runMcpServer(io: CliIo, client: AiClient, version: string): Promise<void> {
-  // Tool names cannot contain '.', so 'workflow.create' is exposed as 'workflow_create'.
   let toolIds = new Map<string, string>();
   const toToolName = (id: string) => id.replace(/\./g, '_');
 
@@ -32,7 +31,7 @@ export function runMcpServer(io: CliIo, client: AiClient, version: string): Prom
   const handle = async (msg: { id?: unknown; method?: unknown; params?: Record<string, unknown> }) => {
     const { id, method, params } = msg;
     if (id === undefined || id === null) {
-      return; // notification
+      return;
     }
     switch (method) {
       case 'initialize':
@@ -50,7 +49,6 @@ export function runMcpServer(io: CliIo, client: AiClient, version: string): Prom
       case 'tools/list': {
         const actions = await loadTools();
         if (typeof actions === 'string') {
-          // An empty list would hide why there are no tools (e.g. Freeter is not running).
           reply(id, { error: { code: -32000, message: actions } });
           return;
         }
@@ -97,7 +95,6 @@ export function runMcpServer(io: CliIo, client: AiClient, version: string): Prom
       inFlight.add(p);
       p.finally(() => inFlight.delete(p));
     }, () => {
-      // An over-long line: stop reading and end the server.
       io.stdin.pause();
       resolve();
     }));

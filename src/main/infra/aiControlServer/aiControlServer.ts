@@ -42,7 +42,6 @@ function parseRequest(line: string, token: string): { req: AiRpcRequest } | { id
   if (method !== 'actions.list' && method !== 'actions.run') {
     return { id, res: { ok: false, code: 'unknown_method', message: `Unknown method: ${method}` } };
   }
-  // ponytail: an unknown origin only changes the confirm dialog's wording, so it falls back to 'cli'.
   const origin = aiOrigins.find(o => o === params.origin) ?? 'cli';
   return {
     req: {
@@ -62,13 +61,10 @@ function parseRequest(line: string, token: string): { req: AiRpcRequest } | { id
 export function createAiControlServer({ path, token, handle }: Deps): AiControlServer {
   let server: Server | undefined;
   const sockets = new Set<Socket>();
-  // Windows named pipes live in their own namespace; anything else is a socket file on disk.
   const isSocketFile = !path.startsWith('\\\\.\\pipe\\');
 
   const onConnection = (socket: Socket) => {
     sockets.add(socket);
-    // A caller that leaves (Ctrl+C, agent cancelled) takes its pending requests with it:
-    // their confirm boxes close and nothing runs.
     const gone = new AbortController();
     socket.on('close', () => {
       sockets.delete(socket);
@@ -97,7 +93,6 @@ export function createAiControlServer({ path, token, handle }: Deps): AiControlS
   return {
     async start() {
       if (isSocketFile) {
-        // First run: the ai/ folder does not exist yet. A socket file left by a crashed run blocks listen().
         await mkdir(dirname(path), { recursive: true });
         await rm(path, { force: true });
       }

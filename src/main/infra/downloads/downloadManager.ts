@@ -38,8 +38,6 @@ export function resolveUniqueSavePath(dir: string, filename: string, exists: (p:
 export function createDownloadManager(): DownloadManager {
   let customDir = '';
   const targetDir = () => (customDir.trim() !== '' ? customDir : app.getPath('downloads'));
-  // Downloads in different sessions can start before either file exists. Keep
-  // those paths reserved until completion/cancellation, in addition to disk checks.
   const reservedPaths = new Set<string>();
   const pathKey = (path: string) => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
 
@@ -58,13 +56,10 @@ export function createDownloadManager(): DownloadManager {
         if (reserved !== undefined) {
           reservedPaths.delete(reserved);
         }
-        // On any failure, leave Electron's default behavior (the save dialog).
       }
     });
   };
 
-  // Existing default session + every session created later (webview partitions
-  // are created lazily when a webview first loads, after this listener is set).
   attach(electronSession.defaultSession);
   app.on('session-created', attach);
 

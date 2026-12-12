@@ -10,7 +10,7 @@ import { IpcClickAppMenuActionArgs, ipcClickAppMenuActionChannel } from '@common
 import { hasAppTitleBar } from '@/infra/browserWindow/appTitleBar';
 
 export function createAppMenuProvider(): AppMenuProvider {
-  Electron.Menu.setApplicationMenu(null); // reset the default Electron menu
+  Electron.Menu.setApplicationMenu(null);
 
   return {
     setMenu: (items, actionsTarget) => Electron.Menu.setApplicationMenu(
@@ -26,8 +26,6 @@ export function createAppMenuProvider(): AppMenuProvider {
       const isVisible = !autoHide;
       const _win = windowTarget as unknown as Electron.BrowserWindow;
       if (hasAppTitleBar) {
-        // The window has no OS title bar (titleBarStyle 'hidden'): the app draws its own menu bar and hides it itself.
-        // An auto-hidden native bar would come back on Alt.
         _win.setAutoHideMenuBar(false);
         return;
       }

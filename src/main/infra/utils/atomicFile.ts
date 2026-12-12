@@ -5,8 +5,6 @@
 
 import { open, rename } from 'node:fs/promises';
 
-// Suffix of the scratch file writeFileAtomic writes before renaming it over the
-// target. Code that lists a folder written this way skips names ending with it.
 export const tmpSuffix = '.tmp';
 const renameAttempts = 4;
 const transientRenameErrors = new Set(['EBUSY', 'EACCES', 'EPERM']);
@@ -38,8 +36,6 @@ export async function writeFileAtomic(filePath: string, data: string, mode?: num
       await rename(tmpPath, filePath);
       return;
     } catch (err) {
-      // AV/indexers can briefly hold a Windows sharing lock. Retry the atomic
-      // replace only; an in-place fallback could truncate the last good copy.
       if (attempt === renameAttempts || !transientRenameErrors.has((err as NodeJS.ErrnoException).code ?? '')) {
         throw err;
       }

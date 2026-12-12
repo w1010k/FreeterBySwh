@@ -26,8 +26,6 @@ const electronEventToAppEvent: (event: ElectronIpcMainEvent | ElectronIpcMainInv
  * Should be called **in `app.whenReady().then(...)`**
  */
 export function createIpcMain(ipcMainEventValidator: IpcMainEventValidator): IpcMain {
-  // Store wrappers for `removeListener`. A `WeakMap` prevents the garbage
-  // collection of key-objects.
   const wrapperByListener = new WeakMap<IpcMainListener, ElectronIpcMainListener>();
 
   return {

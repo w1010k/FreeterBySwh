@@ -35,7 +35,6 @@ export function createIpcMainEventValidator(channelPrefix: string, authority: st
       return false;
     }
 
-    // `.origin` is not usable here: Node returns "null" for non-special schemes.
     if (host !== authority || protocol !== `${scheme}:`) {
       console.error(`IpcMain event: Bad origin of '${protocol}//${host}' on channel '${channel}.`)
       return false;

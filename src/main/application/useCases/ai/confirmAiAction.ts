@@ -13,12 +13,10 @@ type Deps = {
 }
 
 export function createConfirmAiActionUseCase({ showWindow, showConfirmBox, timeoutMs }: Deps) {
-  // One box at a time: each confirm waits for the previous one to settle.
   let queue: Promise<unknown> = Promise.resolve();
 
   const ask = async (origin: AiOrigin, describe: string, controller: AbortController): Promise<boolean> => {
     if (controller.signal.aborted) {
-      // Its time ran out while an earlier box was open: the caller has given up already.
       return false;
     }
     try {
@@ -31,9 +29,6 @@ export function createConfirmAiActionUseCase({ showWindow, showConfirmBox, timeo
 
   /** `dropped`: the request ended (its caller left or it timed out); its box must close. */
   return function confirmAiActionUseCase(origin: AiOrigin, describe: string, dropped?: AbortSignal): Promise<boolean> {
-    // The limit counts from the request, not from when its box shows: a queued confirm must
-    // settle before the bridge's own timeout, or a late Allow would run an action the
-    // client was already told had timed out.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onDropped = () => controller.abort();

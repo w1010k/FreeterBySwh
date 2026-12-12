@@ -11,9 +11,6 @@ export interface HttpAuthCredentials {
   password: string;
 }
 
-// The prompt page reports its result through a marker-prefixed console.log
-// (same signalling trick the webpage widget uses for zoom/find): the window
-// has no preload bundle, so console-message is the cheapest host channel.
 const RESULT_MARKER = '__FREETER_HTTP_AUTH_RESULT__';
 
 export function buildAuthPromptHtml(authInfo: Pick<AuthInfo, 'host' | 'port' | 'isProxy' | 'realm'>): string {
@@ -52,7 +49,6 @@ export function buildAuthPromptHtml(authInfo: Pick<AuthInfo, 'host' | 'port' | '
 
 function promptForCredentials(wc: WebContents, authInfo: AuthInfo): Promise<HttpAuthCredentials | null> {
   return new Promise((resolve) => {
-    // For a <webview> guest the owning BrowserWindow is the host's window.
     const parent = BrowserWindow.fromWebContents(wc.hostWebContents ?? wc) ?? undefined;
     const win = new BrowserWindow({
       width: 400,
@@ -78,8 +74,6 @@ function promptForCredentials(wc: WebContents, authInfo: AuthInfo): Promise<Http
       }
     };
 
-    // The details object, not the positional (level, message) arguments: those are deprecated in Electron 45 and
-    // listed for removal in Electron 47.
     win.webContents.on('console-message', ({ message }) => {
       if (typeof message !== 'string' || !message.startsWith(RESULT_MARKER)) {
         return;
@@ -95,7 +89,6 @@ function promptForCredentials(wc: WebContents, authInfo: AuthInfo): Promise<Http
         finish(null);
       }
     });
-    // Closing the window (X button) counts as cancel.
     win.on('closed', () => finish(null));
 
     win.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(buildAuthPromptHtml(authInfo)));
@@ -123,8 +116,6 @@ export function createLoginHandler(
 ) {
   const inFlight = new WeakSet<WebContents>();
   return (event: LoginEvent, wc: WebContents | null, details: LoginDetails, authInfo: AuthInfo, callback: LoginCallback) => {
-    // The Electron 45 typings allow no webContents here (the docs name utility-process requests; which requests
-    // actually come this way was not verified). There is no page to ask over, so those keep Electron's default (cancel).
     if (!wc) {
       return;
     }

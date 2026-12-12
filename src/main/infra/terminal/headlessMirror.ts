@@ -16,7 +16,6 @@ import { TerminalMirror } from '@/application/terminal/terminalHost';
 export function createHeadlessMirror(cols: number, rows: number, scrollback: number): TerminalMirror {
   const term = new Terminal({ cols, rows, scrollback, allowProposedApi: true });
   const serializer = new SerializeAddon();
-  // The addon's types name the browser Terminal; the headless one has the same API.
   term.loadAddon(serializer as unknown as Parameters<Terminal['loadAddon']>[0]);
   let disposed = false;
   return {
@@ -26,7 +25,6 @@ export function createHeadlessMirror(cols: number, rows: number, scrollback: num
         term.resize(c, r);
       }
     }),
-    // A terminal disposed meanwhile still calls back (tested): the view gets an empty screen, not a wait.
     serialize: () => new Promise(resolve => term.write('', () => resolve(disposed ? '' : serializer.serialize()))),
     onTitle: fn => {
       term.onTitleChange(fn);

@@ -47,7 +47,6 @@ export interface AnalyticsRequestDeps {
 const baseHeaders: Record<string, string> = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
-  // The token lives in the URL path; never leak it to a page the user clicks through to.
   'Referrer-Policy': 'no-referrer',
 };
 
@@ -83,11 +82,6 @@ async function eventsResponse(storage: AnalyticsRequestDeps['storage'], from: st
     .sort();
   const parts = await Promise.all(dates.map(async date => {
     const text = (await storage.getText(telemetryEventsKey(date)))?.trim() ?? '';
-    // A day file cut short (crash mid-write, or read while a flush rewrites it) or
-    // holding a non-array would break the whole concatenated response, so such a
-    // day is served as empty instead.
-    // ponytail: bracket check, not a full parse (a year is ~40MB and parsing would
-    // stall main); garbage that still starts with '[' and ends with ']' slips through.
     const events = text.startsWith('[') && text.endsWith(']') ? text : '[]';
     return `{"date":"${date}","events":${events}}`;
   }));
@@ -196,7 +190,6 @@ export function createAnalyticsServer({ pageDir, storage }: Deps): AnalyticsServ
       starting = null;
       pending?.then(({ srv }) => {
         srv.close();
-        // Keep-alive browser connections would otherwise hold the port open.
         srv.closeAllConnections();
       }, () => undefined);
     },

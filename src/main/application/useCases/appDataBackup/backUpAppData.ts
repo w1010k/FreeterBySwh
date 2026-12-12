@@ -25,8 +25,6 @@ export function createBackUpAppDataUseCase({ appDataBackup, dialogProvider, shel
     if (canceled || !filePaths[0]) {
       return;
     }
-    // A backup inside the data folder would copy into itself or sit among live data. `..` counts only as a whole first
-    // segment: a child folder named `..backup` is inside.
     const rel = relative(appDataDir, filePaths[0]);
     const isOutside = rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
     if (!isOutside) {

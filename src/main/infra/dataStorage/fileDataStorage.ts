@@ -7,7 +7,6 @@ import { mkdir, rm, readFile, readdir, stat, unlink, cp } from 'node:fs/promises
 import { join, resolve } from 'node:path';
 
 import { DataStorage } from '@common/application/interfaces/dataStorage';
-// Keys never map to a temp file name: storageKeyToFilePath turns '.' into '_'.
 import { createInOrder, tmpSuffix, writeFileAtomic } from '@/infra/utils/atomicFile';
 
 interface StorageQueue {
@@ -16,8 +15,6 @@ interface StorageQueue {
   pending: Set<Promise<unknown>>;
 }
 
-// Look up the queue for every operation, not once per storage instance. This
-// shares ordering across instances/copies and lets idle entries leave the map.
 const storageQueues = new Map<string, StorageQueue>();
 const pathKey = (path: string) => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
 
@@ -57,8 +54,6 @@ function runFolderOperation<T>(dirPaths: string[], op: () => Promise<T>): Promis
   const entries = [...new Set(dirPaths.map(pathKey))].map(getStorageQueue);
   const earlier = entries.flatMap(([, queue]) => [...queue.pending]);
   const result = Promise.allSettled(earlier).then(op);
-  // Reserve every involved folder synchronously, before any asynchronous work.
-  // Opposite-direction copies then wait in call order without lock deadlocks.
   const barrier = result.then(() => undefined, () => undefined);
   for (const [, queue] of entries) {
     queue.barrier = barrier;
@@ -71,7 +66,6 @@ async function getAllKeys(normStorageDirPath: string) {
     const items = await readdir(normStorageDirPath);
     return (await Promise.all(items.map(async item => {
       const filePath = join(normStorageDirPath, item);
-      // A leftover temp file (crash between write and rename) is not a key.
       if (!item.endsWith(tmpSuffix) && (await stat(filePath)).isFile()) {
         return item;
       } else {
@@ -99,13 +93,10 @@ async function clearStorage(normStorageDirPath: string) {
   if (items) {
     const results = await Promise.allSettled(items.map(async item => {
       const filePath = join(normStorageDirPath, item);
-      // Failed writes and interrupted earlier runs may leave a scratch file.
       if (!item.endsWith(tmpSuffix) && (await stat(filePath)).isFile()) {
         await unlink(filePath);
       }
     }));
-    // A rejected deletion must not release the folder barrier while another
-    // deletion is still running and could remove a later write.
     const failed = results.find(result => result.status === 'rejected');
     if (failed?.status === 'rejected') {
       throw failed.reason;
@@ -127,9 +118,6 @@ export async function createFileDataStorage(dataType: 'string', storageDirPath: 
   try {
     await mkdir(normStorageDirPath, { recursive: true });
   } catch (err) {
-    // Surface the failure: a silently-failed mkdir means every later read/write
-    // to this storage dir fails with no clue why. Don't throw — callers treat
-    // storage as best-effort, but make the root cause visible in the logs.
     console.error(`Failed to create data storage directory "${normStorageDirPath}":`, err);
   }
 
@@ -154,8 +142,6 @@ export async function createFileDataStorage(dataType: 'string', storageDirPath: 
         if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
           return undefined;
         }
-        // An unreadable file is not an empty file: callers must not overwrite it
-        // with defaults or consider its existing contents absent.
         console.error(`Failed to read data storage item '${key}':`, err);
         throw err;
       }
@@ -189,7 +175,6 @@ export async function copyFileDataStorage(fromStorageDirPath: string, toStorageD
     }
     try {
       await mkdir(normToStorageDirPath, { recursive: true });
-      // Scratch files are not committed keys and must never enter a clone.
       await cp(normFromStorageDirPath, normToStorageDirPath, { recursive: true, filter: src => !src.endsWith(tmpSuffix) });
     } catch (err) {
       return false;

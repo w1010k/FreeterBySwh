@@ -10,7 +10,6 @@ interface Deps {
   translateProvider: TranslateProvider;
 }
 
-// ponytail: Korean only, the language this fork's users read. Add a widget setting if another target is needed.
 const targetLang = 'ko';
 
 export function createTranslateTextsUseCase({ translateProvider }: Deps) {
@@ -21,7 +20,6 @@ export function createTranslateTextsUseCase({ translateProvider }: Deps) {
     if (texts.length > translateMaxItems) {
       throw new Error(`Too many texts: ${texts.length}`);
     }
-    // An index loop, not every(): every() skips holes in a sparse array.
     let chars = 0;
     for (let i = 0; i < texts.length; i++) {
       const t: unknown = texts[i];

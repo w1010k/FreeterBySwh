@@ -3,10 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-/*
- * Windows: the PATH in the registry. An app started by the installer (msiexec) gets no user PATH, so its terminals
- * would not find programs such as claude; main adds the registry's folders at start (index.ts refreshWindowsPath).
- */
 
 /** The Path value in `reg query <key> /v Path` output (REG_SZ or REG_EXPAND_SZ). */
 export function parseRegPath(output: string): string | undefined {

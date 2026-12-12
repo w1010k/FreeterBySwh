@@ -42,7 +42,6 @@ export function createSharedDataStorageControllers({
     Controller<IpcSharedDataClearArgs, IpcSharedDataClearRes>,
     Controller<IpcSharedDataGetKeysArgs, IpcSharedDataGetKeysRes>,
   ] {
-  // Tells the app page that a shared bucket changed, so sibling widgets reload it.
   const broadcastChanged = (widgetType: string, sharedKeyId: string) =>
     sendToAppWindow(ipcSharedDataChangedChannel, widgetType, sharedKeyId);
 

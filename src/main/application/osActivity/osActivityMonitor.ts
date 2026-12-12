@@ -62,7 +62,6 @@ export function createOsActivityMonitor({
     const nowTs = now();
     const idleSec = powerMonitor.getSystemIdleTime();
     if (idleSec >= idleThresholdSec) {
-      // User went idle — close the segment at the moment input last happened.
       closeAt(nowTs - idleSec * 1000);
       return;
     }

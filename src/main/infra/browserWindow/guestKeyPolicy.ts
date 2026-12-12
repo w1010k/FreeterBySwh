@@ -33,13 +33,9 @@ export function decideGuestKey(input: GuestKeyInput, getUrl: () => string): Gues
   if (input.type !== 'keyDown') {
     return null;
   }
-  // Ctrl+Tab / Ctrl+Shift+Tab: workflow switching (Ctrl only, not Cmd, to keep macOS Cmd+Tab as the OS app switcher).
   if (input.key === 'Tab' && input.control && !input.alt && !input.meta) {
     return { kind: 'switchWorkflow', offset: input.shift ? -1 : 1 };
   }
-  // Alt+Left / Alt+Right: history back/forward. Chromium's default Alt+Arrow mapping inside an embedded <webview> is
-  // inconsistent (OS and page focus dependent), so it is bound explicitly.
-  // Alt+Home: the widget's start page.
   if (input.alt && !input.control && !input.meta && !input.shift) {
     if (input.key === 'ArrowLeft') {
       return { kind: 'history', dir: 'back' };
@@ -51,8 +47,6 @@ export function decideGuestKey(input: GuestKeyInput, getUrl: () => string): Gues
       return { kind: 'goHome' };
     }
   }
-  // F5: reload, keeping zoom like real browsers. The action bar's Reload button also resets zoom (D24). Checked before
-  // the primary-modifier guard below because F5 carries no Ctrl/Cmd.
   if (input.key === 'F5' && !input.control && !input.meta && !input.alt && !input.shift) {
     return { kind: 'reload' };
   }
@@ -60,22 +54,14 @@ export function decideGuestKey(input: GuestKeyInput, getUrl: () => string): Gues
   if (!primaryMod || input.alt) {
     return null;
   }
-  // CmdOrCtrl+T: open the current page in the default browser. Productivity apps leave Ctrl+T unbound because real
-  // browsers own it for "new tab" (D23). `.code` instead of `.key` so Caps Lock and non-QWERTY layouts still match.
   if (input.code === 'KeyT' && !input.shift) {
     const currentUrl = getUrl();
     const safeUrl = currentUrl ? sanitizeUrl(currentUrl) : '';
-    // The guest page controls its own URL, so only web and mail schemes reach the OS (a file: or app-protocol URL
-    // would launch something). A refused URL is dropped silently, unlike a refused new window (D58, D81).
     return { kind: 'openInBrowser', url: safeUrl && isAllowedExternalUrl(safeUrl) ? safeUrl : null };
   }
-  // CmdOrCtrl+R: reload, keeping zoom. Shift excluded so Ctrl+Shift+R stays free.
   if (input.code === 'KeyR' && !input.shift) {
     return { kind: 'reload' };
   }
-  // CmdOrCtrl+Shift+= (`+`) / CmdOrCtrl+- / CmdOrCtrl+0: page zoom. Only `+` zooms in (Shift is always pressed):
-  // `before-input-event` doesn't reliably deliver the bare `=` key (observed on Windows with some layouts and IMEs).
-  // Requiring Shift matches Chrome's `Cmd+Shift+=` accelerator.
   if (input.key === '+') {
     return { kind: 'zoom', direction: 'in' };
   }

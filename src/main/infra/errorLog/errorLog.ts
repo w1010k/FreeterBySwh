@@ -24,19 +24,16 @@ function indent(text: string): string {
 
 export function createErrorLog(filePath: string, now: () => number = Date.now): ErrorLog {
   const oldFilePath = filePath.replace(/\.log$/, '') + '.old.log';
-  // Separate limits, so a renderer flood cannot crowd out main entries (and the other way round).
   const limits: Record<ErrorSource, { windowStart: number; count: number; dropped: number }> = {
     main: { windowStart: 0, count: 0, dropped: 0 },
     renderer: { windowStart: 0, count: 0, dropped: 0 },
   };
-  // Appends run one after another, so the size check and the rotation never race.
   let queue: Promise<void> = Promise.resolve();
 
   async function append(text: string) {
     await mkdir(dirname(filePath), { recursive: true });
     const size = await stat(filePath).then(s => s.size, () => 0);
     if (size > 0 && size + Buffer.byteLength(text) > errorLogMaxBytes) {
-      // A locked error.old.log (an open viewer, antivirus) must not stop the log: keep appending past the cap.
       await rename(filePath, oldFilePath).catch(err => console.error('Failed to rotate the error log', err));
     }
     await appendFile(filePath, text, 'utf8');

@@ -41,7 +41,6 @@ export function detectShells({ platform, env, exists, readFile, hasWslDistro }: 
     ];
   }
   const listed = (readFile('/etc/shells') ?? '').split('\n').map(l => l.trim()).filter(l => l.startsWith('/'));
-  // One per name: merged-/usr systems list /bin/bash and /usr/bin/bash.
   const byName = new Map<string, string>();
   for (const shell of [...(env.SHELL ? [env.SHELL] : []), ...listed]) {
     const name = posix.basename(shell);

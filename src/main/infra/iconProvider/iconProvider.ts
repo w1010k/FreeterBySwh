@@ -50,9 +50,6 @@ export function extractMimeFromBytes(bytes: Uint8Array): string | null {
   if (bytes.length >= 4 && bytes[0] === 0x00 && bytes[1] === 0x00 && (bytes[2] === 0x01 || bytes[2] === 0x02) && bytes[3] === 0x00) {
     return 'image/x-icon';
   }
-  // SVG: scan the first 512 bytes for an actual `<svg` tag. Don't gate on
-  // `bytes[0] === 0x3c` — real SVGs can start with BOM, whitespace, or an
-  // `<?xml ...?>` preamble before the root tag.
   if (bytes.length >= 5) {
     try {
       const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(0, Math.min(bytes.length, 512)));
@@ -119,8 +116,6 @@ async function fetchBytes(url: string, accept: string, maxBytes: number): Promis
     const contentType = res.headers.get('content-type');
     const contentLength = Number(res.headers.get('content-length') || '0');
     if (!res.ok || contentLength > maxBytes) {
-      // Returning without consuming or cancelling the body leaves the fetch
-      // running after its timeout is cleared, retaining a connection and buffers.
       await res.body?.cancel();
       return null;
     }
@@ -166,9 +161,6 @@ export function parseFaviconCandidates(html: string): FaviconCandidate[] {
     }
     const rel = relMatch[1].toLowerCase().trim();
     const parts = rel.split(/\s+/);
-    // Order of the branches matters: `shortcut icon` must be checked before
-    // the plain `parts.includes('icon')` branch — otherwise "shortcut icon"
-    // would fall through to the `icon` category instead of `shortcut-icon`.
     let relKind: FaviconCandidate['relKind'] | null = null;
     if (parts.includes('apple-touch-icon') || parts.includes('apple-touch-icon-precomposed')) {
       relKind = 'apple-touch-icon';
@@ -254,10 +246,6 @@ function dedupeInflight<T>(
 }
 
 export function createIconProvider(): IconProvider {
-  // Session-scoped in-memory cache. Results (positive or null) persist until
-  // app quit; an explicit `bypassCache` from a user-initiated action is the
-  // only way to re-attempt. Keeps background noise minimal — failed sites
-  // aren't silently retried every N minutes.
   const fileIconCache = new Map<string, string | null>();
   const faviconCache = new Map<string, string | null>();
   const inflightFileIcon = new Map<string, Promise<string | null>>();

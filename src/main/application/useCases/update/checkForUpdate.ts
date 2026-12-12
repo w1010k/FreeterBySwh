@@ -7,7 +7,6 @@ import { ReleaseProvider } from '@/application/interfaces/releaseProvider';
 import { ShellProvider } from '@/application/interfaces/shellProvider';
 import { DataStorage } from '@common/application/interfaces/dataStorage';
 
-// `2.8.0-swh.29` or `v2.8.0-swh.29`; a plain upstream version (`2.8.0`) counts as fork release 0.
 const versionPattern = /^v?(\d+)\.(\d+)\.(\d+)(?:-swh\.(\d+))?$/;
 
 function parseVersion(v: string): number[] | null {
@@ -44,16 +43,13 @@ interface Deps {
 }
 
 export function createCheckForUpdateUseCase({ releaseProvider, appDataStorage, shellProvider, currentVersion, notify, releasePageUrl }: Deps) {
-  // Runs from timers: it never rejects. Offline, blocked, rate-limited or a storage error: try again at the next check.
   return async function checkForUpdateUseCase(): Promise<void> {
     try {
       const tag = await releaseProvider.getLatestTag();
-      // The tag comes from the network: only a version-shaped tag is shown or put into a URL.
       if (!isNewerVersion(tag, currentVersion)) {
         return;
       }
       const version = tag.replace(/^v/, '');
-      // Once per version: a user who skipped it is not asked again every day.
       if (await appDataStorage.getText(updateNotifiedKey) === version) {
         return;
       }
@@ -62,7 +58,6 @@ export function createCheckForUpdateUseCase({ releaseProvider, appDataStorage, s
         `You have ${currentVersion}. Click to open the download page.`,
         () => { shellProvider.openExternal(releasePageUrl(tag)); }
       );
-      // Remembered only once shown, so a notification the system could not show is tried again.
       if (shown) {
         await appDataStorage.setText(updateNotifiedKey, version);
       }

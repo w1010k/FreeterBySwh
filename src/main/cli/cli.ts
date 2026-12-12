@@ -64,7 +64,6 @@ export async function connectAiClient(endpointPath: string, origin: AiOrigin): P
   if (typeof pipe !== 'string' || typeof token !== 'string') {
     throw notRunning();
   }
-  // A crash leaves endpoint.json behind; the dead pipe then refuses the connection.
   const socket = await new Promise<ReturnType<typeof netConnect>>((resolve, reject) => {
     const onError = () => reject(notRunning());
     const s = netConnect(pipe, () => {
@@ -100,7 +99,6 @@ export async function connectAiClient(endpointPath: string, origin: AiOrigin): P
   return {
     call(method, params) {
       if (socket.destroyed) {
-        // A write to a destroyed socket raises no 'error' event, so the call would never settle.
         return Promise.resolve({ ok: false, code: 'failed', message: CLOSED });
       }
       const id = nextId++;
@@ -133,7 +131,6 @@ export function createReconnectingAiClient(first: AiClient, reopen: () => Promis
    */
   let refused: AiClient | undefined;
   let closing = false;
-  // Calls that find the connection closed at the same time share one reconnect.
   let reopening: Promise<AiClient> | undefined;
   const reconnect = async (): Promise<string | undefined> => {
     try {
@@ -142,7 +139,7 @@ export function createReconnectingAiClient(first: AiClient, reopen: () => Promis
       });
       current = await reopening;
       if (closing) {
-        current.close(); // closed meanwhile: a socket left open would keep `acedeck mcp` running
+        current.close();
       }
       return undefined;
     } catch (err) {
@@ -159,25 +156,18 @@ export function createReconnectingAiClient(first: AiClient, reopen: () => Promis
       }
       const used = current;
       const res = await used.call(method, params);
-      // A call on a connection another refused call replaced also failed for the old token (AceDeck refuses before
-      // it runs anything), even when it saw only the connection close: it retries too.
       if (res.ok) {
         return res;
       }
-      // CLOSED is also what failAll writes, so rewording it changes both sides.
       const replaced = used === refused && res.message === CLOSED;
       if (res.code !== 'unauthorized' && !replaced) {
         return res;
       }
-      // A refused token means endpoint.json was older than the running AceDeck (it was restarting):
-      // read it again once. Another call may have done it already; then only retry.
       if (current === used) {
-        // Calls that come in meanwhile see a closed client and wait for the same reconnect.
         current = closedClient;
         refused = used;
         used.close();
       }
-      // Another call may be reconnecting already: reconnect() then waits for that one.
       if (current.isClosed()) {
         const failed = await reconnect();
         if (failed) {
@@ -256,7 +246,6 @@ export async function runCli(argv: string[], io: CliIo, connect: ConnectAiClient
     if (rest[1] === '--input' || rest[1] === '--input-file') {
       let text: string;
       try {
-        // '-' and --input-file exist because shells such as PowerShell strip the quotes of a JSON argument.
         text = rest[1] === '--input-file' ? await readFile(rest[2] ?? '', 'utf8') : rest[2] === '-' ? await readAll(io.stdin) : rest[2] ?? '';
       } catch {
         return fail(2, `Cannot read ${rest[2]}\n${usage}`);
@@ -275,11 +264,9 @@ export async function runCli(argv: string[], io: CliIo, connect: ConnectAiClient
   }
 
   const envOrigin = aiOrigins.find(o => o === io.env.FREETER_AI_ORIGIN);
-  // The in-app terminal sets FREETER_AI_ORIGIN=terminal for the agents started in it.
   const origin: AiOrigin = envOrigin ?? (command === 'mcp' ? 'mcp' : 'cli');
   const endpointPath = defaultEndpointPath(io.env, process.platform, io.env.USERPROFILE ?? io.env.HOME ?? '');
   if (!request) {
-    // An MCP host may start before AceDeck (e.g. at login): connect on the first call, and again after a restart.
     const client = createReconnectingAiClient(closedClient, () => connect(endpointPath, origin));
     try {
       await runMcpServer(io, client, version);

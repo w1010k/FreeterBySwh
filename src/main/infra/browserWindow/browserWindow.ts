@@ -32,8 +32,6 @@ import { hasAppTitleBar } from '@/infra/browserWindow/appTitleBar';
 const minWidth = 1200;
 const minHeight = 600;
 
-// Window title follows the app name so a run from the repo shows "(dev)" and
-// can't be mistaken for the installed release (see app.setName in main/index).
 const winTitle = () => app.getName();
 
 const defaultWinParams = {
@@ -41,16 +39,12 @@ const defaultWinParams = {
   height: 700,
 }
 
-// urls requiring the original user-agent
 const reUrlsRequiringOriginalUA: RegExp[] = [
-  /^https?:\/\/(?:[a-z0-9-_]*\.)+google.com\/?/i // Google Apps
+  /^https?:\/\/(?:[a-z0-9-_]*\.)+google.com\/?/i
 ]
 
-// The Webpage widget webview a page belongs to: the webview itself, or the webview under which a popup was opened.
 const guestIdOf = new WeakMap<Electron.WebContents, number>();
-// The app page, which shows the notices.
 let appPage: Electron.WebContents | null = null;
-// Longer URLs (data:) are reported without the URL: the notice then has no button.
 const maxReportedUrl = 32768;
 
 /**
@@ -65,8 +59,6 @@ export function reportBlockedRequest(source: Electron.WebContents, url: string, 
   appPage.send(ipcWebpageWindowBlockedChannel, guestId, url.length > maxReportedUrl ? '' : url, reason);
 }
 
-// Title for an in-app popup: the origin of the page it shows, or the full URL
-// when there is no real origin (about:blank, data:).
 function popupTitle(url: string): string {
   try {
     const {origin} = new URL(url);
@@ -121,16 +113,11 @@ export function createRendererWindow(
     title: winTitle(),
     minWidth,
     minHeight,
-    // Windows, Linux: no OS title bar, so the app's title bar and menu bar take the theme colors (TitleBar component).
-    // The OS still draws the window buttons over it; the page sets their colors (set-title-bar-colors) once the theme
-    // is known. macOS keeps its title bar: the menu is at the top of the screen there.
     ...(hasAppTitleBar
       ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#F8F8F8', symbolColor: '#000000', height: appTitleBarHeight } }
       : {}),
     webPreferences: {
-      // (SECURITY) Disable access to NodeJS in Renderer
       nodeIntegration: false,
-      // (SECURITY) Isolate global objects in preload script
       contextIsolation: true,
       webSecurity: true,
       preload,
@@ -165,15 +152,11 @@ export function createRendererWindow(
     isQuittingApp = true;
   });
   if (!app.isPackaged) {
-    // The renderer's <title> normally takes over the window title, which would
-    // hide the "(dev)" marker. Pin it for repo runs only; the release keeps the
-    // page-driven title exactly as before.
     win.on('page-title-updated', e => e.preventDefault());
   }
 
   win.on('close', e => {
     if (!isQuittingApp) {
-      // Hide, don't close
       win.hide();
       e.preventDefault();
     }
@@ -188,20 +171,13 @@ export function createRendererWindow(
   win.on('enter-full-screen', winStateUpdateHandler);
   win.on('leave-full-screen', winStateUpdateHandler);
 
-  // Foreground/background signal for local usage telemetry. Best-effort: if the
-  // renderer isn't listening (telemetry off) it's simply ignored.
   win.on('focus', () => win.webContents.send(ipcAppFocusChangedChannel, true));
   win.on('blur', () => win.webContents.send(ipcAppFocusChangedChannel, false));
 
-  // prevent leaving the app page (by dragging an image for example)
   win.webContents.on('will-navigate', evt => evt.preventDefault());
-  // The app page never opens windows itself. Without this, a middle-click or
-  // Shift+click on an in-app link would open a child window that inherits the
-  // app's preload, i.e. a second page with full IPC access.
   appPage = win.webContents;
   win.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
 
-  // set original user-agent for urls requiring it
   win.webContents.on('will-attach-webview', (_, wp, params) => {
     for (const re of reUrlsRequiringOriginalUA) {
       if (params.src.match(re)) {
@@ -211,12 +187,6 @@ export function createRendererWindow(
     }
   })
 
-  // New-window requests from a guest (a <webview>, or an in-app popup it opened) are decided by `decideWindowOpen`:
-  // the default browser, an in-app popup, or blocked. Same-frame navigation (regular link clicks, JS redirects, form
-  // submits, back/forward) bypasses this handler entirely and stays in the widget. Popups get the same handler, so a
-  // nested window.open or target=_blank is routed the same way instead of opening more unmanaged windows.
-  // `popups` is shared by a guest and every popup under it. `guestId` is the widget's webview: a blocked request is
-  // reported to it (also from a popup), and the widget shows what happened.
   const attachWindowOpenHandler = (opener: Electron.WebContents, popups: {open: number}, guestId: number) => {
     opener.setWindowOpenHandler(({url, disposition, features}) => {
       const decision = decideWindowOpen({url, disposition, features, openPopups: popups.open, maxPopups: maxPopupsPerGuest});
@@ -225,8 +195,6 @@ export function createRendererWindow(
         return {action: 'deny'};
       }
       if (decision.kind === 'blocked') {
-        // The page sees `null` from window.open; without this the user saw nothing (or the page's own "pop-up blocked").
-        // The widget decides from the URL's scheme whether its notice offers a button (windowBlockedEvents.ts).
         reportBlockedRequest(opener, url, decision.reason);
         return {action: 'deny'};
       }
@@ -243,11 +211,7 @@ export function createRendererWindow(
         minimizable: false,
         icon,
         parent: win,
-        // An empty popup shows what its opener writes into it (same origin), so it carries the opener's origin, not
-        // the app name: a page must not pass its content off as an app window.
         title: popupTitle(url === '' || url === 'about:blank' ? opener.getURL() : url),
-        // Pinned explicitly instead of inherited from the opener, so a popup
-        // never ends up with node, a preload or <webview> by accident.
         webPreferences: {
           session: opener.session,
           sandbox: true,
@@ -266,9 +230,6 @@ export function createRendererWindow(
       popups.open++;
       guestIdOf.set(popup.webContents, guestId);
       popup.on('closed', () => { popups.open--; });
-      // The popup has no address bar and carries the app icon, so its title shows
-      // the site's origin and the page can't replace it. Otherwise a page could
-      // pass off a fake sign-in form as an app dialog.
       popup.on('page-title-updated', evt => evt.preventDefault());
       popup.webContents.on('did-navigate', (_evt, navUrl) => {
         if (!popup.isDestroyed()) {
@@ -279,7 +240,6 @@ export function createRendererWindow(
     });
   };
 
-  // Widget shortcuts in a <webview>: decideGuestKey tells which one a key is, and this runs it.
   win.webContents.on('did-attach-webview', (_, wc) => {
     wc.on('before-input-event', (event, input) => {
       const action = decideGuestKey(input, () => wc.getURL());
@@ -292,11 +252,9 @@ export function createRendererWindow(
           win.webContents.send(ipcSwitchWorkflowByOffsetChannel, action.offset);
           break;
         case 'history':
-          // The widget's own `did-navigate` listener refreshes its action bar when the history moves.
           navigateHistory(wc, action.dir);
           break;
         case 'goHome':
-          // The matching webview (by webContentsId) loads its own start page URL.
           win.webContents.send(ipcGoHomeWebpageChannel, wc.id);
           break;
         case 'reload':
@@ -311,7 +269,6 @@ export function createRendererWindow(
           win.webContents.send(ipcZoomWebpageChannel, wc.id, action.direction);
           break;
         default: {
-          // A new GuestKeyAction kind without a case here fails the type check, instead of swallowing the key.
           const unhandled: never = action;
           throw new Error(`Unhandled guest key action: ${JSON.stringify(unhandled)}`);
         }
@@ -322,11 +279,6 @@ export function createRendererWindow(
     attachWindowOpenHandler(wc, {open: 0}, wc.id);
   })
 
-  // Route mouse back/forward buttons to the <webview> directly under the cursor.
-  // We can't rely on `isFocused()` because keyboard focus often stays on a
-  // previously-clicked webview even after the user switches widgets, and side-
-  // button presses themselves don't move focus. The cursor position matches
-  // user intent more reliably.
   const navigateWebviewUnderCursor = async (dir: 'back' | 'forward') => {
     const cursor = screen.getCursorScreenPoint();
     const bounds = win.getContentBounds();
@@ -343,8 +295,6 @@ export function createRendererWindow(
           return wv ? wv.getWebContentsId() : null; })()`
       );
     } catch {
-      // Renderer may be reloading or the window is closing; navigation is a
-      // best-effort user action, so silently skip rather than crash main.
       return;
     }
     if (typeof webContentsId !== 'number') {
@@ -357,8 +307,6 @@ export function createRendererWindow(
     navigateHistory(target, dir);
   };
 
-  // Covers Linux XF86Back/Forward and well-behaved Windows setups that deliver
-  // WM_APPCOMMAND (APPCOMMAND_BROWSER_BACKWARD/FORWARD).
   win.on('app-command', (_e, cmd) => {
     if (cmd === 'browser-backward') {
       navigateWebviewUnderCursor('back');
@@ -367,14 +315,12 @@ export function createRendererWindow(
     }
   });
 
-  // Many Windows mouse drivers don't translate X1/X2 side buttons into
-  // WM_APPCOMMAND, so hook the raw WM_XBUTTONUP message as a fallback.
   if (process.platform === 'win32') {
     const WM_XBUTTONUP = 0x020C;
-    const XBUTTON1 = 1; // back
-    const XBUTTON2 = 2; // forward
+    const XBUTTON1 = 1;
+    const XBUTTON2 = 2;
     win.hookWindowMessage(WM_XBUTTONUP, (wParam) => {
-      const whichButton = wParam.readUInt16LE(2); // HIWORD of wParam
+      const whichButton = wParam.readUInt16LE(2);
       if (whichButton === XBUTTON1) {
         navigateWebviewUnderCursor('back');
       } else if (whichButton === XBUTTON2) {
@@ -383,7 +329,6 @@ export function createRendererWindow(
     });
   }
 
-  // and load the index.html of the app.
   win.loadURL(url);
   if (opts.devTools) {
     win.webContents.openDevTools();

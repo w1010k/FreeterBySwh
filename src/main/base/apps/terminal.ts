@@ -42,7 +42,6 @@ export function createArgsFactoryToExecCmdLineInMacTerminal(terminal: string) {
     default: {
       factory = (cmdLine, cwd) => {
         const scriptCmdLine = escAppleScriptCmdLine(`${cwd ? `cd ${cwd} && ` : ''}${cmdLine}`);
-        // Without 'launch' Terminal activation will cause it to start with an empty window, if it is not running
         const script = `\
           tell application "Terminal"\n\
             launch\n\

@@ -33,7 +33,6 @@ function sumTimes(times: CpuTimes[]): CpuTimes {
   return times.reduce((acc, t) => ({ idle: acc.idle + t.idle, total: acc.total + t.total }), { idle: 0, total: 0 });
 }
 
-// ponytail: system drive only. Probing every drive letter could block on a disconnected network drive.
 function systemDriveRoot(): string {
   return process.platform === 'win32' ? `${process.env.SystemDrive ?? 'C:'}\\` : '/';
 }
@@ -47,9 +46,6 @@ function readDisk(): SystemStats['disk'] {
   }
 }
 
-// Calls closer together than this share the last result. Several System Monitor
-// widgets poll the one provider within a few ms of each other; a near-zero sample
-// window would make the later widget read 0% or 100%.
 const minSampleIntervalMs = 500;
 
 /**
@@ -72,7 +68,6 @@ export function createSystemStatsProvider(
         return last.stats;
       }
       const cur = coreTimes();
-      // A core missing from the previous sample (core count changed) compares against itself and reads 0%.
       const cpuCorePercents = cur.map((c, i) => usagePercent(c, prev[i] ?? c));
       const cpuPercent = usagePercent(sumTimes(cur), sumTimes(prev));
       prev = cur;

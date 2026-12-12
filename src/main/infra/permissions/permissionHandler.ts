@@ -33,8 +33,6 @@ export function registerPermissionHandler(onExternalDenied: (webContents: WebCon
     ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
       const externalURL = 'externalURL' in details ? details.externalURL : undefined;
       const granted = shouldGrantPermission(permission, externalURL);
-      // A page in its own frame (`location.href = 'zoommtg:...'`, an iframe): the Webpage widget tells the user, who may
-      // open a meeting or chat app link from there.
       if (!granted && permission === 'openExternal' && externalURL) {
         onExternalDenied(webContents, externalURL);
       }

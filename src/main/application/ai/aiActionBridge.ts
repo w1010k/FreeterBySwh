@@ -47,7 +47,6 @@ export function createAiActionBridge({ send, timeoutMs }: Deps): AiActionBridge 
   return {
     request(req, signal) {
       if (!ready) {
-        // Nothing would answer: say so now instead of after the timeout.
         return Promise.resolve(notReady);
       }
       const reqId = nextId++;
@@ -81,7 +80,6 @@ export function createAiActionBridge({ send, timeoutMs }: Deps): AiActionBridge 
       });
     },
     resolve(reqId, res) {
-      // A late answer (after a timeout, a cancel or a page reload) has no waiter and is dropped.
       pending.get(reqId)?.resolve(res);
     },
     signalFor(reqId) {
@@ -90,8 +88,6 @@ export function createAiActionBridge({ send, timeoutMs }: Deps): AiActionBridge 
     setReady(value) {
       ready = value;
       if (!value) {
-        // The page that would answer is gone: end its requests now (and close their confirm boxes) instead of
-        // letting the callers wait out the timeout. Not not_ready: a confirmed action may have run, with only its answer lost.
         [...pending.values()].forEach(p => {
           p.ended.abort();
           p.resolve({ ok: false, code: 'failed', message: 'AceDeck reloaded before answering; the action may have run. Check before retrying' });

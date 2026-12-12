@@ -11,13 +11,8 @@ import { tmpSuffix } from '@/infra/utils/atomicFile';
 /** Written into every backup folder; a folder without it is not offered for restore. */
 export const backupMarkerFile = 'freeter-backup.json';
 const backupKind = 'AceDeck backup';
-// The kinds a backup may have: this one, and those written under the app's former names, Freeter-SWH (up to
-// 2.8.0-swh.32) and the spelling Acedeck (2.8.0-swh.33). Same contents, so they all restore.
 const readableBackupKinds: readonly string[] = [backupKind, 'Freeter-SWH backup', 'Acedeck backup'];
 
-// What a backup holds: projects, workflows and widgets (`app`), widget data (`widgets`, `shared`), and the window
-// position (`window`). Not the usage history (`telemetry`, tens of MB, stays on this PC) and not the AI control
-// endpoint (`ai`, belongs to the running app).
 export const backedUpEntries = ['app', 'shared', 'widgets', 'window'] as const;
 
 async function exists(path: string): Promise<boolean> {
@@ -76,16 +71,13 @@ async function copyLive(from: string, to: string): Promise<void> {
 export function createAppDataBackup(): AppDataBackup {
   return {
     async write(appDataDir, targetDir, info) {
-      // Not recursive: a folder that already exists is an error, so an older backup is never mixed in.
       await mkdir(targetDir);
       try {
         for (const entry of backedUpEntries) {
           await copyLive(join(appDataDir, entry), join(targetDir, entry));
         }
-        // The marker goes last: a backup cut short (disk full) has none and cannot be restored.
         await writeFile(join(targetDir, backupMarkerFile), JSON.stringify({ kind: backupKind, ...info }, null, 2));
       } catch (err) {
-        // Do not leave a half backup behind (it could look like data in the folder it was saved to).
         await rm(targetDir, { recursive: true, force: true }).catch(() => undefined);
         throw err;
       }
@@ -124,8 +116,6 @@ export function createAppDataBackup(): AppDataBackup {
           }
         }
       } catch (err) {
-        // Put the current data back as it was: no restore is better than half of one. Each step is tried even when an
-        // earlier one fails, so as much as possible goes back.
         let putBack = true;
         for (const entry of copiedIn) {
           await rm(join(appDataDir, entry), { recursive: true, force: true }).catch(() => { putBack = false; });
@@ -151,8 +141,6 @@ export function createAppDataBackup(): AppDataBackup {
       } catch {
         return null;
       }
-      // Taken once: a restore that fails is not tried again at every start. If the request cannot be removed (a
-      // locked file), this throws, and the restore is not run: it would otherwise run again at every start.
       await rm(pendingFile, { force: true });
       try {
         const { backupDir } = JSON.parse(text) as { backupDir?: unknown };

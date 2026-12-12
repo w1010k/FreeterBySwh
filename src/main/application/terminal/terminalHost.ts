@@ -94,7 +94,6 @@ export function createTerminalHost({ spawnPty, defaultShell, defaultCwd, env, em
       if (!isSize(o.cols) || !isSize(o.rows)) {
         return { ok: false, message: 'Invalid terminal size' };
       }
-      // The copy first: a shell started without one could not be ended by anything here.
       let mirror: TerminalMirror;
       let pty: PtyProcess;
       try {
@@ -119,7 +118,6 @@ export function createTerminalHost({ spawnPty, defaultShell, defaultCwd, env, em
         if (s.timer !== undefined) {
           return;
         }
-        // A monotonic clock: a wall clock set back would hold the output until it catches up.
         const since = performance.now() - s.lastSentAt;
         if (since >= batchMs) {
           flush(id, s);
@@ -159,7 +157,6 @@ export function createTerminalHost({ spawnPty, defaultShell, defaultCwd, env, em
       }
       flush(id, s);
       const seq = s.seq;
-      // Asked now, answered once the chunks written so far (up to seq) are parsed: the copy covers exactly those.
       return { screen: await s.mirror.serialize(), seq };
     },
     kill(id: string): void {
