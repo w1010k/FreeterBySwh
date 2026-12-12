@@ -26,7 +26,6 @@ export function setTextOnlyIfChanged<T extends DataStorage>(dataStorage: T): T {
       const writing = (writes.get(key) ?? 0) > 0;
       reads.set(key, read);
       const item = await dataStorage.getText(key);
-      // A stale read must not make a later real write look redundant.
       if (!writing && !writes.get(key) && epoch === readEpoch && revisions.get(key) === revision && reads.get(key) === read) {
         previous.set(key, item);
       }

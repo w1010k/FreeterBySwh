@@ -4,7 +4,6 @@
  */
 
 export function deepFreeze<T extends Array<unknown> | object>(item: T): T {
-  // Skip if already frozen and primitives for which isFrozen is always true
   if (Object.isFrozen(item)) {
     return item;
   }

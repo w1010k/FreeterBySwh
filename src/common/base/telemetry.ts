@@ -19,31 +19,17 @@
 export const telemetrySchemaVersion = 1;
 
 export type TelemetryEventType =
-  // app window entered the foreground
   | 'app_focus'
-  // app window left the foreground (carries durationMs = focused wall-clock)
   | 'app_blur'
-  // a workflow became the current one (while focused)
   | 'workflow_open'
-  // the user left a workflow / app blurred (durationMs = focused presence)
   | 'workflow_close'
-  // the current project changed
   | 'project_switch'
-  // a closed active (non-idle) interval; durationMs + keystroke count
   | 'activity_tick'
-  // --- activity timeline (semantic context) ---
-  // a search performed in a Web Query widget (text = query)
   | 'web_search'
-  // a page navigated to in a Webpage widget (text = title, detail = url)
   | 'page_visit'
-  // a file opened via File Explorer / File Opener (text = name, detail = path)
   | 'file_open'
-  // a to-do item marked complete (text = item text)
   | 'todo_done'
-  // --- OS-wide activity (when enabled) ---
-  // a foreground app/window segment that just ended (text = app, detail = title, durationMs = time on it)
   | 'os_window'
-  // a system power/session event (text = 'lock'|'unlock'|'suspend'|'resume')
   | 'system_event';
 
 /** The subset of event types widgets may log via widgetApi.logActivity. */

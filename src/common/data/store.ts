@@ -40,8 +40,6 @@ export function createStore<TState extends object, TPersistentState extends obje
       finishLoad(loadedState !== null ? mergeState(initialState, loadedState) : initialState);
     })
     .catch(err => {
-      // Display defaults so the UI can mount. StateStorage blocks saves after a
-      // read/backup failure to preserve the original until a successful reload.
       console.error('Failed to load persisted state; starting with defaults.', err);
       finishLoad(initialState);
     })
@@ -53,10 +51,6 @@ export function createStore<TState extends object, TPersistentState extends obje
         const prevState = getState();
         setState(state);
         const nextState = getState();
-        // Skip the save (and its debounce-timer reset) when the set was a no-op.
-        // High-frequency callers (e.g. dragOver) can re-set an unchanged state;
-        // zustand already short-circuits subscriber notifications, this avoids
-        // churning the persistence timer too.
         if (!shallow(prevState, nextState)) {
           stateStorage.saveState(nextState);
         }

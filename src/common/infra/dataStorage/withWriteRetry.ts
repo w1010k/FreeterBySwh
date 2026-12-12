@@ -37,8 +37,6 @@ export function withWriteRetry<T extends DataStorage>(
     entry.inFlight = true;
     const revision = entry.revision;
     const text = entry.text;
-    // Call the adapter immediately: unmount flush must reach IPC before a new
-    // component's read. Deferring this call by a microtask reverses that order.
     const write = async () => storage.setText(key, text);
     entry.attempt = write().then(() => {
       entry.inFlight = false;
@@ -119,15 +117,12 @@ export function withWriteRetry<T extends DataStorage>(
         attempt(key, entry);
       }
     },
-    // Copy must not silently snapshot stale disk data. Await one current attempt;
-    // a failed/superseded attempt aborts copying while normal retries continue.
     flushWritesOnce: async (): Promise<boolean> => {
       const results = await Promise.all([...pending].map(async ([key, entry]) => {
         entry.failures = 0;
         const saved = await attempt(key, entry);
         return saved && !pending.has(key);
       }));
-      // Another key can become dirty while the captured attempts are awaited.
       return results.every(Boolean) && pending.size === 0;
     }
   };

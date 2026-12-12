@@ -57,13 +57,7 @@ export function createStateStorage<TState extends object, TPersistentState exten
   };
   const debouncedWriteJson = debounceMsec > 0 ? debounce(writeJson, debounceMsec) : undefined;
 
-  // This includes a queued value: runtime-only changes must not postpone its
-  // debounce forever or restart exhausted retries. Failed writes stay pending
-  // in retryStorage; flush or a changed persistent value can retry them.
 
-  // The defaults the store falls back to get saved over the stored file on the
-  // first change, so keep the unloadable original for manual recovery. An empty
-  // file (truncated) holds nothing to recover.
   const backUpUnloadableText = async (text: string) => {
     if (text.trim() !== '') {
       await dataStorage.setText(`${stateDataStoragKey}-corrupt-${Date.now()}`, text);
@@ -97,8 +91,6 @@ export function createStateStorage<TState extends object, TPersistentState exten
         loadFailed = false;
         return state;
       } catch (error) {
-        // Defaults can still be displayed, but must never overwrite unreadable
-        // data or an original whose recovery backup could not be written.
         loadFailed = true;
         report('load', error);
         throw error;
