@@ -71,8 +71,8 @@ function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) 
       if (endDesktop && typeof Notification !== 'undefined') {
         try {
           new Notification('Timer', { body: `Time is up! (${settings.mins} min)` });
+        // eslint-disable-next-line no-empty
         } catch {
-          // Notifications unavailable (e.g. OS-level denial) — the sound already fired.
         }
       }
     }

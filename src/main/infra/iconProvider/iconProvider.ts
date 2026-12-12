@@ -56,8 +56,8 @@ export function extractMimeFromBytes(bytes: Uint8Array): string | null {
       if (/<svg\b[^>]*>/i.test(head)) {
         return 'image/svg+xml';
       }
+    // eslint-disable-next-line no-empty
     } catch {
-      // fall through
     }
   }
   return null;

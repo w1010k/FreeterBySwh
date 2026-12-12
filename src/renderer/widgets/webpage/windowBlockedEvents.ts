@@ -30,8 +30,8 @@ export function describeBlockedWindow({ url, reason }: Pick<WebpageWindowBlocked
   let parsed: URL | null = null;
   try {
     parsed = new URL(url);
+  // eslint-disable-next-line no-empty
   } catch {
-    // Not a URL at all (or not sent, too long): no scheme to name and no button.
   }
   if (reason === 'popupLimit') {
     return {

@@ -90,7 +90,7 @@ export function createForegroundWindowReader(intervalSec = 5): ForegroundWindowR
       return;
     }
     proc = child;
-    exitKiller = () => { try { child.kill(); } catch { /* noop */ } };
+    exitKiller = () => { try { child.kill(); } catch { } }; // eslint-disable-line no-empty
     process.once('exit', exitKiller);
     let buf = '';
     child.stdout.setEncoding('utf8');
@@ -108,8 +108,8 @@ export function createForegroundWindowReader(intervalSec = 5): ForegroundWindowR
               failures = 0;
               onSample({ app: obj.app, title: typeof obj.title === 'string' ? obj.title : '' });
             }
+          // eslint-disable-next-line no-empty
           } catch {
-            // ignore malformed lines
           }
         }
       }
@@ -145,7 +145,7 @@ export function createForegroundWindowReader(intervalSec = 5): ForegroundWindowR
       if (proc) {
         const child = proc;
         proc = null;
-        try { child.kill(); } catch { /* noop */ }
+        try { child.kill(); } catch { } // eslint-disable-line no-empty
       }
     }
   }

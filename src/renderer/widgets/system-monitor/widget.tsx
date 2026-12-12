@@ -80,8 +80,8 @@ function WidgetComp({widgetApi}: WidgetReactComponentProps<Settings>) {
         if (!cancelled) {
           setStats(s);
         }
+      // eslint-disable-next-line no-empty
       } catch {
-        /* transient IPC error — keep the last reading */
       }
     };
     poll();

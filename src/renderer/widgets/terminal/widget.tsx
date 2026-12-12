@@ -231,7 +231,7 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
     el.addEventListener('wheel', onWheel, { capture: true, passive: false });
     try {
       fit.fit();
-    } catch { /* not laid out yet */ }
+    } catch { } // eslint-disable-line no-empty
 
     let disposed = false;
     const offs: (() => void)[] = [
@@ -251,8 +251,8 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
           webgl.dispose();
           gl?.getExtension('WEBGL_lose_context')?.loseContext();
         });
+      // eslint-disable-next-line no-empty
       } catch {
-        // the DOM renderer stays
       }
     });
     offs.push(() => cancelAnimationFrame(webglFrame));

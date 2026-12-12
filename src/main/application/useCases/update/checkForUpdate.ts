@@ -61,8 +61,8 @@ export function createCheckForUpdateUseCase({ releaseProvider, appDataStorage, s
       if (shown) {
         await appDataStorage.setText(updateNotifiedKey, version);
       }
+    // eslint-disable-next-line no-empty
     } catch {
-      // Nothing to do: the next check tries again.
     }
   }
 }
