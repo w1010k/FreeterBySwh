@@ -3,9 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// The browser Analytics page (src/renderer/analyticsPage). Built to
-// build/analytics/, which main's local analytics server serves. A plain web
-// bundle: it runs in the user's browser, not in Electron.
 
 const path = require('path');
 const webpack = require('webpack');
@@ -19,7 +16,6 @@ const isDev = !isProd;
 
 module.exports = {
   mode: isProd ? 'production' : 'development',
-  // Separate .map files: the page CSP has no 'unsafe-eval', so eval-based devtools can't run.
   devtool: isProd ? undefined : 'source-map',
   entry: {
     analytics: path.join(__dirname, 'src', 'renderer', 'analyticsPage', 'index.tsx'),

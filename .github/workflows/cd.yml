@@ -10,15 +10,6 @@ permissions:
   contents: write
   packages: read
 
-# NOTE: the two OS jobs are deliberately SERIALIZED via `needs:` (linux →
-# windows), not run in parallel. Each job runs `electron-builder
-# --publish always`, which find-or-creates the GitHub draft release for the tag.
-# Run concurrently, both race on "no draft yet → create one", and GitHub
-# happily makes MULTIPLE drafts with the same tag, splitting the assets across
-# them (hit on swh.10). Serializing means the first job creates the draft and the
-# other reuses it. Trade-off: ~2x wall-clock. Do NOT re-parallelize without a
-# single-publisher design (build with --publish never + one release job).
-# macOS is not built: the fork is used on Windows only (decisions.md D59).
 jobs:
   linux:
     name: Linux

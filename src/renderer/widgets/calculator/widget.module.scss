@@ -39,7 +39,7 @@
 }
 
 .key {
-  border: 1px solid var(--freeter-inputBorder); // a key is a control: its edge at 3:1 or more
+  border: 1px solid var(--freeter-inputBorder);
   background-color: var(--freeter-buttonBackground);
   color: var(--freeter-buttonColor);
   border-radius: 3px;
@@ -61,5 +61,5 @@
 }
 
 .key.is-fn {
-  color: var(--freeter-textSecondary); // set back from the digits with a solid color, not by fading
+  color: var(--freeter-textSecondary);
 }

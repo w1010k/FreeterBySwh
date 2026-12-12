@@ -1,6 +1,4 @@
 module.exports = {
-  // Kept from before the rename to AceDeck: the MSI upgrade code is derived from it, so a new installer replaces
-  // an installed Freeter-SWH instead of installing next to it.
   appId: 'io.freeter.app.swh',
   productName: 'AceDeck',
   artifactName: '${productName}-${version}-${os}-${arch}.${ext}',
@@ -12,11 +10,7 @@ module.exports = {
     to: './',
     filter: ['package.json']
   }],
-  // node-pty is an N-API module: the binary from `yarn install` (prebuilt on Windows,
-  // compiled on Linux) loads in Electron as is. Rebuilding it for Electron fails on Windows
-  // (its winpty build step), so the rebuild is skipped.
   npmRebuild: false,
-  // `acedeck` CLI wrappers (and `freeter`, the command's former name), outside app.asar so a shell can run them.
   extraResources: [{
     from: 'resources/bin',
     to: 'bin'

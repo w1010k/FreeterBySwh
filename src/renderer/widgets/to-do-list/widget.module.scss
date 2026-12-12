@@ -15,7 +15,7 @@ $item-height: 32px;
   display: block;
   width: 100%;
   flex: 1 1 auto;
-  min-height: 0; // let the scroll area shrink instead of pushing the count bar out
+  min-height: 0;
   overflow: auto;
 }
 .todo-list-count {
@@ -57,7 +57,7 @@ $item-height: 32px;
     text-decoration: line-through;
     opacity: 0.8;
     label {
-      padding-right: 32px; // the Delete Item button (done-item-actionbar) shows over this end on hover
+      padding-right: 32px;
     }
   }
   &.is-drop-area {
@@ -107,7 +107,7 @@ $item-height: 32px;
 .todo-list.is-drag-state {
   .todo-list-item {
     * {
-      pointer-events: none; // fixes flicks when dragging item over checkbox
+      pointer-events: none;
     }
   }
 }

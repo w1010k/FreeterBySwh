@@ -10,7 +10,6 @@
   display: inline-block;
   position: relative;
 
-  // The help as text while focused by keyboard (the title tooltip shows on hover only).
   &:focus-visible::after {
     content: attr(data-info);
     position: absolute;

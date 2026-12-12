@@ -10,7 +10,6 @@
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  // `safe` keeps the top rows reachable when the content outgrows a small widget and scrolls.
   justify-content: safe center;
   gap: 10px;
   overflow-x: hidden;
@@ -50,8 +49,7 @@
 
 .fill {
   height: 100%;
-  background-color: var(--freeter-accentText); // solid: a bar shows a value, 3:1 or more on the track
-  // Scaled, not sized: a transform transition does not lay the page out on every frame.
+  background-color: var(--freeter-accentText);
   width: 100%;
   transform-origin: left;
   transition: transform 300ms ease;
@@ -80,8 +78,7 @@
 
 .core-fill {
   width: 100%;
-  background-color: var(--freeter-accentText); // solid: a bar shows a value, 3:1 or more on the track
-  // Scaled, not sized: a transform transition does not lay the page out on every frame.
+  background-color: var(--freeter-accentText);
   height: 100%;
   transform-origin: bottom;
   transition: transform 300ms ease;

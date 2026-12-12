@@ -7,7 +7,6 @@
   display: flex;
   flex-direction: column;
   position: fixed;
-  // Under the app's title bar (TitleBar; 0 where the OS draws the title bar).
   top: var(--app-title-bar-height, 0px);
   right: 0;
   bottom: 0;
@@ -19,10 +18,6 @@
   flex-grow: 1;
 }
 
-// Holds [workflow bar, resizer, body] in a fixed DOM order for every bar
-// position; only the flex direction moves the bar. Default (top, or an unknown
-// persisted value) stacks the bar above the body. The bar sizes itself (fixed
-// height, or fixed width on the sides); the body fills the rest.
 .body-layout {
   flex-grow: 1;
   display: flex;
@@ -43,17 +38,10 @@
   flex-direction: row-reverse;
 }
 
-// Draggable splitter between the side workflow bar and the body. Consumes zero
-// flex space (width:0, no margins) so the worktable stays flush against the bar
-// and its 4px content gap is preserved — the grab area is an overflowing
-// pseudo-element straddling the seam (pseudo-elements still trigger the host's
-// mouse handlers, so the wider hit target costs no layout space).
 .workflow-bar-resizer {
   position: relative;
   flex: 0 0 auto;
   width: 0;
-  // Above the workflow bar (z-index 2), otherwise the bar covers the bar-side
-  // half of the grab area.
   z-index: 3;
 }
 
@@ -72,9 +60,6 @@
   opacity: 0.4;
 }
 
-// Transparent capture layer mounted only while dragging the resizer. Sits above
-// everything (incl. webview widgets) so the drag keeps tracking and shows a
-// consistent resize cursor regardless of what's underneath.
 .resize-overlay {
   position: fixed;
   inset: 0;

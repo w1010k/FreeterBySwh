@@ -9,7 +9,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  background: #FFF; // when a page has a transparent bg, this will force to show white so that it looked like in a standard browser
+  background: #FFF;
 }
 .loading {
   display: inline-block;
@@ -25,7 +25,6 @@
   background: var(--freeter-componentBackground);
   color:  var(--freeter-componentColor);
 }
-// Translate Page failure: same chip as Loading, in the error color so it reads apart from "Translating...".
 .translate-failed {
   color: var(--freeter-dangerText);
 }
@@ -55,7 +54,6 @@
   border: 1px solid var(--freeter-componentBorder);
   box-shadow: 0 1px 4px var(--freeter-popupShadow);
   z-index: 2;
-  // A narrow widget shrinks the input instead of pushing the bar past the left edge.
   box-sizing: border-box;
   max-width: calc(100% - 12px);
 }
@@ -97,7 +95,6 @@
 .find-btn:hover {
   background: var(--freeter-buttonHoverBackground);
 }
-// Notice for a new-window request that was not opened: across the top, over the page, like the find bar.
 .window-blocked {
   position: absolute;
   top: 6px;
@@ -142,7 +139,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  box-sizing: border-box; // the padding inside the 100%, so Retry is not pushed out of a short widget
+  box-sizing: border-box;
   overflow: auto;
   display: flex;
   flex-direction: column;

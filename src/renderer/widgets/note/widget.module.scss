@@ -10,7 +10,7 @@
   top: 0;
   left: 0;
   right: 0;
-  bottom: 18px; // leave room for the word/char count bar
+  bottom: 18px;
 }
 
 .note-count {
@@ -25,7 +25,7 @@
   font-size: 11px;
   text-align: right;
   color: var(--freeter-textSecondary);
-  font-variant-numeric: tabular-nums; // the word and character counts do not shift while typing
+  font-variant-numeric: tabular-nums;
   background-color: var(--freeter-textareaBackground);
   border-top: 1px solid var(--freeter-textareaBorder);
   user-select: none;
@@ -41,26 +41,26 @@
     top: 0;
     left: 0;
     right: 0;
-    bottom: 18px; // leave room for the word/char count bar
+    bottom: 18px;
     overflow-y: auto;
 
     background-color: var(--freeter-textareaBackground);
     color: var(--freeter-textareaColor);
-    font-size: 14px; //16px;
-    line-height: 20px; //24px;
+    font-size: 14px;
+    line-height: 20px;
     outline: none;
-    padding:6px;//5px;
+    padding:6px;
   }
 
   .TMBlankLine {
-    height:20px;//24px;
+    height:20px;
   }
 
   .TMH1, .TMSetextH1 {
-    font-size:20px;//22px;
-    line-height:28px;//32px;
+    font-size:20px;
+    line-height:28px;
     font-weight:bold;
-    margin-bottom:6px;//8px;
+    margin-bottom:6px;
   }
 
   .TMSetextH1 {
@@ -68,12 +68,12 @@
   }
 
   .TMSetextH1Marker {
-    margin-bottom:6px;//8px;
+    margin-bottom:6px;
   }
 
   .TMH2, .TMSetextH2 {
-    font-size:18px;//20px;
-    line-height:26px;//28px;
+    font-size:18px;
+    line-height:26px;
     font-weight:bold;
     margin-bottom:4px;
   }
@@ -86,17 +86,17 @@
   .TMFencedCodeBacktick, .TMFencedCodeTilde, .TMIndentedCode, .TMCode {
     font-family:monospace;
     font-size:.9em;
-    background-color:var(--freeter-widgetBackground);//#e0e0e0;
+    background-color:var(--freeter-widgetBackground);
   }
 
   .TMCodeFenceBacktickOpen, .TMCodeFenceTildeOpen {
-    border-bottom: 1px solid var(--freeter-textareaBorder);//#c0c0c0;
+    border-bottom: 1px solid var(--freeter-textareaBorder);
     font-family: monospace;
     font-size:.9em;
   }
 
   .TMCodeFenceBacktickClose, .TMCodeFenceTildeClose {
-    border-top: 1px solid var(--freeter-textareaBorder);//#c0c0c0;
+    border-top: 1px solid var(--freeter-textareaBorder);
     font-family: monospace;
     font-size:.9em;
   }
@@ -106,15 +106,15 @@
   }
 
   .TMCode {
-    border:1px solid var(--freeter-textareaBorder);//#c0c0c0;
+    border:1px solid var(--freeter-textareaBorder);
     border-radius: 2px;
   }
 
   .TMBlockquote {
     font-style: italic;
-    border-left:2px solid var(--freeter-textareaBorder);//#c0c0c0;
-    padding-left:8px;//10px;
-    margin-left:8px;//10px;
+    border-left:2px solid var(--freeter-textareaBorder);
+    padding-left:8px;
+    margin-left:8px;
   }
 
   .TMMark {
@@ -122,22 +122,22 @@
   }
 
   .TMMark_TMH1, .TMMark_TMH2 {
-    color: var(--freeter-accentText);//#ff8080;
+    color: var(--freeter-accentText);
   }
 
   .TMMark_TMUL, .TMMark_TMOL {
-    color: var(--freeter-accentText);//#ff8080;
+    color: var(--freeter-accentText);
   }
 
   .TMImage {
     text-decoration: underline;
-    text-decoration-color: var(--freeter-componentColor60);//#00ff00;
+    text-decoration-color: var(--freeter-componentColor60);
   }
 
 
   .TMLink {
     text-decoration: underline;
-    text-decoration-color: var(--freeter-componentColor60);//#0000ff;
+    text-decoration-color: var(--freeter-componentColor60);
   }
 
   .TMLinkLabel {
@@ -146,7 +146,7 @@
   }
 
   .TMLinkLabel_Definition, .TMLinkLabel_Valid {
-    color: var(--freeter-textSecondary);//#40c040;
+    color: var(--freeter-textSecondary);
   }
 
   .TMLinkLabel_Invalid {
@@ -159,7 +159,7 @@
 
   .TMLinkDestination, .TMAutolink {
     text-decoration: underline;
-    color: var(--freeter-textSecondary);//#0000ff;
+    color: var(--freeter-textSecondary);
   }
 
   .TMHR {
@@ -171,7 +171,7 @@
     position: absolute;
     bottom: 50%;
     left: 40%;
-    border-bottom: 2px solid var(--freeter-componentColor60);//#808080;
+    border-bottom: 2px solid var(--freeter-componentColor60);
     width: 20%;
     z-index:0;
   }

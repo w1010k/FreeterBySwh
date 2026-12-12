@@ -11,7 +11,6 @@
   right:0;
 }
 
-// One column in the middle of the screen: a wide window does not stretch the controls across it.
 .settings-content {
   max-width: 760px;
   margin-inline: auto;
@@ -33,7 +32,6 @@
   color: var(--freeter-textSecondary);
 }
 
-// A setting: name and description on the left, its control in a fixed-width column on the right.
 .row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 260px;
@@ -42,12 +40,10 @@
   align-items: start;
   padding-block: 14px;
 
-  // Path fields with buttons: the control goes under the text and takes the whole row.
   &.is-wide {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  // An option of the setting above it: indented and close to it.
   &.is-sub {
     padding-block-start: 0;
     padding-inline-start: 20px;
@@ -58,7 +54,6 @@
   }
 }
 
-// A setting that only holds options (Memory Saver): its text, then its rows.
 .group {
   padding-block-start: 14px;
 
@@ -70,7 +65,6 @@
 .row-text {
   min-width: 0;
 }
-// Beside a control, the name sits on the control's middle (a 20px line next to a 28px field).
 .row:not(.is-wide) > .row-text {
   padding-block-start: 4px;
 }
@@ -88,13 +82,10 @@
   color: var(--freeter-textSecondary);
 }
 
-// The panel's base rules make selects and text fields block-level and full width: here that is the control column.
 .row-control {
   min-width: 0;
 }
 
-// Controls side by side in one line: a field with its buttons, a slider with its value. Under .settings-content: one
-// class more than the panel's `.settings-screen-panel input[type=text]` (full width), whatever order the styles load in.
 .settings-content .control-line {
   display: flex;
   align-items: center;
@@ -105,7 +96,6 @@
     min-width: 0;
     width: auto;
   }
-  // The same height as the other fields (the panel's rules leave number fields out).
   input[type=number] {
     width: 96px;
     height: 28px;
@@ -135,7 +125,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-// Buttons in the settings read as buttons: the field's edge and height, so a field and its buttons line up.
 .row-control button {
   flex: none;
   height: 28px;
@@ -159,7 +148,6 @@
   }
 }
 
-// A narrow window: the control goes under its text, as on a wide row.
 @container (max-width: 560px) {
   .row {
     grid-template-columns: minmax(0, 1fr);

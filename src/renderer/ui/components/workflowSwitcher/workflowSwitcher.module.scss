@@ -8,7 +8,6 @@
   border-bottom: 1px solid var(--freeter-workflowSwitcherBorder);
   z-index: 2;
   box-sizing: content-box;
-  // The bar's height. A shelf merged into the bar sizes its tabs from it (shelf.module.scss).
   --shelf-bar-height: 36px;
   height: var(--shelf-bar-height);
   width: 100%;
@@ -16,9 +15,6 @@
   flex-direction: row;
 }
 
-// Bottom position: same horizontal bar, border on top instead of bottom. The
-// tab overlap is mirrored too, so the selected tab opens upward into the
-// worktable instead of toward the window edge.
 .workflow-switcher-bar.is-bottom {
   border-bottom: none;
   border-top: 1px solid var(--freeter-workflowSwitcherBorder);
@@ -28,7 +24,6 @@
     margin-top: -1px;
   }
 
-  // The list overlaps the bar's top border by 1px (so the open tab merges into it); the opaque Add bar starts below it.
   .workflow-switcher-action-bar {
     margin-top: 1px;
   }
@@ -48,19 +43,13 @@
   }
 }
 
-// Left/Right position: vertical side panel. Width comes from an inline style.
 .workflow-switcher-bar.is-vertical {
   flex-direction: column;
   height: auto;
   width: 200px;
   flex: 0 0 auto;
   border-bottom: none;
-  // No continuous worktable-side bar border: each tab button draws its own edge,
-  // and the selected tab drops it so it visually connects to the worktable — a
-  // real tab-view look. Non-tab sections keep the edge so they stay framed.
   border-right: none;
-  // No overflow clipping on the bar itself: the palette dropdown has to float
-  // out over the worktable. The tab list scrolls on its own (.workflow-switcher).
 
   .workflow-switcher-bar-section {
     &:not(:last-child) {
@@ -73,14 +62,11 @@
     }
   }
 
-  // Selected tab connects to the worktable on the right. Restore the inter-tab
-  // separator (bottom) that the shared horizontal rule had recolored.
   .workflow-switcher-item:has(> .workflow-switcher-item-button[aria-selected="true"]) > .workflow-switcher-item-button {
     border-bottom-color: var(--freeter-workflowSwitcherBorder);
     border-right-color: var(--freeter-workflowSwitcherTabOpenBackground);
   }
 
-  // Right-side bar: the worktable is on the left, so mirror the edge handling.
   &.is-right {
     border-left: none;
 
@@ -118,25 +104,18 @@
     width: 100%;
     box-sizing: border-box;
     height: auto;
-    // Keep a normal one-line height even when the workflow name is empty —
-    // otherwise the tab collapses to just its vertical padding. Wraps/grows for
-    // longer names.
     min-height: 38px;
     min-width: 0;
     line-height: 1.4;
     padding: 8px 36px 8px 12px;
   }
 
-  // Undo the horizontal bar's `nowrap` so long names wrap inside the padding
-  // (the right padding keeps them clear of the hover action bar).
   .workflow-switcher-item-button {
     white-space: normal;
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
 
-  // Let the project select give up width before the Manage Projects button gets
-  // clipped by the bar's overflow on narrow widths (its own min-width is 140px).
   .workflow-switcher-bar-project-switcher-section .project-switcher {
     min-width: 0;
     flex: 1 1 auto;
@@ -159,15 +138,12 @@
   flex-shrink: 0;
 }
 
-// The Top Bar's shelf, merged into this bar: as wide as its tabs, beside the workflow tabs (which take the rest). Past
-// half of the bar it scrolls instead of squeezing the workflow tabs out.
 .workflow-switcher-bar-shelf-section {
   padding: 0;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 50%;
 
-  // An empty shelf still needs an area to drop a widget on.
   &.is-edit-mode {
     min-width: 96px;
   }
@@ -196,7 +172,6 @@
 
   &.is-drop-area {
     background-color: var(--freeter-workflowSwitcherDropAreaBackground);
-    // The sticky Add bar is opaque: it shows the drop highlight over the bar color too.
     .workflow-switcher-action-bar {
       background: linear-gradient(var(--freeter-workflowSwitcherDropAreaBackground), var(--freeter-workflowSwitcherDropAreaBackground)),
         var(--freeter-workflowSwitcherBackground);
@@ -206,26 +181,22 @@
   &:not(:hover)::-webkit-scrollbar {
     display: none;
   }
-  // A tab scrolled into view (keyboard focus) stops clear of the sticky Add bar at the end.
   scroll-padding-inline-end: 160px;
   scroll-padding-block-end: 40px;
 }
 
 .workflow-switcher-action-bar {
   height: 36px;
-  // Padding, not margin: the sticky bar's own background then covers the gaps too, so no tab shows through them.
   margin: 0;
   min-width: 100px;
   padding: 0 24px 0 12px;
   box-sizing: content-box;
 
-  // Add Workflow stays in view when the tabs overflow and scroll: right after the last tab, or at the end of the bar.
   position: sticky;
   right: 0;
   bottom: 0;
   flex-shrink: 0;
   background-color: var(--freeter-workflowSwitcherBackground);
-  // Alone (a project with no workflows yet): the space before it as before (it was margin plus padding).
   &:first-child {
     padding-left: 24px;
   }
@@ -247,16 +218,10 @@
   }
 }
 
-// After a section on the left (project switcher, edit toggle, palette, merged shelf), the first tab's left border goes
-// under that section's divider (the list clips it): one line between them, not two.
 .workflow-switcher-bar:not(.is-vertical) .workflow-switcher-bar-section + .workflow-switcher > .workflow-switcher-item:first-child {
   margin-left: -1px;
 }
 
-// The merged Top Bar's widgets on the left: the tabs (and Add after them) move to the right end of the list. An empty
-// item with an auto margin takes the free space before them. Not justify-content: flex-end, which would put tabs that
-// overflow out of reach on the left: the auto margin becomes 0 then, the list scrolls as usual, and the first tab
-// meets the section before the list as above.
 .workflow-switcher-bar.is-shelf-left > .workflow-switcher::before {
   content: '';
   margin-left: auto;

@@ -11,7 +11,6 @@
   bottom: 0;
   background-color: var(--freeter-widgetBackground);
   color: var(--freeter-widgetColor);
-  // Clip the header/body to the rounded layout-item corners: 4px outside, less its 1px border.
   border-radius: 3px;
   overflow: hidden;
 }
@@ -39,14 +38,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-// Selectable header only for Webpage widget — its dynamic title carries the
-// current URL/page title, which users often want to copy. Other widget types
-// revert to body's user-select:none (standard Electron chrome behavior).
 .widget[data-widget-type="webpage"] .widget-header-name {
   user-select: text;
   cursor: text;
 }
-// The tab list and (when the widget adds tabs) the + after it.
 .widget-header-tabs-bar {
   position: absolute;
   top: 0;
@@ -60,7 +55,7 @@
   height: 26px;
   display: flex;
   overflow-x: auto;
-  scrollbar-width: none; // 26px header has no room for a scrollbar; the wheel handler in widget.tsx scrolls instead
+  scrollbar-width: none;
 }
 .widget-header-tab {
   flex: 0 1 auto;
@@ -116,7 +111,6 @@
   font-weight: 700;
   background: var(--freeter-widgetBackground);
 }
-// A closable tab: the tab and its x share one border and background.
 .widget-header-tab-wrap {
   flex: 0 1 auto;
   min-width: 0;
@@ -141,7 +135,6 @@
   color: var(--freeter-widgetHeaderColor);
   cursor: pointer;
   opacity: 0.6;
-  // Centers the icon in the 26px header row.
   display: flex;
   align-items: center;
   height: 26px;
@@ -156,7 +149,6 @@
 .widget-header-tab-add {
   padding: 0 10px;
 }
-// The ▾ belongs to the + before it (one split control), so it sits close to it.
 .widget-header-tab-add-menu {
   padding: 0 8px 0 0;
 }
@@ -171,12 +163,9 @@
   height: 10px;
 }
 .widget-header-action-bar {
-  // Hidden by opacity, not visibility, so its buttons stay in the Tab order and a focused one shows the bar
-  // (:focus-within below): a widget with nothing focusable (Clock, any widget in Edit Mode, where the body is inert)
-  // is reachable by keyboard. No pointer events while hidden, so it does not cover the resize handles.
   opacity: 0;
   pointer-events: none;
-  z-index:1; // to overlap WidgetLayoutItem's resize handles
+  z-index:1;
   position: absolute;
   top: 0;
   right: 0;
@@ -185,12 +174,8 @@
   border-left: 1px solid var(--freeter-widgetHeaderBorder);
 }
 
-// With tabs and a +, the action bar keeps its own room at the end (hidden until hover), so it never covers + and ▾.
-// Tabs without a + (Webpage) keep the full width; the bar covers their end on hover.
 .widget-header-with-tabs {
   display: flex;
-  // The tab list, +, ▾ and the action bar are one flex row. The tab list (min-width 0, it scrolls) gives way first,
-  // so + and ▾ stay next to it and the action bar keeps its buttons.
   .widget-header-tabs-bar {
     display: contents;
   }
@@ -200,7 +185,6 @@
     margin-left: auto;
   }
 }
-// While anything drags or resizes: also out of the focus order, so a focused button cannot act unseen (no layout change).
 .dont-show-action-bar .widget-header-action-bar {
   visibility: hidden;
 }
@@ -222,7 +206,6 @@
   overflow: hidden;
 }
 
-// Fallback shown by WidgetErrorBoundary in place of a crashed widget.
 .widget-error {
   padding: 8px;
   overflow: auto;

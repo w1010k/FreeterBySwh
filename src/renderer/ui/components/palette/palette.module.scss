@@ -4,10 +4,8 @@
  */
 
 .palette {
-  // Containing block for the absolutely positioned dropdown sections.
   position: relative;
   background-color: var(--freeter-paletteBackground);
-  // border: 1px solid var(--freeter-paletteBorder);
 }
 
 @mixin palette-tab-hover {
@@ -49,9 +47,6 @@
   }
 }
 
-// Dropdowns float over the content instead of sitting in the flow: the side
-// (vertical) workflow bar would otherwise push its tabs down to make room, and
-// a bottom bar would open them below the window edge (see .drop-up).
 .palette-section {
   position: absolute;
   top: 100%;
@@ -66,21 +61,17 @@
   display: none;
   background-color: var(--freeter-paletteSectionBackground);
   box-shadow: 0 4px 8px 0 var(--freeter-paletteShadow);
-  // Forced colors (Windows high contrast) drop the shadow; this edge stays.
   border: 1px solid transparent;
 }
 
 .palette.drop-up .palette-section {
   top: auto;
   bottom: 100%;
-  // Opening upward from the foot of the window, 500px would push the search box
-  // off the top on short windows (min window height is 600px).
   max-height: min(500px, 60vh);
   box-shadow: 0 -4px 8px 0 var(--freeter-paletteShadow);
 }
 
 .palette-search {
-  // The section scrolls (max-height above); keep the search reachable while scrolled.
   position: sticky;
   top: 0;
   z-index: 1;
@@ -111,21 +102,16 @@
 $sections: 'add', 'paste';
 @each $section in $sections {
   .palette-tab-#{$section}:hover ~ .palette-section-#{$section},
-  // :focus-visible: a trigger a mouse click focused does not keep its list open after the mouse leaves.
   .palette-tab-#{$section}:focus-visible ~ .palette-section-#{$section} {
     display: block;
   }
 
-  // A visible focus inside keeps the section open while typing in the search input (a text field always shows its
-  // focus), even when the mouse leaves; it also makes the dropdown keyboard-reachable. Not :focus-within: an item a
-  // mouse click focused (items are Tab stops) would keep the list open over the worktable after the click.
   .palette-section-#{$section}:hover,
   .palette-section-#{$section}:has(:focus-visible) {
     display: block;
   }
 
   .palette-tab-#{$section}:has(~ .palette-section-#{$section}:hover),
-  // Not :has() inside :has() (invalid, it would drop the whole rule): a descendant of the section.
   .palette-tab-#{$section}:has(~ .palette-section-#{$section} :focus-visible) {
     @include palette-tab-hover;
   }
@@ -133,8 +119,6 @@ $sections: 'add', 'paste';
 
 .palette.hide-sections {
   .palette-section {
-    // The display:none, visibility:hidden block the native drag
-    // Using the transform method to fix that
     transition: transform 0.01s;
     transform: translateX(-9999px);
   }
@@ -164,7 +148,7 @@ $sections: 'add', 'paste';
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 14px;
-  line-height: 18px; // taller than the font: overflow:hidden would cut off g, p, y at 14px
+  line-height: 18px;
 }
 
 .palette-item-icon {

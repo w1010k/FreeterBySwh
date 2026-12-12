@@ -7,7 +7,7 @@
   font-family: 'Roboto Condensed', 'Malgun Gothic', sans-serif;
   font-size: 24px;
   font-weight: 700;
-  font-variant-numeric: tabular-nums; // the countdown does not shift each second
+  font-variant-numeric: tabular-nums;
  }
 
  .timer-run-screen {
@@ -17,7 +17,6 @@
   height: 100%;
   flex-direction: column;
   align-items: center;
-  // A small widget scrolls to its buttons instead of cutting them off on both sides.
   justify-content: safe center;
   overflow: auto;
 }
@@ -28,7 +27,7 @@
 
 .timer-run-buttons {
   display: flex;
-  flex-wrap: wrap; // Pause and Reset stack in a narrow widget
+  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
 }

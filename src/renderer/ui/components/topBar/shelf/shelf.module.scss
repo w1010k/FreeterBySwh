@@ -3,8 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// --shelf-bar-height is the height of the bar the shelf sits in. That bar defines it (.top-bar, or
-// .workflow-switcher-bar when the Top Bar is merged into it), and the tabs derive their size from it.
 .shelf {
   display: flex;
   margin: 0;
@@ -24,14 +22,10 @@
     display: none;
   }
 
-  // Inside the workflow bar (the Top Bar merged into it): in the flow, so the section is as wide as the tabs and can
-  // shrink (then the list scrolls).
   &.is-compact {
     position: static;
     flex: 1 1 auto;
     min-width: 0;
-    // Same overlaps as the workflow tabs next to it: the list covers the bar's bottom border, and the tabs start 1px
-    // above the list, which clips their top border (the bar has none).
     margin: 0 0 -1px;
 
     .shelf-item {
@@ -42,7 +36,6 @@
       font-size: 14px;
     }
 
-    // The tabs end at the section's edge, which draws the divider to the next section (or is the end of the bar).
     .shelf-item:last-child .shelf-item-caption {
       border-right-color: transparent;
     }
@@ -62,7 +55,6 @@
     box-sizing: border-box;
     white-space: nowrap;
     min-width: 96px;
-    // + 2: the tab overlaps the bar's 1px top/bottom borders (the list's top:-1/bottom:-1, or the margins when compact)
     height: calc(var(--shelf-bar-height) + 2px);
     padding: 0 12px;
     font-size: 16px;
@@ -74,7 +66,6 @@
     display: block;
     z-index: 1;
     position: fixed;
-    // `top` is an inline style: just under the tab, from its measured rect (shelfItemViewModel.ts).
     border: 1px solid var(--freeter-shelfWidgetBoxBorder);
     background-color: var(--freeter-shelfWidgetBoxBackground);
     box-shadow: 0 4px 8px 0 var(--freeter-shelfWidgetBoxShadow);
@@ -94,7 +85,6 @@
     border: 1px solid var(--freeter-shelfWidgetBoxWidgetBorder);
   }
 
-  // Drag handle at the bottom-right corner of the popup box (edit mode only).
   .shelf-item-resizer {
     position: absolute;
     right: 0;
@@ -105,8 +95,6 @@
     z-index: 2;
   }
 
-  // Keep the popup visible while resizing even if the cursor leaves the tab
-  // (the box is otherwise only shown on :hover / :focus-within).
   &.is-resizing .shelf-item-widget-box {
     visibility: visible;
   }
@@ -157,8 +145,6 @@
   }
 }
 
-// Transparent capture layer mounted only while dragging the popup resizer, so
-// the drag keeps tracking over webview widgets and shows a consistent cursor.
 .shelf-resize-overlay {
   position: fixed;
   inset: 0;

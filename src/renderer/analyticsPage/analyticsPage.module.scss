@@ -3,7 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// Standalone browser page: its own tokens (the app's theme vars don't exist here).
 :global(:root) {
   --bg: #f6f7f9;
   --surface: #ffffff;
@@ -11,7 +10,7 @@
   --text: #1d2330;
   --muted: #6b7380;
   --accent: #2f6fde;
-  --accent-solid: #2f6fde; // fill under white text (4.5:1 or more)
+  --accent-solid: #2f6fde;
   --accent-alt: #e08a2c;
   --danger: #c63d3d;
   --focus-bg: #eaf1fd;

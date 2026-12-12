@@ -18,7 +18,6 @@ module.exports = {
   devtool: isProd ? undefined : 'source-map',
   entry: {
     main: path.join(__dirname, 'src', 'main', 'index.ts'),
-    // The `acedeck` CLI (run with ELECTRON_RUN_AS_NODE=1 by resources/bin wrappers).
     cli: path.join(__dirname, 'src', 'main', 'cli', 'index.ts'),
   },
   output: {
@@ -32,7 +31,6 @@ module.exports = {
     })]
   },
   target: 'electron-main',
-  // Native module: loaded from node_modules at run time (electron-builder unpacks its .node files).
   externals: {
     'node-pty': 'commonjs node-pty',
   },

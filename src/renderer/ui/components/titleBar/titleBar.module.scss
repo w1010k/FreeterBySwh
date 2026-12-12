@@ -3,7 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-// The OS draws the window buttons over the right end (titleBarOverlay): the padding keeps the title clear of them.
 .title-bar {
   position: fixed;
   top: 0;
@@ -17,7 +16,6 @@
   color: var(--freeter-componentColor);
   font-size: 13px;
   user-select: none;
-  // Drags the window and double-click maximizes (the OS handles both); the menus opt out.
   -webkit-app-region: drag;
 }
 
@@ -27,7 +25,6 @@
   -webkit-app-region: no-drag;
 }
 
-// The Hide Menu Bar setting: the names come back while the menu bar has focus (Alt, Alt+letter).
 .menu-bar.is-auto-hidden:not(:focus-within) {
   opacity: 0;
   pointer-events: none;
@@ -51,7 +48,6 @@
   }
 }
 
-// The access key letter is underlined while the menu bar is in use, as in OS menu bars.
 .mnemonic {
   text-decoration: none;
 }
@@ -59,8 +55,6 @@
   text-decoration: underline;
 }
 
-// The app mark and the window title, side by side in the middle. The mark takes the title's color, so it suits every
-// theme; the title is cut with an ellipsis when the window is narrow, the mark stays.
 .title {
   flex: 1;
   min-width: 0;

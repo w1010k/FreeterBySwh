@@ -8,7 +8,6 @@
   flex-direction: column;
   width: 100%;
   height: 100%;
-  // The background is the terminal theme's (inline style in widget.tsx), so the padding around xterm matches it.
 }
 
 .host {
@@ -19,7 +18,6 @@
 
 .error {
   padding: 8px;
-  // The color is the terminal palette's red (inline in widget.tsx): it sits on the terminal background, not the app's.
   font-size: 0.9em;
 }
 

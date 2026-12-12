@@ -6,15 +6,12 @@
 .modal-screen {
   z-index: 1000;
   position: fixed;
-  // Under the app's title bar (TitleBar), so the window stays movable while a screen is open.
   top: var(--app-title-bar-height, 0px);
   left: 0;
   right: 0;
   bottom: 0;
   background-color: var(--freeter-modalScreenBackground);
   color: var(--freeter-modalScreenColor);
-  // Focused only to start the keyboard focus inside the dialog (Tab goes on to its controls); a ring around the
-  // whole window would mark no control.
   &:focus-visible {
     outline: none;
   }

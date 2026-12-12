@@ -1,11 +1,3 @@
-/*
- * Builds every app icon file from acedeck.svg. Run from the repo root after changing the drawing:
- *
- *   yarn electron resources/icon/build-icons.js
- *
- * Electron draws the SVG (no extra dependency). Writes the Linux PNG set, the Windows .ico and the PNGs the running
- * app loads (tray at 1x and 2x, Linux window). The file and folder names still say "freeter": see docs/dev/decisions.md D86.
- */
 const { app, BrowserWindow } = require('electron');
 const fs = require('fs');
 const os = require('os');
@@ -13,11 +5,8 @@ const path = require('path');
 
 const root = path.join(__dirname, '..', '..');
 const linuxSizes = [16, 32, 48, 64, 128, 256, 512, 1024];
-// As the icon it replaces: small sizes as bitmaps, 256 as PNG.
 const icoSizes = [16, 32, 48, 256];
 
-// Keep this run's Electron profile out of the app's data folders. One fixed folder, reused by every run: a new one
-// per run could not be removed at exit (Chromium's child processes still hold it) and would pile up.
 app.setPath('userData', path.join(os.tmpdir(), 'acedeck-icons-profile'));
 
 /** One .ico image: a 32-bit bottom-up bitmap with an (empty) AND mask, or the PNG as is. */
@@ -28,7 +17,7 @@ function icoImage(size, png, rgba) {
   const header = Buffer.alloc(40);
   header.writeUInt32LE(40, 0);
   header.writeInt32LE(size, 4);
-  header.writeInt32LE(size * 2, 8); // image + mask
+  header.writeInt32LE(size * 2, 8);
   header.writeUInt16LE(1, 12);
   header.writeUInt16LE(32, 14);
   const pixels = Buffer.alloc(size * size * 4);
@@ -69,7 +58,6 @@ async function build() {
   await win.loadURL('about:blank');
   const svg = fs.readFileSync(path.join(__dirname, 'acedeck.svg')).toString('base64');
   const sizes = [...new Set([...linuxSizes, ...icoSizes])];
-  // Drawn on a canvas of the exact pixel size, so the result does not depend on the display scale.
   const drawn = await win.webContents.executeJavaScript(`(async () => {
     const img = new Image();
     img.src = 'data:image/svg+xml;base64,${svg}';
@@ -98,7 +86,6 @@ async function build() {
     fs.writeFileSync(path.join(root, 'resources', 'linux', 'freeter-icons', `${size}x${size}.png`), png(size));
   }
   fs.writeFileSync(path.join(root, 'src', 'assets', 'app-icons', '16.png'), png(16));
-  // Electron's Tray picks this one on displays scaled 150% and up, instead of stretching the 16px image.
   fs.writeFileSync(path.join(root, 'src', 'assets', 'app-icons', '16@2x.png'), png(32));
   fs.writeFileSync(path.join(root, 'src', 'assets', 'app-icons', '256.png'), png(256));
   fs.writeFileSync(
@@ -107,7 +94,6 @@ async function build() {
   );
 }
 
-// A failure (a broken SVG, a locked output file) must end the run: the hidden window would keep the app alive.
 app.whenReady().then(build).then(() => app.quit(), err => {
   console.error('Icons were not built:', err instanceof Error ? err.message : err);
   app.exit(1);

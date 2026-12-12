@@ -12,7 +12,6 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  // `safe` keeps the top clocks reachable when the list outgrows a small widget and scrolls.
   justify-content: safe center;
   gap: 10px;
 }

@@ -11,17 +11,15 @@
   right: 0;
 }
 
-// Shown while widgets sit below the bottom edge (see widgetLayout.tsx).
 .more-below {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px; // the layout padding (calcs.ts); over a widget that crosses the edge it covers 4px of its cut-off part
+  height: 4px;
   background: var(--freeter-scrollbarThumb);
   pointer-events: none;
 }
-// A maximized widget covers the view and the worktable cannot scroll.
 .widgetLayout:has(.is-maximized) + .more-below {
   display: none;
 }
@@ -31,7 +29,7 @@
   visibility: hidden;
 
   &.is-drop-area * {
-    pointer-events: none; // fixes issues caused by dragleave called when dragging over layout items
+    pointer-events: none;
   }
 
   &.is-visible {
@@ -44,22 +42,8 @@
 
   &::-webkit-scrollbar {
     display: none;
-    // width: 6px;
-    // height: 6px;
   }
 
-  // &:not(:hover) {
-  //   &::-webkit-scrollbar{
-  //     display: none;
-  //   }
-  // }
-  // &::-webkit-scrollbar-thumb{
-  //   opacity: 0;
-  //   transition: opacity 200ms ease;
-  // }
-  // &:hover::-webkit-scrollbar-thumb{
-  //   opacity: 0;
-  // }
 }
 
 .no-widgets {
@@ -78,7 +62,6 @@
 
 .layout-item {
   position: absolute;
-  // Only the move and the size glide; borders, opacity and theme colors change at once.
   transition: transform 100ms ease, width 100ms ease, height 100ms ease;
   @media (prefers-reduced-motion: reduce) {
     transition: none;
@@ -88,9 +71,6 @@
   box-sizing: border-box;
   z-index: 0;
 
-  /* Absolute positioned elements ignore the padding of the parent. */
-  /* This fix adds padding at the bottom of the widget layout using a transparent padding-size element. */
-  /* Must match layoutPadding in calcs.ts (4px): a larger spacer pokes past the viewport and makes it scroll by a pixel or two. */
   &:after {
     content: "";
     display: block;
@@ -102,7 +82,6 @@
   }
 
   &[draggable=true]:hover {
-    // border-style: dotted;
     border-color: var(--freeter-widgetLayoutItemEditHoverBorder);
   }
 
@@ -121,13 +100,6 @@
   }
 
   &.is-maximized {
-    // top: 6px !important;
-    // left: 6px !important;
-    // right: 6px !important;
-    // bottom: 6px !important;
-    // transform: none !important;
-    // width: auto !important;
-    // height: auto !important;
     z-index: 1;
     box-shadow: 0 0 8px 0 var(--freeter-widgetLayoutItemShadow);
   }
@@ -162,16 +134,6 @@
       bottom: -1px;
       right: -1px;
       cursor: se-resize;
-      // &::after {
-      //   content: "";
-      //   position: absolute;
-      //   right: 3px;
-      //   bottom: 3px;
-      //   width: 5px;
-      //   height: 5px;
-      //   border-right: 2px solid rgba(0, 0, 0, 0.4);
-      //   border-bottom: 2px solid rgba(0, 0, 0, 0.4);
-      // }
     }
 
     &.nw {
@@ -220,12 +182,10 @@
 
     &.n {
       top: -1px;
-      // transform: rotate(225deg);
     }
 
     &.s {
       bottom: -1px;
-      // transform: rotate(45deg);
     }
   }
 }
