@@ -2,6 +2,20 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Feature map (`docs/기능 지도.md`) and comments
+
+`docs/기능 지도.md` says what each module, function and class does in the app's features. It holds the role, intent,
+constraints and outside facts that code comments used to hold.
+
+- Before you read or change code, read the section of `docs/기능 지도.md` for that feature (and the `### \`path\``
+  section of each file you touch).
+- Do not write new comments. Exceptions: JSDoc (`/** */`) on declarations, license headers, and comments a tool reads
+  (`eslint-disable-next-line`, `@ts-expect-error`, `// @ts-check`, build or codegen directives). Put any other
+  explanation in `docs/기능 지도.md`.
+- When you change code, update `docs/기능 지도.md` in the same commit and run `yarn check:feature-map`. It must pass:
+  every module under `src` and every top-level function and class must have an entry, and every path and backticked
+  name in the map must exist in the code.
+
 ## Developer docs (`docs/dev/`)
 
 Detailed docs written for Claude. Before changing code, open `docs/dev/README.md` (an index of which doc to read for
