@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import { SHARED_DATA_CHANGED_EVENT, SharedDataChangedEventDetail } from '@/base/sharedDataEvents';
 
 /**
@@ -12,7 +12,7 @@ import { SHARED_DATA_CHANGED_EVENT, SharedDataChangedEventDetail } from '@/base/
  * true (typically: user is currently editing this widget's input). Pass a
  * nullish `scope` to opt out of subscription (e.g. note widget without a key).
  *
- * `shouldSkip` and `reload` are read via refs so callers don't have to
+ * `shouldSkip` and `reload` are read through an Effect Event so callers don't have to
  * memoize them — the subscription itself only re-runs when widgetType/scope
  * change.
  */
@@ -22,10 +22,11 @@ export function useSharedDataChangedEffect(
   shouldSkip: () => boolean,
   reload: () => void
 ) {
-  const shouldSkipRef = useRef(shouldSkip);
-  const reloadRef = useRef(reload);
-  shouldSkipRef.current = shouldSkip;
-  reloadRef.current = reload;
+  const onChanged = useEffectEvent(() => {
+    if (!shouldSkip()) {
+      reload();
+    }
+  });
 
   useEffect(() => {
     if (!scope) {
@@ -36,10 +37,7 @@ export function useSharedDataChangedEffect(
       if (!detail || detail.widgetType !== widgetType || detail.sharedKeyId !== scope) {
         return;
       }
-      if (shouldSkipRef.current()) {
-        return;
-      }
-      reloadRef.current();
+      onChanged();
     };
     window.addEventListener(SHARED_DATA_CHANGED_EVENT, handler);
     return () => window.removeEventListener(SHARED_DATA_CHANGED_EVENT, handler);

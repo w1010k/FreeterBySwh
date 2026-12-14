@@ -128,7 +128,7 @@ upstream (`FreeterApp/Freeter`)의 새 릴리스를 받는 절차. 2.8 병합 (�
 | note, to-do-list 위젯과 spec                  | 포크 기능 (공유 라이브 동기화, in-memory store)을 유지한다.                                                 |
 | upstream이 바꾼 전역 관례                     | 포크 파일도 맞춘다. 2.8에서는 scss를 기본 import (`import styles from`)로 통일했다.                         |
 | jest 30                                       | 제거된 `toBeCalled*` 별칭을 `toHaveBeenCalled*`로 바꾼다.                                                   |
-| react-hooks 7 신규 규칙                       | `set-state-in-effect`, `refs`를 `src/renderer/eslint.config.mjs`에서 `warn`으로 낮췄다. 후속 정리 대상이다. |
+| react-hooks 7 신규 규칙                       | `set-state-in-effect`, `refs`를 `warn`으로 낮췄다. 2026-12-13에 정리하고 error로 되돌렸다 (D15).            |
 
 근거: 커밋 0ebf9ac 메시지, `src/renderer/eslint.config.mjs`.
 

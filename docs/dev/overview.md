@@ -35,7 +35,7 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
   - scss import를 upstream 방식 `import styles from '...module.scss'`로 통일했다.
   - jest 30에서 사라진 `toBeCalled*` 별칭을 `toHaveBeenCalled*`로 바꿨다.
   - react-hooks@7의 새 규칙 `react-hooks/set-state-in-effect`, `react-hooks/refs`를 `warn`으로 낮췄다
-    (`src/renderer/eslint.config.mjs`). 커밋 메시지는 후속 정리 대상이라고 적는다.
+    (`src/renderer/eslint.config.mjs`). 2026-12-13에 경고를 정리하고 preset 기본값인 error로 되돌렸다 (decisions.md D15).
 - CHANGES #2의 "Electron 36 → 41"은 2.8 병합 전 기록이다. 2.8 병합으로 `^42.1.0`이 되었고, 이후 포크가 `^45.4.1`로 올렸다 [fork #117].
 
 ### 기술 스택

@@ -24,11 +24,5 @@ export default [
         { 'name': 'Link', 'linkAttribute': 'to' }
       ]
     }
-  },
-  {
-    rules: {
-      'react-hooks/set-state-in-effect': 'warn',
-      'react-hooks/refs': 'warn'
-    }
   }
 ];

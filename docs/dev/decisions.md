@@ -141,6 +141,8 @@
   npm 전환 (`package-lock.json`, npm 스크립트·CI)은 받지 않는다. `react-hooks/set-state-in-effect`, `react-hooks/refs` 규칙은 warn으로
   낮춘다.
 - 이유: lint 규칙 완화는 코드 주석 기록. "새로 켜진 두 규칙이 포크 위젯의 의도된 패턴을 잡아서, 병합이 막히지 않도록 경고로 낮춘다. 나중에 재검토한다."
+- 후속 (2026-12-13): 두 규칙의 경고를 모두 정리하고 warn 낮춤을 없앴다. 지금은 `reactHooks.configs.flat.recommended`의 기본값인 error다.
+  렌더 중에 최신 콜백을 ref에 담는 패턴은 `useEffectEvent`로, effect 안에서 상태를 비우는 패턴은 키와 함께 저장한 상태로 바꿨다.
 - 근거: 커밋 0ebf9ac 메시지, `src/renderer/eslint.config.mjs`
 
 #### D87. Electron 42 → 45 업그레이드

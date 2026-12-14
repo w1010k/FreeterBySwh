@@ -6,7 +6,7 @@
 import { ContextMenuEvent, ReactComponent, SvgIcon, WidgetReactComponentProps, arrDown14Svg, arrUp14Svg, close14Svg } from '@/widgets/appModules';
 import { Settings } from './settings';
 import styles from './widget.module.scss';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createActionBarItems } from '@/widgets/webpage/actionBar';
 import { sanitizeUrl } from '@common/helpers/sanitizeUrl';
 import { createContextMenuFactory } from '@/widgets/webpage/contextMenu';
@@ -359,6 +359,10 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     return undefined;
   }, [setContextMenuFactory, webviewIsReady, widgetApi, url, autoReload, autoReloadStopped, translated, toggleTranslate])
 
+  const logPageVisit = useEffectEvent((text: string, detail: string) => {
+    widgetApi.logActivity('page_visit', { text, detail });
+  });
+
   useEffect(() => {
     const webviewEl = webviewRef.current;
 
@@ -392,7 +396,7 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
       onTabInfo?.({pageTitle: curTitle, dynamicTitle: dynTitle});
       if (curUrl && curUrl !== lastLoggedUrlRef.current) {
         lastLoggedUrlRef.current = curUrl;
-        widgetApi.logActivity('page_visit', { text: curTitle || curUrl, detail: curUrl });
+        logPageVisit(curTitle || curUrl, curUrl);
       }
     }
     const handlePageTitleUpdated = () => publishTitle();

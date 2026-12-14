@@ -917,8 +917,8 @@
 - 증상: 옛 패턴으로 쓴 코드가 테스트나 lint에서 실패하거나 경고를 낸다.
 - 원인: 2.8의 의존성 업그레이드 (Jest 30, eslint-plugin-react-hooks 7 등)와 코드 정리가 들어왔다.
 - 규칙: SCSS 모듈은 default import (`import styles from ...`)로 쓴다. Jest 30에는 `toBeCalled*` 별칭이 없으므로 `toHaveBeenCalled*`를 쓴다.
-  `react-hooks/set-state-in-effect`, `react-hooks/refs`는 `src/renderer/eslint.config.mjs`에서 warn으로 낮춰 두었다 (포크 위젯의 의도된 패턴
-  때문, 재검토 과제).
+  `react-hooks/set-state-in-effect`, `react-hooks/refs`는 error다. 렌더 중에 `ref.current`를 읽거나 쓰지 말고 (최신 콜백은 `useEffectEvent`),
+  effect 안에서 setState를 바로 부르지 않는다 (decisions.md D15 후속).
 - 근거: 커밋 0ebf9ac 메시지, `src/renderer/eslint.config.mjs`
 
 #### ESM 전용 패키지와 Jest

@@ -98,9 +98,10 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
   }, [saveNote, loadNote])
 
   useEffect(() => {
+    const versions = loadVersion;
     loadNote();
     return () => {
-      loadVersion.current++;
+      versions.current++;
       updateCounts.cancel();
     };
   }, [loadNote, updateCounts])
@@ -113,6 +114,13 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
       flush();
     };
   }, [saveNote])
+
+  const attachTextArea = useCallback((el: HTMLTextAreaElement | null) => {
+    textAreaRef.current = el;
+    if (el) {
+      el.value = loadedNote.current;
+    }
+  }, []);
 
   const isEditing = useCallback(() => {
     const editorEl = editorRef.current?.e;
@@ -184,9 +192,8 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     ? <>
         <textarea
           key={settings.markdown?'md':undefined}
-          ref={textAreaRef}
+          ref={attachTextArea}
           className={styles['textarea']}
-          defaultValue={loadedNote.current}
           onChange={handleChange}
           onBlur={handleBlur}
           placeholder='Write a note here'

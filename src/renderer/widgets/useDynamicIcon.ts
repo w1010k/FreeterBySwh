@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * Fetch and track a dynamic icon for a widget keyed by some string (URL,
  * file path, …). Handles:
  *   - Initial fetch on mount + whenever `key` changes.
- *   - Flash-free reset so stale icons don't linger during key changes.
+ *   - Flash-free reset so stale icons don't linger during key changes: the
+ *     fetched icon is stored with its key and shown only while that key is current.
  *   - `retryIfMissing()` helper for use inside user-click handlers: skips
  *     if we already have an icon, otherwise force-refetches with cache
  *     bypass. A ref-guarded stale check prevents a late response from
@@ -23,23 +24,23 @@ export function useDynamicIcon(
   fetchFn: (key: string, bypassCache?: boolean) => Promise<string | null>,
   key: string
 ): { icon: string | null; retryIfMissing: () => void } {
-  const [icon, setIcon] = useState<string | null>(null);
+  const [fetched, setFetched] = useState<{ key: string; icon: string | null }>({ key, icon: null });
+  const icon = fetched.key === key ? fetched.icon : null;
   const keyRef = useRef(key);
   useEffect(() => { keyRef.current = key; }, [key]);
 
   useEffect(() => {
     let cancelled = false;
-    setIcon(null);
     if (!key) {
       return undefined;
     }
     fetchFn(key).then(dataUri => {
       if (!cancelled) {
-        setIcon(dataUri);
+        setFetched({ key, icon: dataUri });
       }
     }).catch(() => {
       if (!cancelled) {
-        setIcon(null);
+        setFetched({ key, icon: null });
       }
     });
     return () => { cancelled = true; };
@@ -52,7 +53,7 @@ export function useDynamicIcon(
     const keyAtCall = key;
     fetchFn(keyAtCall, true).then(dataUri => {
       if (dataUri && keyAtCall === keyRef.current) {
-        setIcon(dataUri);
+        setFetched({ key: keyAtCall, icon: dataUri });
       }
     }).catch(() => undefined);
   }, [key, icon, fetchFn]);

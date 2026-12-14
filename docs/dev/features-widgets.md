@@ -259,7 +259,7 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 
 #### 동적 아이콘과 동적 타이틀
 
-- **`useDynamicIcon(fetchFn, key)`**: `key`가 바뀔 때마다 아이콘을 비우고 다시 조회한다. `retryIfMissing()`은 아이콘이 없을 때만 `bypassCache=true`로
+- **`useDynamicIcon(fetchFn, key)`**: `key`가 바뀔 때마다 다시 조회한다. 아이콘은 키와 함께 저장하고 현재 키와 같을 때만 보이므로, 키가 바뀌면 바로 null이 된다. `retryIfMissing()`은 아이콘이 없을 때만 `bypassCache=true`로
   재조회하고, 응답이 늦게 와서 키가 이미 바뀌었으면 버린다. `fetchFn`은 렌더마다 같은 참조여야 한다 [fork #21].
 - **재시도 정책**: main 캐시는 실패도 세션 동안 기억한다. 그래서 Link/File Opener는 사용자가 버튼을 누를 때 `retryIfMissing()`을 함께 부른다 (상세: CHANGES #21).
 - **아이콘 렌더**: `Button`(`src/renderer/ui/components/basic/button/button.tsx`)의 `iconImgSrc`가 있으면 `<img>`로 그린다. 렌더러 CSP
