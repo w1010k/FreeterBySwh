@@ -36,13 +36,13 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
   - jest 30에서 사라진 `toBeCalled*` 별칭을 `toHaveBeenCalled*`로 바꿨다.
   - react-hooks@7의 새 규칙 `react-hooks/set-state-in-effect`, `react-hooks/refs`를 `warn`으로 낮췄다
     (`src/renderer/eslint.config.mjs`). 2026-12-13에 경고를 정리하고 preset 기본값인 error로 되돌렸다 (decisions.md D15).
-- CHANGES #2의 "Electron 36 → 41"은 2.8 병합 전 기록이다. 2.8 병합으로 `^42.1.0`이 되었고, 이후 포크가 `^45.4.1`로 올렸다 [fork #117].
+- CHANGES #2의 "Electron 36 → 41"은 2.8 병합 전 기록이다. 2.8 병합으로 `^42.1.0`이 되었고, 이후 포크가 `^45.4.1`로 올렸다 [fork #117]. 그 뒤 같은 메이저 패치로 `^45.7.0`이 되었다.
 
 ### 기술 스택
 
 | 구성 요소                             | 버전 (`package.json`) | 용도와 비고                                                                                        |
 |---------------------------------------|-----------------------|----------------------------------------------------------------------------------------------------|
-| Electron                              | ^45.4.1               | upstream 2.8에서 36 → 42, 포크에서 42 → 45 [fork #117]                                             |
+| Electron                              | ^45.7.0               | upstream 2.8에서 36 → 42, 포크에서 42 → 45 [fork #117]                                             |
 | React, react-dom                      | ^19.2.6               | renderer UI, Analytics 페이지                                                                      |
 | TypeScript                            | ^6.0.3                | 루트 `tsconfig.json`: `moduleResolution: bundler`, `strict`                                        |
 | Zustand                               | ^5.0.13               | `zustand/vanilla` store, UI 훅은 `zustand/traditional` `useStoreWithEqualityFn`                    |
