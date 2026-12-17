@@ -109,5 +109,8 @@
     "use-sync-external-store": "^1.6.0",
     "uuid": "^14.0.0",
     "zustand": "^5.0.13"
+  },
+  "resolutions": {
+    "websocket-driver": "^0.8.3"
   }
 }
