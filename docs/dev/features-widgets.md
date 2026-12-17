@@ -415,7 +415,7 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 - **remount 장치**: 바깥 `WidgetComp`가 `<NoteInner key={sharedKeyId ?? '__self__'}>`로 키가 바뀔 때 다시 마운트해 새 데이터를 읽는다 [fork #8].
 - **하단 카운트**: 단어 수·글자 수를 250ms 디바운스한 로컬 state로 표시한다. 한자·가나는 글자당 1단어로 센다 [fork #50 #72].
 - **주의점**:
-  - textarea가 uncontrolled (`defaultValue` + ref)다. 외부 변경은 `textAreaRef.current.value`나 마크다운 편집기의 `setContent()`로 직접 넣는다
+  - textarea가 uncontrolled다. 첫 값은 ref 콜백 `attachTextArea`가 마운트 때 넣는다. 외부 변경은 `textAreaRef.current.value`나 마크다운 편집기의 `setContent()`로 직접 넣는다
     (CHANGES #8, #39).
   - 포커스 중 도착한 공유 변경은 버리지 않고 보류했다가 blur 때 반영한다. 마크다운 모드의 포커스 대상은 편집기 요소 (`editor.e`)다 (CHANGES #39).
   - 비동기 재읽기는 `loadVersion`으로 요청 세대를 확인한다. 요청 뒤의 사용자 편집·새 요청·언마운트가 이전 결과를 무효화한다. 새 내용을 적용하거나 언마운트할 때 글자 수 디바운스도 취소한다.

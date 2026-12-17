@@ -120,7 +120,7 @@
 - 증상: (회피) Note 글자 수를 헤더 동적 타이틀로 보내면 키 입력마다 앱 store에 쓰게 된다.
 - 원인: `setDynamicTitle`은 `ui.widgetDynamicTitles`를 갱신하는 store 쓰기다. store 쓰기는 구독자 selector 재실행을 부른다. 이 필드는 저장 대상이 아니라서
   저장 타이머는 재설정하지 않는다 (`saveState`가 같은 JSON을 건너뜀, #30 후속). 그 전에는 저장 타이머도 재설정했다.
-- 규칙: 키 입력 빈도로 바뀌는 값은 위젯 로컬 state에 두고 디바운스한다. Note는 textarea를 uncontrolled (`defaultValue` + ref)로 두고 카운트를 250ms 디바운스한다.
+- 규칙: 키 입력 빈도로 바뀌는 값은 위젯 로컬 state에 두고 디바운스한다. Note는 textarea를 uncontrolled로 두고 (첫 값은 ref 콜백 `attachTextArea`가 넣는다) 카운트를 250ms 디바운스한다.
 - 근거: CHANGES #50, `src/renderer/widgets/note/widget.tsx` `updateCounts`
 
 #### 이벤트 핸들러가 읽는 렌더 상태
@@ -812,7 +812,7 @@
 
 - 출처: `[fork #8]`
 - 증상: 다시 읽은 내용이 화면에 반영되지 않았다.
-- 원인: `defaultValue`는 마운트 때만 적용된다.
+- 원인: uncontrolled 입력의 첫 값은 마운트 때만 들어간다 (Note는 ref 콜백 `attachTextArea`, 예전에는 `defaultValue`).
 - 규칙: uncontrolled 입력은 `ref.current.value`에 직접 쓴다. 스코프가 바뀌면 `key`로 remount한다.
 - 근거: CHANGES #8, `src/renderer/widgets/note/widget.tsx`
 
