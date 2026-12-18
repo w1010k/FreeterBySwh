@@ -8,12 +8,10 @@ import { createUiState } from '@/base/state/ui';
 import linkOpener from '@/widgets/link-opener';
 import webQuery from '@/widgets/web-query';
 import webpage from '@/widgets/webpage';
-import fileExplorer from '@/widgets/file-explorer';
 
 test('widgets that open URLs in the OS (any scheme can start a program) always ask the AI user', () => {
   expect(linkOpener.runsPrograms).toBe(true);
   expect(webQuery.runsPrograms).toBe(true);
-  expect(fileExplorer.runsPrograms).toBe(true);
 });
 
 test('the Webpage widget names its settings that run code in pages', () => {

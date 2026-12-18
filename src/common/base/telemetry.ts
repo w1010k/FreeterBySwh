@@ -96,7 +96,7 @@ export const telemetryEventTypeLabels: Record<TelemetryEventType, string> = {
   activity_tick: 'A closed active interval (durationMs); count = keystrokes in it (no content)',
   web_search: 'A search performed in a Web Query widget (text = query)',
   page_visit: 'A page navigated to in a Webpage widget (text = title, detail = url)',
-  file_open: 'A file opened via File Explorer / File Opener (text = name, detail = path)',
+  file_open: 'A file opened via File Opener (or the removed File Explorer) (text = name, detail = path)',
   todo_done: 'A to-do item marked complete (text = item text)',
   os_window: 'A foreground OS app/window segment that ended (text = app, detail = window title, durationMs = time on it)',
   system_event: 'A system power/session event (text = lock|unlock|suspend|resume)',

@@ -4421,6 +4421,29 @@ Web Query 설정에서 내장 엔진 (Google, Naver 등) 줄에 **Placeholder** 
 - **수정**: `src/common/ipc/channels.ts`, `src/main/controllers/controller.ts`, `src/main/index.ts`, `src/main/infra/ipcMain/ipcMain.ts`, `src/renderer/index.tsx`
 - **테스트**: `tests/main/infra/errorLog/errorLog.spec.ts`, `tests/main/application/useCases/errorLog/logRendererError.spec.ts`, `tests/renderer/infra/errorLog/errorLog.spec.ts` (신규), `tests/main/controllers/controller.spec.ts`, `tests/main/infra/ipcMain/ipcMain.spec.ts` (수정)
 
+## 120. File Explorer 제거 *(2026-12-18)*
+
+File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이미 배치한 File Explorer는 `Unknown widget type`으로 표시된다. 편집 모드에서 그 위젯을 직접 삭제할 수 있다. AI 동작 `file-explorer.search`도 없어졌다. 폴더나 파일을 여는 버튼은 File Opener가 계속 맡는다.
+
+**구조**
+
+- 위젯 구현 (`src/renderer/widgets/file-explorer/`), 아이콘, AI 동작, 등록, 기본 팔레트 항목, 전용 테스트를 제거했다.
+- 이 위젯만 쓰던 fs API `readDir`와 `search`를 WidgetApi, renderer provider, IPC 채널 (`fs-read-dir`, `fs-search`), main controller, use case (`readDir`, `searchFiles`), main provider에서 제거했다. 공통 타입 파일 `src/common/base/fs.ts`도 쓰는 곳이 없어 지웠다.
+- `getHomeDir` (Terminal의 기본 작업 폴더)와 `getImageDataUrl` (작업대 배경 이미지)은 유지한다.
+
+**까다로웠던 포인트**
+
+- 제거는 #96 (D63)과 같은 방식이다. 위젯 등록만 빼면 `initAppStateWidgets`가 미등록 타입의 설정을 보존하고 셸이 안내를 표시한다. 배치와 설정을 자동으로 지우지 않으므로 코드를 되돌리면 기존 File Explorer가 그대로 돌아온다.
+- IPC 채널은 앱 내부 전용이라 바깥 소비자가 없다. 그래서 두 단계로 나누지 않고 한 번에 제거했다.
+- 예전 활동 기록의 `file_open` 이벤트에는 File Explorer로 연 파일도 섞여 있다. 이벤트 형식은 바꾸지 않았고 설명만 고쳤다.
+- `@pierre/trees`는 File Explorer만 쓰던 의존성이지만 이번 변경에서는 남겼다.
+
+**수정 파일**
+
+- **삭제**: `src/renderer/widgets/file-explorer/` 전체, `src/main/application/useCases/fs/{readDir,searchFiles}.ts`, `src/common/base/fs.ts`
+- **수정**: `src/renderer/widgets/index.ts`, `src/renderer/base/state/ui.ts`, `src/renderer/base/widgetApi.ts`, `src/renderer/base/widgetType.ts`, `src/renderer/application/interfaces/fsProvider.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/infra/fsProvider/fsProvider.ts`, `src/renderer/ui/components/applicationSettings/applicationSettings.tsx`, `src/common/ipc/channels.ts`, `src/common/base/telemetry.ts`, `src/main/application/interfaces/fsProvider.ts`, `src/main/controllers/fs.ts`, `src/main/infra/fsProvider/fsProvider.ts`, `src/main/index.ts`
+- **테스트**: `tests/renderer/widgets/file-explorer/`, `tests/main/application/useCases/fs/{readDir,searchFiles}.spec.ts` (삭제), `tests/main/controllers/fs.spec.ts`, `tests/main/infra/fsProvider/fsProvider.spec.ts`, `tests/renderer/infra/fsProvider/fsProvider.spec.ts`, `tests/renderer/application/useCases/widget/getWidgetApi.spec.ts`, `tests/renderer/widgets/registry.spec.ts`, `tests/renderer/widgets/setupSut.tsx`, `tests/{main,renderer}/infra/mocks/fsProvider.ts` (수정)
+
 ## 부록: 참고 문서
 
 - `CLAUDE.md` — 이 저장소 구조·명령 가이드 (Claude Code용이지만 일반 참고용으로도 OK)

@@ -49,7 +49,7 @@
 
 ### 시나리오 ④ — 개발/운영 대시보드
 
-**File Explorer**(즐겨찾기 폴더 트리) + **Commander**(자주 쓰는 명령을 클릭 한 번에 터미널 실행) + **Link/File Opener**(링크·파일을 버튼 하나로 열기) + **System Monitor**(CPU·RAM·디스크 실시간)를 묶으면, 손이 자주 가는 운영 도구들이 한 판에 모입니다.
+**Commander**(자주 쓰는 명령을 클릭 한 번에 터미널 실행) + **Link/File Opener**(링크·파일을 버튼 하나로 열기) + **System Monitor**(CPU·RAM·디스크 실시간)를 묶으면, 손이 자주 가는 운영 도구들이 한 판에 모입니다.
 
 ---
 
@@ -120,7 +120,7 @@ AceDeck은 평소엔 **보기 모드**(깔끔하게 사용만), 무언가를 추
 |---|---|
 | **프로젝트** | 가장 큰 단위. 보통 고객사·제품·역할별로 나눕니다. 전환하면 작업판 전체가 바뀝니다. |
 | **워크플로우** | 한 프로젝트 안의 작업판 탭. "리서치", "운영", "회의" 식으로 나눕니다. |
-| **위젯** | 작업판 격자에 올리는 개별 도구. 14종 제공(4장 참고). |
+| **위젯** | 작업판 격자에 올리는 개별 도구. 13종 제공(4장 참고). |
 | **탑 바 / 셸프** | 화면 상단(또는 측면)의 항상 보이는 영역. 프로젝트와 상관없이 늘 곁에 둘 위젯을 올립니다. 워크플로우 전환·프로젝트 관리 버튼도 여기 있습니다. |
 | **편집 모드** | 위젯·탭을 추가/이동/삭제할 수 있는 상태. 평소엔 보기 모드로 두고 씁니다. |
 | **메모리 세이버** | 한동안 안 본 워크플로우를 메모리에서 자동으로 내려 자원을 아끼는 기능. 다시 열면 복구됩니다(앱 설정에서 임계값 조정). |
@@ -131,9 +131,9 @@ AceDeck은 평소엔 **보기 모드**(깔끔하게 사용만), 무언가를 추
 
 ## 4. 위젯 카탈로그
 
-Markdown Editor, Pomodoro, Stopwatch, AI Chat, Spreadsheet는 제거되었습니다. 기존 배치는 `Unknown widget type`으로 표시되며 편집 모드에서 삭제할 수 있습니다. 위젯에 저장한 데이터와 원본 Markdown 파일은 지우지 않습니다.
+Markdown Editor, Pomodoro, Stopwatch, AI Chat, Spreadsheet, File Explorer는 제거되었습니다. 기존 배치는 `Unknown widget type`으로 표시되며 편집 모드에서 삭제할 수 있습니다. 위젯에 저장한 데이터와 원본 Markdown 파일은 지우지 않습니다.
 
-모두 14종입니다. 편집 모드에서 팔레트의 "Add Widget"으로 추가합니다.
+모두 13종입니다. 편집 모드에서 팔레트의 "Add Widget"으로 추가합니다.
 
 ### 정보 임베드
 
@@ -153,7 +153,6 @@ Markdown Editor, Pomodoro, Stopwatch, AI Chat, Spreadsheet는 제거되었습니
 
 | 위젯 | 무엇을 | 언제 쓰나 |
 |---|---|---|
-| **File Explorer** | 즐겨찾기 폴더들을 트리로 보여주고 더블클릭으로 OS 기본 앱에서 열기. `Ctrl+F`로 모든 하위 폴더에서 이름 검색 | 자주 들어가는 폴더 몇 개를 한눈에 두고 탐색할 때 |
 | **File Opener** | 등록한 파일·폴더를 버튼 클릭 한 번으로 연결된 앱에서 열기 | 특정 파일/폴더를 빠르게 열어야 할 때 |
 | **Link Opener** | 등록한 링크(또는 링크 묶음)를 브라우저로 한 번에 열기 | 매번 함께 여는 사이트 세트가 있을 때 |
 | **Commander** | 명령줄을 등록해 터미널에서 클릭 한 번으로 실행 | 자주 치는 명령(빌드·배포·스크립트)을 버튼화할 때 |
@@ -221,7 +220,7 @@ PC에 설치한 Claude Code나 Codex 같은 AI 에이전트가 실행 중인 Ace
 - **주요 명령**: `acedeck actions`는 할 수 있는 작업 목록, `acedeck run app.describe`는 현재 구조입니다. 입력이 필요한 작업은 JSON을 UTF-8 파일에 저장한 뒤 `acedeck run workflow.create --input-file input.json`처럼 실행합니다. PowerShell과 cmd는 명령줄 인자의 따옴표를 지우므로 `--input '<JSON>'`은 bash 같은 셸에서만 씁니다. 에이전트에게는 `acedeck guide`의 출력을 읽게 하면 됩니다.
 - **MCP 연결**: Claude Code는 MCP 설정에 `"command": "<경로>\\acedeck.cmd", "args": ["mcp"]`를 넣습니다. Codex는 `-c mcp_servers.acedeck.command=...`와 함께 `-c mcp_servers.acedeck.default_tools_approval_mode="approve"`가 필요합니다 (Codex는 기본으로 MCP 도구 호출을 막습니다).
 - **확인 상자**: 무언가를 바꾸는 작업은 AceDeck이 "An AI agent ... wants to: ..." 상자를 띄웁니다. **Allow**를 눌러야 실행되고, 2분 안에 답하지 않으면 거절됩니다.
-- **항상 허용**: 앱 설정의 **AI Actions: Always Allow**를 켜면 확인 상자 없이 실행됩니다. 단, PC에서 프로그램이나 명령을 실행할 수 있는 작업 (Commander, File Opener, File Explorer, Terminal, Link Opener, Web Query와 그 설정 변경·추가, 다운로드 폴더 변경, Webpage 이동과 주소·user agent·세션·스크립트·CSS 변경, 다른 컴퓨터를 가리키는 경로)은 계속 묻습니다. AI가 읽은 노트나 웹 페이지의 글이 AI를 엉뚱하게 움직일 수 있으니, 그 위험을 받아들일 때만 켜세요.
+- **항상 허용**: 앱 설정의 **AI Actions: Always Allow**를 켜면 확인 상자 없이 실행됩니다. 단, PC에서 프로그램이나 명령을 실행할 수 있는 작업 (Commander, File Opener, Terminal, Link Opener, Web Query와 그 설정 변경·추가, 다운로드 폴더 변경, Webpage 이동과 주소·user agent·세션·스크립트·CSS 변경, 다른 컴퓨터를 가리키는 경로)은 계속 묻습니다. AI가 읽은 노트나 웹 페이지의 글이 AI를 엉뚱하게 움직일 수 있으니, 그 위험을 받아들일 때만 켜세요.
 - **보내는 데이터**: 에이전트가 읽은 내용 (프로젝트·워크플로우·위젯 이름, 그리고 에이전트가 읽은 Note 본문, To-Do 항목)은 그 에이전트의 회사 (Anthropic, OpenAI 등)로 전송됩니다.
 - **앱 안에서 쓰기**: **Terminal** 위젯 안에서는 (설치본에서) `acedeck` 명령이 PATH에 들어 있으므로, 그 안에서 실행한 Claude Code·Codex에게 `acedeck guide`를 읽게 하면 됩니다.
 - **확인이 거절되는 경우**: 설정 창이 열려 있을 때, 확인 상자에 다 보일 수 없을 만큼 긴 변경일 때, 확인을 기다리는 사이 실행될 내용이 바뀌었을 때는 쓰기가 실행되지 않습니다.

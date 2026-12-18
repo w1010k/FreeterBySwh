@@ -539,13 +539,13 @@
 
 #### D43. File Explorer 트리 구현
 
-- 상태: 유효
+- 상태: 대체됨: D90 (위젯 제거)
 - 출처: `[fork #31 #32]`
 - 결정: `@pierre/trees`(beta)로 트리를 그리고, 폴더는 펼칠 때만 읽으며 (lazy), 루트 (즐겨찾기)는 `preparePresortedFileTreeInput`으로 등록 순서를 유지한다. 폴더
   더블클릭은 열지 않고 펼침만 한다. 숨김 판정은 이름의 `.` 접두사뿐이다.
 - 이유: 거대 트리에서도 가볍게. 더블클릭은 결국 클릭 두 번이라 폴더 열기와 펼침이 충돌한다.
 - 버린 대안: 커스텀 comparator로 루트만 무정렬 (자식의 natural 정렬을 재구현해야 해 회귀 위험). Windows 숨김 속성 읽기 (네이티브 바인딩 의존성 추가).
-- 근거: CHANGES #31, #32, `src/renderer/widgets/file-explorer/widget.tsx`
+- 근거: CHANGES #31, #32 (`src/renderer/widgets/file-explorer/widget.tsx`, #120에서 제거됨)
 
 #### D44. System Monitor의 main IPC
 
@@ -738,6 +738,15 @@
 - 결정: 세 위젯의 구현, 등록, 전용 의존성과 파일 IPC를 제거한다. 기존 배치와 설정, 위젯 저장 데이터, 원본 Markdown 파일은 보존한다. 미등록 타입은 기존 셸의 `Unknown widget type`으로 표시한다.
 - 이유: 사용자 요청으로 세 기능을 제거한다. 데이터를 자동 삭제하지 않아 코드 변경을 되돌렸을 때 기존 배치를 다시 사용할 수 있게 한다.
 - 근거: CHANGES #96, `src/renderer/widgets/index.ts`, `src/renderer/base/state/app.ts` `initAppStateWidgets`, `src/renderer/ui/components/widget/widget.tsx`
+
+#### D90. File Explorer 제거
+
+- 상태: 유효
+- 출처: `[fork #120]`
+- 결정: File Explorer의 구현, 등록, AI 동작과 이 위젯만 쓰던 fs API (`readDir`, `search`)를 WidgetApi부터 IPC 채널과 main use case까지 제거한다. `getHomeDir`와
+  `getImageDataUrl`은 다른 기능이 쓰므로 유지한다. 기존 배치와 설정은 D63과 같이 보존하고 `Unknown widget type`으로 표시한다.
+- 이유: 사용자 요청으로 기능을 제거한다 (2026-12-18). 쓰는 곳이 없는 IPC 채널을 남기지 않는다. 채널은 앱 내부 전용이라 두 단계 제거가 필요 없다.
+- 근거: CHANGES #120, `src/renderer/widgets/index.ts`, `src/main/controllers/fs.ts`
 
 #### D69. 저장 실패 전파와 제한 재시도
 

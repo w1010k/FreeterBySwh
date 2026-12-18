@@ -205,8 +205,6 @@ function _createWidgetApiFactory({
         openPath: (path) => shellProvider.openPath(path)
       }),
       fs: () => ({
-        readDir: (dirPath, opts) => fsProvider.readDir(dirPath, opts),
-        search: (roots, query, opts) => fsProvider.search(roots, query, opts),
         getHomeDir: () => fsProvider.getHomeDir(),
       }),
       terminal: () => ({

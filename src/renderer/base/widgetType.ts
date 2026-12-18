@@ -35,7 +35,7 @@ export interface WidgetType<TSettings = WidgetSettings> extends Entity {
   readonly aiActions?: readonly WidgetAiAction[];
   /**
    * The widget runs programs or shell commands on the PC, or hands paths or URLs of any scheme to the OS (Commander,
-   * File Opener, File Explorer, Terminal, Link Opener, Web Query): AI actions on it
+   * File Opener, Terminal, Link Opener, Web Query): AI actions on it
    * and AI changes to its settings always ask, even with "always allow" on.
    */
   readonly runsPrograms?: boolean;

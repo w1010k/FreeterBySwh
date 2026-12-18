@@ -30,8 +30,7 @@ Original Freeter: [**Home**][home] | [**Download**][download] | [**Community**][
   typing, and open the start folder.
 - **AI agent control**: AI agents such as Claude Code and Codex work with projects, workflows and widgets through the
   `acedeck` CLI or as an MCP server (`acedeck mcp`). Write actions wait for your OK.
-- **New widgets**: File Explorer (favorite folders as a tree, with subfolder search), D-Day, Clock (world time zones),
-  Calculator and System Monitor.
+- **New widgets**: D-Day, Clock (world time zones), Calculator and System Monitor.
 - **Better widgets**: Note and To-Do List shared across workflows, Web Query with many built-in engines and several
   search boxes, Link and File Opener with automatic icons and titles, Timer with pause and desktop notifications.
 - **Local-only usage analytics** (opt-in): time per workflow and app, an activity timeline and a report in your

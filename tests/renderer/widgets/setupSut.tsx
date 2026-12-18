@@ -142,8 +142,6 @@ export function setupWidgetSut<T>(widgetType: WidgetType<T>, initSettings: T, op
       ...mockWidgetApi.shell
     },
     fs: {
-      readDir: jest.fn(async () => []),
-      search: jest.fn(async () => ({ hits: [], limit: null })),
       getHomeDir: jest.fn(async () => ''),
       ...mockWidgetApi.fs
     },

@@ -219,6 +219,7 @@ Freeter는 자유 소프트웨어이며, [라이선스][license] 조건에 따�
 117. Electron 45 - 지원이 끝난 Electron 42를 45로 올려 Webpage 위젯의 내장 Chromium이 156이 되고 보안 패치를 다시 받음. *(2026-11-20)*
 118. Web Query placeholder 지정 - 내장 엔진 줄에도 Placeholder 칸이 생겨 검색창 안내 문구를 직접 정하고, 비우면 "Search Google" 같은 자동 문구를 그대로 씀. *(2026-11-29)*
 119. 오류 로그 파일 - 앱에서 난 오류를 데이터 폴더 옆 `logs/error.log`에 남기고, 시작에 실패하면 빈 창 대신 오류 메시지를 보여 줌. *(2026-12-11)*
+120. File Explorer 제거 - Add Widget 목록에서 빠지고, 이미 배치한 위젯은 `Unknown widget type`으로 남아 편집 모드에서 지울 수 있음 (설정은 보존). *(2026-12-18)*
 
 부가적으로 OS 노출 라벨 (트레이 툴팁, 윈도우 타이틀, 앱 메뉴, About 모달 등)은 **AceDeck**으로 표시해서 원본과 혼동되지 않게 했습니다 (#112 이전에는 Freeter-SWH).
 

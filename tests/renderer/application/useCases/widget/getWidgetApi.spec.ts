@@ -46,8 +46,6 @@ async function setup(deletingSharedDataKeys = new Set<string>()) {
     openPath: jest.fn()
   });
   const fsProvider = mockFsProvider({
-    readDir: jest.fn(),
-    search: jest.fn(),
     getHomeDir: jest.fn()
   });
   const iconProvider = mockIconProvider({
@@ -449,15 +447,6 @@ describe('getWidgetApiUseCase()', () => {
     } = await setup()
 
     const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['fs']);
-
-    widgetApi.fs.readDir('/some/dir');
-    expect(fsProvider.readDir).toHaveBeenLastCalledWith('/some/dir', undefined);
-
-    const opts = { includeHidden: false, includeSizes: false };
-    widgetApi.fs.readDir('/some/dir', opts);
-    expect(fsProvider.readDir).toHaveBeenLastCalledWith('/some/dir', opts);
-    widgetApi.fs.search(['/a'], 'q', { includeHidden: false });
-    expect(fsProvider.search).toHaveBeenLastCalledWith(['/a'], 'q', { includeHidden: false });
 
     widgetApi.fs.getHomeDir();
     expect(fsProvider.getHomeDir).toHaveBeenCalledTimes(1);

@@ -57,10 +57,8 @@
 - 출처: `[upstream 구조, fork #31]`
 - 증상: 위젯 안에서 `position: fixed`로 띄운 컨텍스트 메뉴가 엉뚱한 위치에 떴다.
 - 원인: 위젯 타일은 `transform: translate(...)`로 배치된다. transform 조상 아래의 `position: fixed`는 그 transform 조상을 기준으로 잡힌다.
-- 규칙: 위젯 안의 팝업은 `createPortal(..., document.body)`로 띄우고 `clientX`/`clientY`로 위치를 잡는다. File Explorer는 `@pierre/trees`가 메뉴
-  내부 클릭을 바깥 클릭으로 보지 않도록 포털 루트에 `data-file-tree-context-menu-root="true"`를 단다.
-- 근거: CHANGES #31, `src/renderer/ui/components/worktable/widgetLayout/widgetLayoutItem.tsx`,
-  `src/renderer/widgets/file-explorer/widget.tsx`
+- 규칙: 위젯 안의 팝업은 `createPortal(..., document.body)`로 띄우고 `clientX`/`clientY`로 위치를 잡는다.
+- 근거: CHANGES #31, `src/renderer/ui/components/worktable/widgetLayout/widgetLayoutItem.tsx` (처음 겪은 File Explorer는 #120에서 제거됨)
 
 #### 팔레트 기본 목록
 
@@ -102,7 +100,7 @@
 - 증상: 설정이 바뀌지 않았는데 File Explorer 트리가 통째로 재빌드되거나 effect가 매 렌더 다시 돌았다.
 - 원인: store와 설정은 같은 내용이어도 새 배열을 줄 수 있다. 배열을 deps에 두면 identity가 바뀔 때마다 effect가 실행된다.
 - 규칙: 내용 기반 원시값 (예: `pathsKey = paths.join('\n')`)이나 필요한 원소 (`urls[0]`)를 deps에 둔다.
-- 근거: CHANGES #22, #31, `src/renderer/widgets/file-explorer/widget.tsx` `pathsKey`
+- 근거: CHANGES #22, #31 (File Explorer의 `pathsKey`, 위젯은 #120에서 제거됨)
 
 #### 렌더마다 새로 만드는 콜백
 
@@ -474,7 +472,7 @@
 - 증상: File Explorer 검색 결과의 자체 메뉴와 함께, 편집 모드의 위젯 메뉴 (위젯 삭제·복사)가 같이 떴다.
 - 원인: 위젯 틀 (`widgetViewModel.ts`의 `onContextMenuHandler`)이 위젯 안에서 올라오는 `contextmenu`로 자기 메뉴를 띄운다. `preventDefault`만으로는 막히지 않는다.
 - 규칙: 위젯이 자체 메뉴를 띄우는 오른쪽 클릭은 `stopPropagation`도 한다.
-- 근거: `src/renderer/widgets/file-explorer/widget.tsx` (결과 줄 `onContextMenu`)
+- 근거: CHANGES #105 (File Explorer 결과 줄 `onContextMenu`, 위젯은 #120에서 제거됨)
 
 #### 실행 중 데이터 폴더 복사
 
@@ -752,7 +750,7 @@
 - 원인: `@pierre/trees`(beta)의 검색·이름변경 입력이 `isComposing`을 가드하지 않는다.
 - 규칙: 이 라이브러리 입력에 한글 지원을 기대하는 기능을 얹지 않는다. 라이브러리 검색은 끄고 (`search: false`) 자체 검색창을 쓴다 (#105). 직접 만든 입력의
   keydown은 `isComposing`이면 무시한다 (조합을 끝내는 Enter가 결과를 열지 않게).
-- 근거: CHANGES #31, #105
+- 근거: CHANGES #31, #105 (File Explorer는 #120에서 제거됨)
 
 #### beta 라이브러리의 시그니처 변화
 
@@ -762,8 +760,8 @@
 - 원인: beta.6의 `resetPaths`는 첫 인자가 배열이 아니면 그 인자를 options로 읽는다. `resetPaths(undefined, { preparedInput })`가 깨졌다. Jest는
   수동 mock을 쓰므로 실제 라이브러리 동작을 확인하지 않는다.
 - 규칙: 라이브러리가 타입으로 선언한 오버로드만 쓴다 (`resetPaths({ preparedInput })`). `undefined as unknown as ...` 같은 캐스트로 시그니처를 우회하지 않는다.
-  `@pierre/trees`를 올린 뒤에는 앱에서 File Explorer를 직접 열어 확인한다.
-- 근거: CHANGES #31, `src/renderer/widgets/file-explorer/widget.tsx`
+  `@pierre/trees`를 올린 뒤에는 그 라이브러리를 쓰는 화면을 앱에서 직접 열어 확인한다.
+- 근거: CHANGES #31 (이 라이브러리를 쓰던 File Explorer는 #120에서 제거됨)
 
 ### 위젯 간 공유 데이터 동기화
 
@@ -1052,7 +1050,7 @@
 - 증상: (회피) Windows 경로에서 basename, 부모 경로, 트리 중첩이 깨진다.
 - 원인: Windows는 `\`와 드라이브 문자를 쓴다. `@pierre/trees`는 POSIX 경로 문자열과 후행 `/`로 디렉터리를 식별한다.
 - 규칙: 경로 분해는 `/[/\\]/`로 두 구분자를 모두 처리한다. 트리 키는 이름 기반 상대 POSIX 경로로 만들고 `key → 절대경로` Map으로 되돌린다.
-- 근거: CHANGES #22, #31, #37, `src/renderer/widgets/file-explorer/treeModel.ts`
+- 근거: CHANGES #22, #31, #37 (File Explorer의 `treeModel.ts`, 위젯은 #120에서 제거됨)
 
 #### 숨김 파일 판정
 
