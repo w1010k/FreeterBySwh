@@ -111,7 +111,7 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
 | `data/`                        | `appStore.ts`, `appStateStorage.ts`                                                                  |
 | `registry/registry.ts`         | 위젯 타입 목록 (`@/widgets`의 default export)을 제공                                                 |
 | `ui/`                          | 컴포넌트 팩토리, view-model 훅, 공용 훅 (`ui/hooks/`), 에셋                                          |
-| `widgets/`                     | 위젯 14종과 `_template` ([features-widgets.md](features-widgets.md))                                 |
+| `widgets/`                     | 위젯 13종과 `_template` ([features-widgets.md](features-widgets.md))                                 |
 | `helpers/`                     | 리스너 목록 클래스 `Event` (`helpers/event.ts`)                                                      |
 | `preload/`                     | preload 스크립트 (별도 번들, 별도 `tsconfig.json`)                                                   |
 | `analyticsPage/`               | 기본 브라우저에서 여는 Analytics 리포트 페이지 (별도 번들) [fork #87]                                |
