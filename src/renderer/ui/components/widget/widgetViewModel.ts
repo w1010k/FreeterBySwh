@@ -195,7 +195,7 @@ export function createWidgetViewModelHook({
       state.ui.editMode,
       !!state.ui.worktable.resizingItem || !!state.ui.dragDrop.from
     ])
-    const [actionBarItemsViewMode, setActionBarItemsViewMode] = useState<ActionBarItems>([]);
+    const [widgetActionBarItems, setWidgetActionBarItems] = useState<ActionBarItems | null>(null);
     const [headerTabs, setHeaderTabs] = useState<WidgetHeaderTabs | null>(null);
     const [contextMenuFactoryViewMode, setContextMenuFactoryViewMode] = useState<WidgetContextMenuFactory | undefined>(undefined);
 
@@ -206,18 +206,26 @@ export function createWidgetViewModelHook({
     const widgetApi = useMemo(() => getWidgetApiUseCase(
       widget.id,
       !!env.isPreview,
-      (items) => setActionBarItemsViewMode([...items, ...createActionBarCommonItemsViewMode(widgetType?.maximizable || false, maximizeAction)]),
+      (items) => setWidgetActionBarItems(items),
       (factory: WidgetContextMenuFactory | undefined) => setContextMenuFactoryViewMode(() => factory),
       (api) => setExposedApiUseCase(widget.id, api),
       (title) => setWidgetDynamicTitleUseCase(widget.id, title),
       (type, payload) => logTelemetryActivityUseCase(type, { ...payload, widgetId: widget.id }),
       (tabs) => setHeaderTabs(tabs),
       widgetType?.requiresApi || []
-    ), [env.isPreview, maximizeAction, widget.id, widgetType?.maximizable, widgetType?.requiresApi])
+    ), [env.isPreview, widget.id, widgetType?.requiresApi])
 
     const coreName = widget.coreSettings.name;
     const baseName = getWidgetDisplayName(widget, widgetType);
     const widgetName = coreName !== '' ? coreName : (dynamicTitle || baseName);
+
+    const isMaximizable = widgetType?.maximizable || false;
+    const actionBarItemsViewMode: ActionBarItems = useMemo(
+      () => widgetActionBarItems
+        ? [...widgetActionBarItems, ...createActionBarCommonItemsViewMode(isMaximizable, maximizeAction)]
+        : [],
+      [widgetActionBarItems, isMaximizable, maximizeAction]
+    );
 
     const actionBarItems: ActionBarItems = useMemo(
       () => editMode

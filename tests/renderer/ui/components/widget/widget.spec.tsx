@@ -49,7 +49,7 @@ async function setup({
   const showContextMenuUseCase = jest.fn();
   const setExposedApiUseCase = jest.fn();
   const setWidgetDynamicTitleUseCase = jest.fn();
-  const getWidgetApiUseCase = mocks?.getWidgetApiUseCase || (
+  const getWidgetApiUseCase = mocks?.getWidgetApiUseCase || jest.fn(
     (
       _widgetId: string,
       _previewMode: boolean,
@@ -88,9 +88,13 @@ async function setup({
   const Widget = createWidgetComponent({
     useWidgetViewModel
   })
+  const widgetEnv = env || fixtureWidgetEnvAreaShelf();
   const comp = await waitFor(() => render(
-    <Widget widget={ widget } env={env || fixtureWidgetEnvAreaShelf()} maximizeAction={maximizeAction} />
+    <Widget widget={ widget } env={widgetEnv} maximizeAction={maximizeAction} />
   ));
+  const rerenderWithMaximizeAction = (newMaximizeAction: ActionBarItem | undefined) => comp.rerender(
+    <Widget widget={ widget } env={widgetEnv} maximizeAction={newMaximizeAction} />
+  );
 
   return {
     comp,
@@ -101,6 +105,7 @@ async function setup({
     showContextMenuUseCase,
     getWidgetApiUseCase,
     nudgeLayoutItemUseCase,
+    rerenderWithMaximizeAction,
   }
 }
 
@@ -827,6 +832,47 @@ describe('<Widget />', () => {
     });
 
     expect(screen.queryAllByRole('button').length).toBe(2);
+  })
+
+  it('should swap the "maximize" widget action without recreating the widget API, when the maximizeAction prop changes', async () => {
+    const { getWidgetApiUseCase, rerenderWithMaximizeAction } = await setup({
+      appState: fixtureAppState({
+        entities: {
+          widgetTypes: {
+            ...fixtureWidgetTypeAInColl({
+              id: widgetTypeId1,
+              widgetComp: {
+                type: 'react',
+                Comp: ({widgetApi}) => {
+                  useEffect(() => {
+                    widgetApi.updateActionBar([
+                      fixtureActionBarItemA()
+                    ]);
+                  }, [widgetApi])
+                  return <></>;
+                }
+              } as WidgetReactComponent,
+              maximizable: true
+            }),
+          }
+        },
+        ui: {
+          editMode: false
+        }
+      }),
+      widget: fixtureWidgetA({
+        type: widgetTypeId1,
+      }),
+      maximizeAction: fixtureActionBarItemB()
+    });
+    expect(screen.getByRole('button', { name: 'title B' })).toBeInTheDocument();
+
+    rerenderWithMaximizeAction(fixtureActionBarItemC());
+
+    expect(screen.getByRole('button', { name: 'title C' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'title B' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'title A' })).toBeInTheDocument();
+    expect(getWidgetApiUseCase).toHaveBeenCalledTimes(1);
   })
 
   it('should not display the "maximize" widget action, when the maximizeAction prop is not set', async () => {

@@ -769,8 +769,8 @@
 
 - 출처: `[upstream, fork #8 변경]`
 - 증상: 위젯 설정의 `sharedKeyId`를 바꿔도 이전 저장소를 계속 썼다.
-- 원인: `widgetApi`는 `widgetViewModel`의 `useMemo`(deps: `env.isPreview`, `maximizeAction`, `widget.id`,
-  `widgetType?.maximizable`, `widgetType?.requiresApi`)로 고정된다. 설정 변경으로는 다시 만들어지지 않는다.
+- 원인: `widgetApi`는 `widgetViewModel`의 `useMemo`(deps: `env.isPreview`, `widget.id`, `widgetType?.requiresApi`)로 고정된다.
+  설정 변경이나 최대화로는 다시 만들어지지 않는다. 최대화 버튼은 위젯 API 밖에서 액션 바에 붙인다 (2026-12-18).
 - 규칙: 설정에 따라 달라지는 동작은 호출 시점에 상태를 읽는다. `dataStorage` 모듈은 `getStorage()`가 매 호출마다 공유 키를 다시 판정한다.
 - 규칙: To-Do 스코프는 위젯 API를 만들 때 위젯이 있던 워크플로우로 고정하고, 프로젝트만 매 호출 그 워크플로우에서 다시 찾는다. 위젯을 옮기면 컴포넌트가 새로
   마운트되어 새 API를 받는다. 옛 API는 언마운트 flush를 원래 스코프에 써야 한다. 고정을 첫 저장소 호출 때 하면 안 된다. 두 번째로 마운트된 위젯은 디스크를
