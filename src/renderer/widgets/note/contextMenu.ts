@@ -7,9 +7,10 @@ import { copyFullText, labelCopy, labelCopyFullText, labelCut, labelPaste, label
 import { WidgetApi, WidgetContextMenuFactory, WidgetMenuItem } from '@/widgets/appModules';
 
 export const textAreaContextId = 'textarea';
-export function createContextMenuFactory(elTextArea: HTMLTextAreaElement | null, widgetApi: WidgetApi): WidgetContextMenuFactory {
+export function createContextMenuFactory(getTextArea: () => HTMLTextAreaElement | null, widgetApi: WidgetApi): WidgetContextMenuFactory {
   return (contextId) => {
     const items: WidgetMenuItem[] = []
+    const elTextArea = getTextArea();
     if (elTextArea) {
       const itemsGroup: WidgetMenuItem[] = [
         {

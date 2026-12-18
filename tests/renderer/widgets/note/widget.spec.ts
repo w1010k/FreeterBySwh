@@ -131,6 +131,27 @@ describe('Note Widget', () => {
     expect(values.self).toBe('private edit');
     expect(values.shared).toBe('shared original');
   });
+  it('copies the current text from the action bar and the context menu after the markdown toggle replaced the textarea', async () => {
+    const updateActionBar = jest.fn();
+    const setContextMenuFactory = jest.fn();
+    const writeText = jest.fn();
+    const { setSettings } = setupNoteWidgetSut({
+      mockWidgetApi: { updateActionBar, setContextMenuFactory, clipboard: { writeText }, dataStorage: { getText: jest.fn().mockResolvedValue('abc') } }
+    });
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('abc'));
+    await waitFor(() => expect(updateActionBar).toHaveBeenCalled());
+    setSettings({ spellCheck: false, markdown: true, sharedKeyId: null });
+    const newTextArea = document.querySelector('textarea') as HTMLTextAreaElement;
+    newTextArea.value = 'abcdef';
+
+    await updateActionBar.mock.calls[updateActionBar.mock.calls.length - 1][0][0].doAction();
+    expect(writeText).toHaveBeenLastCalledWith('abcdef');
+
+    writeText.mockClear();
+    const factory = setContextMenuFactory.mock.calls[setContextMenuFactory.mock.calls.length - 1][0];
+    await factory('textarea')[0].doAction();
+    expect(writeText).toHaveBeenLastCalledWith('abcdef');
+  });
   it('destroys the markdown editor and its document listeners on unmount', async () => {
     const { comp } = setupWidgetSut(widgetType, { spellCheck: false, markdown: true, sharedKeyId: null }, {
       mockWidgetApi: { dataStorage: { getText: jest.fn().mockResolvedValue('saved note') } }

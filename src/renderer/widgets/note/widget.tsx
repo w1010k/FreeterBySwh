@@ -40,8 +40,9 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
 
   useEffect(() => {
     if (isLoaded) {
-      updateActionBar(createActionBarItems(textAreaRef.current, widgetApi));
-      setContextMenuFactory(createContextMenuFactory(textAreaRef.current, widgetApi));
+      const getTextArea = () => textAreaRef.current;
+      updateActionBar(createActionBarItems(getTextArea, widgetApi));
+      setContextMenuFactory(createContextMenuFactory(getTextArea, widgetApi));
     }
   }, [isLoaded, updateActionBar, setContextMenuFactory, widgetApi]);
 

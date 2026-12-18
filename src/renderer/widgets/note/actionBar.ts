@@ -8,14 +8,19 @@ import { canCopyFullText, copyFullText, labelCopyFullText } from './actions';
 import { WidgetApi } from '@/widgets/appModules';
 import { copyFullTextSvg } from './icons';
 
-export function createActionBarItems(elTextArea: HTMLTextAreaElement | null, widgetApi: WidgetApi): ActionBarItems {
-  return (!elTextArea) ? [] : [
+export function createActionBarItems(getTextArea: () => HTMLTextAreaElement | null, widgetApi: WidgetApi): ActionBarItems {
+  return (!getTextArea()) ? [] : [
     {
       enabled: canCopyFullText(),
       icon: copyFullTextSvg,
       id: 'COPY-FULL-TEXT',
       title: labelCopyFullText,
-      doAction: async () => copyFullText(elTextArea, widgetApi)
+      doAction: async () => {
+        const elTextArea = getTextArea();
+        if (elTextArea) {
+          copyFullText(elTextArea, widgetApi);
+        }
+      }
     }
   ];
 }
