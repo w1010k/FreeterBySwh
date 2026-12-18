@@ -37,7 +37,9 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
   - react-hooks@7의 새 규칙 `react-hooks/set-state-in-effect`, `react-hooks/refs`를 `warn`으로 낮췄다
     (`src/renderer/eslint.config.mjs`). 2026-12-13에 경고를 정리하고 preset 기본값인 error로 되돌렸다 (decisions.md D15).
 - CHANGES #2의 "Electron 36 → 41"은 2.8 병합 전 기록이다. 2.8 병합으로 `^42.1.0`이 되었고, 이후 포크가 `^45.4.1`로 올렸다 [fork #117]. 그 뒤 같은 메이저 패치로 `^45.7.0`이 되었다. 2026-12-17에 `yarn.lock`을 45.8.1 (보안 패치)로 다시 고정했다.
-- `package.json` `resolutions`: `websocket-driver`를 `^0.8.3`으로 강제한다. `webpack-dev-server` → `sockjs` → `faye-websocket`이 `^0.7.4`를 요구해서 critical 취약점이 있는 0.7.x가 남기 때문이다. 0.8에서 바뀐 동작은 draft75/76 프로토콜 기본 비활성화뿐이다. `webpack-dev-server` 6 등으로 0.8 이상을 직접 받게 되면 이 항목을 지운다.
+- `package.json` `resolutions`: `websocket-driver`를 `^0.8.3`으로 강제한다. `webpack-dev-server` → `sockjs` → `faye-websocket`이 `^0.7.4`를 요구해서 critical 취약점이 있는 0.7.x가 남기 때문이다. 0.8에서 바뀐 동작은 draft75/76 프로토콜 기본 비활성화뿐이다. `webpack-dev-server` 6 등으로 0.8 이상을 직접 받게 되면 이 항목을 지운다. 2026-12-18에 6.4.0을 시험했다가 5로 되돌렸다. 6은 첫 컴파일이 끝난 뒤에 포트를 열어서, `yarn dev`의 Electron이 먼저 떠 첫 로드가 `ERR_CONNECTION_REFUSED`로 실패했다. 6으로 올리려면 `dev:run`이 dev server 응답을 기다리게 해야 한다.
+- 2026-12-18에 react-devtools를 8로 올렸다. 7이 끌고 오던 Electron 23과 cross-spawn 5 취약점이 사라졌다 (8은 Electron 39).
+- preload `tsconfig.json`은 renderer·main처럼 `baseUrl` 없이 tsconfig 위치 기준 `paths`를 쓴다. TypeScript 6에서 `baseUrl`은 deprecated (TS5101)이고, fork-ts-checker 9.2.4에서 이 진단이 dev 빌드 (`dev:preload`)를 실패시켰다.
 
 ### 기술 스택
 
