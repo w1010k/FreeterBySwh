@@ -38,6 +38,7 @@ export function createStateStorage<TState extends object, TPersistentState exten
   onError?: StateStorageErrorHandler
 ): StateStorage<TState, TPersistentState> {
   let lastJson: string | undefined;
+  let lastPersistentState: TPersistentState | undefined;
   let loadFailed = false;
   const reported = new Set<'load' | 'save'>();
   const report = (phase: 'load' | 'save', error: unknown) => {
@@ -100,7 +101,12 @@ export function createStateStorage<TState extends object, TPersistentState exten
       if (loadFailed) {
         return;
       }
-      const json = JSON.stringify(createVersionedObject(persistentStateFactory(state), version));
+      const persistentState = persistentStateFactory(state);
+      if (persistentState === lastPersistentState) {
+        return;
+      }
+      lastPersistentState = persistentState;
+      const json = JSON.stringify(createVersionedObject(persistentState, version));
       if (json === lastJson) {
         return;
       }

@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { AppState, initAppStateWidgets, createPersistentAppState, mergeAppStateWithPersistentAppState, PersistentAppState, isPersistentAppState } from '@/base/state/app';
+import { AppState, initAppStateWidgets, createPersistentAppState, createMemoizedPersistentAppStateFactory, mergeAppStateWithPersistentAppState, PersistentAppState, isPersistentAppState } from '@/base/state/app';
 import { CreateSettingsState } from '@/widgets/appModules';
 import { fixtureWidgetA } from '@tests/base/fixtures/widget';
 import { fixtureAppConfig } from '@tests/base/fixtures/appConfig';
@@ -134,6 +134,26 @@ describe('AppState', () => {
       const gotPersistentState = createPersistentAppState(state);
 
       expect(gotPersistentState).toEqual(expectPersistentState);
+    })
+  })
+
+  describe('createMemoizedPersistentAppStateFactory', () => {
+    it('returns the previous result while only runtime UI state changes, and rebuilds on a persisted change', () => {
+      const factory = createMemoizedPersistentAppStateFactory();
+      const state = fixtureAppState({});
+      const first = factory(state);
+      expect(first).toEqual(createPersistentAppState(state));
+
+      const titleChanged: AppState = { ...state, ui: { ...state.ui, widgetDynamicTitles: { W: '00:59' } } };
+      expect(factory(titleChanged)).toBe(first);
+
+      const shelfChanged: AppState = { ...titleChanged, ui: { ...titleChanged.ui, shelf: { ...titleChanged.ui.shelf } } };
+      const second = factory(shelfChanged);
+      expect(second).not.toBe(first);
+      expect(second).toEqual(createPersistentAppState(shelfChanged));
+
+      const entitiesChanged: AppState = { ...shelfChanged, entities: { ...shelfChanged.entities, workflows: { ...shelfChanged.entities.workflows } } };
+      expect(factory(entitiesChanged)).not.toBe(second);
     })
   })
 

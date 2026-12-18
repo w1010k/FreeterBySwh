@@ -5,7 +5,7 @@
 
 import { StateStorage, StateStorageErrorHandler, createStateStorage, appStateDataStoragKey } from '@common/data/stateStorage';
 import { DataStorage } from '@common/application/interfaces/dataStorage';
-import { AppState, createPersistentAppState, currentAppStateVersion, migrateAppState, PersistentAppState, isPersistentAppState } from '@/base/state/app';
+import { AppState, createMemoizedPersistentAppStateFactory, currentAppStateVersion, migrateAppState, PersistentAppState, isPersistentAppState } from '@/base/state/app';
 
 export type AppStateStorage = StateStorage<AppState, PersistentAppState>
 export function createAppStateStorage(
@@ -18,7 +18,7 @@ export function createAppStateStorage(
     currentAppStateVersion,
     5000,
     migrateAppState,
-    createPersistentAppState,
+    createMemoizedPersistentAppStateFactory(),
     isPersistentAppState,
     onError
   );

@@ -334,7 +334,8 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 - 로드 검증: 래퍼가 아니면 `null`, migrate나 unwrap이 throw하면 `null`, 검증기 (`isPersistentAppState`, `isPersistentWindowState`)가 거부하면
   `null` → store는 기본값으로 시작 [fork #49]. 이때 비어 있지 않은 원본 텍스트를 `<키>-corrupt-<밀리초 시각>` 키로 먼저 저장한다 [fork #30 후속]
 - 저장 생략: `saveState`는 저장할 JSON이 마지막으로 넘긴 JSON과 같으면 debounce를 건드리지 않는다. 저장 대상이 아닌 필드 (예: `ui.widgetDynamicTitles`)만
-  바뀐 `set`이 저장을 계속 미루지 않게 한다 [fork #30 후속]
+  바뀐 `set`이 저장을 계속 미루지 않게 한다 [fork #30 후속]. 2026-12-18부터는 그 전에, 저장 형태 factory (`createMemoizedPersistentAppStateFactory`)가 저장 대상 slice의
+  참조가 그대로면 같은 객체를 돌려주고 `saveState`가 직렬화 자체를 건너뛴다.
 
 - 읽기나 손상 원본 백업이 실패하면 기본 화면을 표시하되 해당 stateStorage의 저장을 차단한다. 성공적으로 다시 로드하기 전에는 원본을 덮어쓰지 않는다 [fork #97].
 - 저장 실패는 키별 최신 값만 메모리에 유지하고 5초 간격으로 총 3회 시도한다. 그 뒤 자동 타이머는 멈춘다. 앱 상태는 영속 값이 바뀌거나 `flush`할 때 재개하며, 제목처럼 런타임 값만 바뀌어서는 재시도를 다시 시작하지 않는다. 위젯은 새 저장 요청이나 `flush`에서 재개한다. 종료 시 완료를 기다리지는 않으므로 영구적인 디스크 오류 뒤 앱을 닫으면 미저장 값은 소실될 수 있다 [fork #97].

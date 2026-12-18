@@ -7,6 +7,7 @@ import { StateStorage, createStateStorage, appStateDataStoragKey } from '@common
 import { createPersistentAppState, currentAppStateVersion, migrateAppState, isPersistentAppState } from '@/base/state/app';
 import { createAppStateStorage } from '@/data/appStateStorage'
 import { DataStorage } from '@common/application/interfaces/dataStorage';
+import { fixtureAppState } from '@tests/base/state/fixtures/appState';
 
 jest.mock('@common/data/stateStorage');
 const mockedCreateStateStorage = jest.mocked(createStateStorage);
@@ -31,11 +32,14 @@ describe('AppStateStorage', () => {
         currentAppStateVersion,
         5000,
         migrateAppState,
-        createPersistentAppState,
+        expect.any(Function),
         isPersistentAppState,
         onError
       );
       expect(gotVal).toBe(retVal);
+      const persistentStateFactory = mockedCreateStateStorage.mock.calls[0][5];
+      const appState = fixtureAppState({});
+      expect(persistentStateFactory(appState)).toEqual(createPersistentAppState(appState));
     })
   })
 })

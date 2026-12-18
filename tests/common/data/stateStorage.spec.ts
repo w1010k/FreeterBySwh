@@ -201,6 +201,24 @@ describe('StateStorage', () => {
       expect((await dataStorage.getJson(stateKeyInDataStorage) as VersionedObject<object>).obj).toEqual({ kept: 'layout' });
     })
 
+    it('should skip serializing when the persistent state factory returns the same object as last time', async () => {
+      const toJSON = jest.fn(() => ({ kept: 'layout' }));
+      const persistent = { toJSON };
+      const stateStorage = createStateStorage(
+        withJson(createInMemoryDataStorage()),
+        stateKeyInDataStorage,
+        1,
+        5000,
+        s => s,
+        (_s: { runtimeOnly: string }) => persistent
+      );
+
+      stateStorage.saveState({ runtimeOnly: '00:59' });
+      stateStorage.saveState({ runtimeOnly: '00:58' });
+
+      expect(toJSON).toHaveBeenCalledTimes(1);
+    })
+
     it('should immediately save the state if specified msecs cooldown = 0', async () => {
       const curVer = 1;
       const state = { state: 'test' };
