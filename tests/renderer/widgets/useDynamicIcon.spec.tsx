@@ -26,6 +26,17 @@ describe('useDynamicIcon', () => {
     expect(result.current.icon).toBe('data:image/png;base64,AAA');
   });
 
+  it('does not re-render when the fetch resolves to the icon it already holds', async () => {
+    const fetchFn = jest.fn(async () => null);
+    let renders = 0;
+    renderHook(() => { renders++; return useDynamicIcon(fetchFn, 'https://x.com'); });
+    const rendersAfterMount = renders;
+
+    await act(async () => { await Promise.resolve(); });
+
+    expect(renders).toBe(rendersAfterMount);
+  });
+
   it('does not fetch when key is empty and keeps icon null', () => {
     const fetchFn = jest.fn(async () => 'data:image/png;base64,AAA');
     const { result } = renderHook(() => useDynamicIcon(fetchFn, ''));

@@ -25,6 +25,9 @@ export function useDynamicIcon(
   key: string
 ): { icon: string | null; retryIfMissing: () => void } {
   const [fetched, setFetched] = useState<{ key: string; icon: string | null }>({ key, icon: null });
+  const storeIcon = useCallback((iconKey: string, iconValue: string | null) => {
+    setFetched(prev => (prev.key === iconKey && prev.icon === iconValue) ? prev : { key: iconKey, icon: iconValue });
+  }, []);
   const icon = fetched.key === key ? fetched.icon : null;
   const keyRef = useRef(key);
   useEffect(() => { keyRef.current = key; }, [key]);
@@ -36,15 +39,15 @@ export function useDynamicIcon(
     }
     fetchFn(key).then(dataUri => {
       if (!cancelled) {
-        setFetched({ key, icon: dataUri });
+        storeIcon(key, dataUri);
       }
     }).catch(() => {
       if (!cancelled) {
-        setFetched({ key, icon: null });
+        storeIcon(key, null);
       }
     });
     return () => { cancelled = true; };
-  }, [key, fetchFn]);
+  }, [key, fetchFn, storeIcon]);
 
   const retryIfMissing = useCallback(() => {
     if (!key || icon) {
@@ -53,10 +56,10 @@ export function useDynamicIcon(
     const keyAtCall = key;
     fetchFn(keyAtCall, true).then(dataUri => {
       if (dataUri && keyAtCall === keyRef.current) {
-        setFetched({ key: keyAtCall, icon: dataUri });
+        storeIcon(keyAtCall, dataUri);
       }
     }).catch(() => undefined);
-  }, [key, icon, fetchFn]);
+  }, [key, icon, fetchFn, storeIcon]);
 
   return { icon, retryIfMissing };
 }
