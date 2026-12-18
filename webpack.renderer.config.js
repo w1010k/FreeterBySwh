@@ -62,8 +62,7 @@ module.exports = {
             loader: 'swc-loader',
             options: {
               jsc: {
-                target: configFileObj.target,
-                paths: configFileObj.paths,
+                target: configFileObj.compilerOptions.target.toLowerCase(),
                 transform: {
                   react: {
                     runtime: 'automatic',

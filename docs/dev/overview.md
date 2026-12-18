@@ -459,6 +459,9 @@ infra 전용 구성: `infra/protocolHandler/` (`freeter-file` 스킴 등록) [up
 
 - 모든 TS는 `swc-loader`로 변환한다. 개발 빌드의 main, preload, renderer는 `ForkTsCheckerWebpackPlugin`으로 타입 검사를 병행한다 (analytics 설정에는
   없다)
+- swc `jsc.target`은 각 surface tsconfig의 `compilerOptions.target` (es2021)을 소문자로 넘긴다. 2026-12-18 전에는 최상위 `target`을 읽어 undefined가 되었고,
+  swc 기본값 es5로 컴파일되어 async, spread, 구조 분해가 helper 코드로 바뀌었다 (운영 번들 main 473→273KB, renderer 1.63→1.25MB). 경로 별칭은
+  `TsconfigPathsPlugin`이 처리하므로 swc에 `paths`를 넘기지 않는다.
 - renderer `DefinePlugin`: `VERSION` (package.json), `BUILT_AT`, `COMMIT_HASH` (`git rev-parse HEAD`), `BACKERS`
   (`backers.json`)
 - 모든 설정이 `EnvironmentPlugin({NODE_ENV: 'development'})`을 쓴다. 스크립트가 `cross-env NODE_ENV=...`로 값을 정한다
