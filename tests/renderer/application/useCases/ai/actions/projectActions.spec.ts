@@ -82,6 +82,14 @@ describe('createProjectAiActions()', () => {
     expect(get('project.rename').parse({ projectId: 'x', name: ' ' })).toBeUndefined();
   });
 
+  it.each(['constructor', '__proto__', 'toString'])('parse rejects the Object.prototype name %p as a project id', async id => {
+    const { get, appStore } = await setup();
+    const before = appStore.get().entities.projects;
+    expect(get('project.rename').parse({ projectId: id, name: 'x' })).toBeUndefined();
+    expect(get('project.delete').parse({ projectId: id })).toBeUndefined();
+    expect(appStore.get().entities.projects).toBe(before);
+  });
+
   it('project.delete removes the current project, its workflows and widgets, and switches to the next one', async () => {
     const { exec, appStore } = await setup();
     await expect(exec('project.delete', { projectId: fixtureProjectA().id })).resolves.toEqual({ ok: true, value: null });

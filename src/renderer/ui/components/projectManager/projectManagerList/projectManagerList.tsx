@@ -30,7 +30,9 @@ export function ProjectManagerList(props: ProjectManagerListProps) {
 
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
-  const visibleList = query === '' ? projectList : projectList.filter(item => item.settings.name.toLowerCase().includes(query));
+  const visibleList = query === ''
+    ? projectList
+    : projectList.filter(item => item.id === currentProjectId || item.settings.name.toLowerCase().includes(query));
 
   return (<div>
     {(projectList.length > 1 || query !== '') && <input

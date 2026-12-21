@@ -295,4 +295,16 @@ describe('runAiRequestUseCase()', () => {
     expect(write.run).not.toHaveBeenCalled();
     await expect(runAiRequestUseCase(run('thing.read', { n: 1 }))).resolves.toEqual({ ok: true, value: 'done' });
   });
+
+  it('refuses writes while the user is dragging a widget (the drop trusts where the drag started), reads still run', async () => {
+    const state = fixtureAppState({});
+    const dragging = { ...state, ui: { ...state.ui, dragDrop: { from: { worktableLayout: { workflowId: 'W', layoutItemId: 'L', widgetId: 'X' } } } } };
+    const store = { get: () => dragging } as unknown as AppStore;
+    const write = makeAction();
+    const read = makeAction({ id: 'thing.read', kind: 'read' });
+    const { runAiRequestUseCase } = await setup([write, read], true, store);
+    await expect(runAiRequestUseCase(run('thing.do', { n: 1 }))).resolves.toMatchObject({ ok: false, code: 'not_ready' });
+    expect(write.run).not.toHaveBeenCalled();
+    await expect(runAiRequestUseCase(run('thing.read', { n: 1 }))).resolves.toEqual({ ok: true, value: 'done' });
+  });
 });

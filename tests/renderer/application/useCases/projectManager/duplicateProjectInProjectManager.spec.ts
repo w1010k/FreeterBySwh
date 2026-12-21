@@ -29,6 +29,25 @@ async function setup(initState: AppState) {
 }
 
 describe('duplicateProjectInProjectManagerUseCase()', () => {
+  it('copies the project settings (Memory Saver included) to the copy, with the copy name', async () => {
+    const source = fixtureProjectA({ id: 'P', settings: { name: 'Work', memSaver: { workflowInactiveAfter: 5 } } });
+    const { appStore, duplicateProjectInProjectManagerUseCase } = await setup(fixtureAppState({
+      ui: {
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({
+            projectManager: fixtureProjectManager({ projects: { P: source }, projectIds: ['P'], deleteProjectIds: {}, duplicateProjectIds: {} })
+          })
+        })
+      }
+    }));
+
+    duplicateProjectInProjectManagerUseCase('P');
+
+    const copy = appStore.get().ui.modalScreens.data.projectManager.projects?.[newItemId];
+    expect(copy?.settings.memSaver).toEqual({ workflowInactiveAfter: 5 });
+    expect(copy?.settings.name).not.toBe('Work');
+  })
+
   it('should do nothing, if duplicateProjectIds is null', async () => {
     const initState = fixtureAppState({
       ui: {

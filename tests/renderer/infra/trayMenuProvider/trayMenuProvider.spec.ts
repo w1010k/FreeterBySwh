@@ -63,5 +63,22 @@ describe('TrayMenuProvider', () => {
       expect(clickTrayMenuItemUseCase).toHaveBeenCalledTimes(1);
       expect(clickTrayMenuItemUseCase).toHaveBeenCalledWith(testItems[2]);
     })
+
+    it('should still run the item the user clicked, when a click on the old menu arrives while a new menu is being applied', async () => {
+      const oldItems: MenuItems = [fixtureMenuItemA({ label: 'Old', doAction: async () => undefined })];
+      const newItems: MenuItems = [fixtureMenuItemB({ label: 'New', doAction: async () => undefined })];
+      const { trayMenuProvider, clickTrayMenuItemUseCase } = setup();
+      await trayMenuProvider.setMenu(oldItems);
+      const onListener = (<jest.MockedFunction<typeof electronIpcRenderer.on>>electronIpcRenderer.on).mock.calls[0][1];
+      const oldActionId = (prepareMenuItemsForIpc(oldItems)[0][0] as { actionId: number }).actionId;
+
+      const applying = trayMenuProvider.setMenu(newItems);
+      onListener(oldActionId);
+      await applying;
+      onListener(oldActionId + 1);
+
+      expect(clickTrayMenuItemUseCase).toHaveBeenNthCalledWith(1, oldItems[0]);
+      expect(clickTrayMenuItemUseCase).toHaveBeenNthCalledWith(2, newItems[0]);
+    })
   })
 })

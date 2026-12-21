@@ -19,7 +19,7 @@ export function createPasteWidgetToShelfUseCase({
   cloneWidgetToWidgetListSubCase,
 }: Deps) {
   const useCase = async (widgetCopyId: EntityId, atPosListItemId: EntityId | null) => {
-    const state = appStore.get();
+    let state = appStore.get();
     const widgetCopyEntity = getOneFromEntityCollection(state.ui.copy.widgets.entities, widgetCopyId);
     if (!widgetCopyEntity) {
       return;
@@ -30,11 +30,12 @@ export function createPasteWidgetToShelfUseCase({
 
     const [newWidget, newWidgetList] = await cloneWidgetToWidgetListSubCase(
       widget,
-      widgetList,
+      () => appStore.get().ui.shelf.widgetList,
       getAllWidgetNamesFromWidgetList(state.entities.widgets, widgetList),
       atPosListItemId
     )
 
+    state = appStore.get();
     appStore.set({
       ...state,
       entities: {

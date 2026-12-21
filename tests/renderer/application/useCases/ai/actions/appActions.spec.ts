@@ -177,6 +177,34 @@ describe('createAppAiActions()', () => {
 });
 
 describe('workflow.switch and Memory Saver', () => {
+  it.each([
+    ['workflow.delete', { workflowId: 'WF-B' }],
+    ['workflow.create', { projectId: 'PRJ-B' }],
+  ])('%s in a project that is not current does not load a workflow of that project', async (actionId, input) => {
+    const wfA = fixtureWorkflowA({ layout: [] });
+    const wfB = fixtureWorkflowB({ id: 'WF-B', layout: [] });
+    const wfC = fixtureWorkflowC({ layout: [] });
+    const projectA = fixtureProjectA({ workflowIds: [wfA.id], currentWorkflowId: wfA.id });
+    const projectB = fixtureProjectB({ id: 'PRJ-B', workflowIds: [wfB.id, wfC.id], currentWorkflowId: wfB.id });
+    const state = fixtureAppState({
+      entities: {
+        projects: { [projectA.id]: projectA, [projectB.id]: projectB },
+        workflows: { [wfA.id]: wfA, [wfB.id]: wfB, [wfC.id]: wfC },
+      },
+      ui: {
+        projectSwitcher: fixtureProjectSwitcher({ projectIds: [projectA.id, projectB.id], currentProjectId: projectA.id }),
+        memSaver: fixtureMemSaver({ activeWorkflows: [{ prjId: projectA.id, wflId: wfA.id }] })
+      }
+    });
+    const { exec, appStore } = await setup(state);
+
+    await exec(actionId, input);
+
+    const after = appStore.get();
+    expect(after.entities.projects[projectB.id]?.currentWorkflowId).not.toBe(wfB.id);
+    expect(after.ui.memSaver.activeWorkflows).toEqual([{ prjId: projectA.id, wflId: wfA.id }]);
+  });
+
   it('makes the workflow current before switching project, so the project\'s previous workflow is not loaded', async () => {
     const wfA = fixtureWorkflowA({ layout: [] });
     const wfB = fixtureWorkflowB({ layout: [] });

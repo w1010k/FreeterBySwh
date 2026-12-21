@@ -47,6 +47,38 @@ async function setup(initState: AppState) {
 }
 
 describe('pasteWidgetToShelfUseCase()', () => {
+  it('keeps a change made to the store while the widget data was being copied', async () => {
+    const widgetA = fixtureWidgetA();
+    const widgetB = fixtureWidgetB();
+    const [appStore] = await fixtureAppStore(fixtureAppState({
+      entities: { widgets: { [widgetA.id]: widgetA } },
+      ui: {
+        copy: fixtureCopyState({ widgets: { entities: { B: { id: 'B', deps: {}, entity: widgetB } }, list: ['B'] } }),
+        shelf: { widgetList: [fixtureWidgetListItemA({ widgetId: widgetA.id })] }
+      }
+    }));
+    let finishCopy!: (ok: boolean) => void;
+    const cloneWidgetToWidgetListSubCase = createCloneWidgetToWidgetListSubCase({
+      addItemToWidgetListSubCase: createAddItemToWidgetListSubCase({ idGenerator: () => 'NEW-WL' }),
+      cloneWidgetSubCase: createCloneWidgetSubCase({
+        idGenerator: () => 'NEW-W',
+        widgetDataStorageManager: { copyObjectData: jest.fn(() => new Promise<boolean>(resolve => { finishCopy = resolve; })), getObject: jest.fn() }
+      })
+    });
+    const paste = createPasteWidgetToShelfUseCase({ appStore, cloneWidgetToWidgetListSubCase });
+
+    const pasting = paste('B', null);
+    const mid = appStore.get();
+    appStore.set({ ...mid, entities: { ...mid.entities, widgets: { ...mid.entities.widgets, [widgetA.id]: { ...widgetA, coreSettings: { name: 'Renamed' } } } } });
+    finishCopy(true);
+    await pasting;
+
+    const state = appStore.get();
+    expect(state.entities.widgets[widgetA.id]?.coreSettings.name).toBe('Renamed');
+    expect(state.entities.widgets['NEW-W']).toBeDefined();
+    expect(state.ui.shelf.widgetList.map(item => item.widgetId)).toEqual([widgetA.id, 'NEW-W']);
+  })
+
   it('should do nothing, if no id in copied widgets', async () => {
     const initState = fixtureAppState({
       entities: {

@@ -66,6 +66,8 @@ export function createTelemetryCollector({
   let lastActivityTs = 0;
   let intervalKeystrokes = 0;
   let pending: TelemetryEvent[] = [];
+  /** Events kept while writes keep failing (disk full, no access); the oldest go first. */
+  const maxPendingEvents = 10000;
 
   const push = (ev: TelemetryEvent) => {
     if (getConfig().enabled) {
@@ -255,6 +257,9 @@ export function createTelemetryCollector({
         await buffer.appendEvents(batch);
       } catch (err) {
         pending = (err instanceof TelemetryAppendError ? err.failed : batch).concat(pending);
+        if (pending.length > maxPendingEvents) {
+          pending = pending.slice(pending.length - maxPendingEvents);
+        }
       }
     },
 

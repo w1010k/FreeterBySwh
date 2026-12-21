@@ -893,15 +893,26 @@ export async function init() {
   } = useCases;
   const initWidgetDeleteHooksUseCase = createInitWidgetDeleteHooksUseCase({ appStore: store.appStore });
   store.appStoreReady.then(_ => {
-    initMainShortcutUseCase();
-    initDownloadDirUseCase();
-    initAppMenuUseCase();
-    initTrayMenuUseCase();
-    initMemSaverUseCase();
-    initWidgetDeleteHooksUseCase();
-    darkSchemeQuery.addEventListener('change', e => setSystemThemeKindUseCase(osThemeKind(e.matches)));
-    setSystemThemeKindUseCase(osThemeKind(darkSchemeQuery.matches));
-    startTelemetry({ appStore: store.appStore, collector: useCases.telemetryCollector });
+    const steps: [string, () => void][] = [
+      ['main shortcut', initMainShortcutUseCase],
+      ['download folder', initDownloadDirUseCase],
+      ['app menu', initAppMenuUseCase],
+      ['tray menu', initTrayMenuUseCase],
+      ['Memory Saver', initMemSaverUseCase],
+      ['widget delete hooks', initWidgetDeleteHooksUseCase],
+      ['system theme', () => {
+        darkSchemeQuery.addEventListener('change', e => setSystemThemeKindUseCase(osThemeKind(e.matches)));
+        setSystemThemeKindUseCase(osThemeKind(darkSchemeQuery.matches));
+      }],
+      ['telemetry', () => startTelemetry({ appStore: store.appStore, collector: useCases.telemetryCollector })],
+    ];
+    for (const [name, step] of steps) {
+      try {
+        step();
+      } catch (err) {
+        console.error(`Could not start the ${name}.`, err);
+      }
+    }
   })
 
   electronIpcRenderer.on(ipcSwitchWorkflowByOffsetChannel, (offset) => {

@@ -6,8 +6,8 @@
 import { MenuItem } from '@common/base/menu';
 
 export function createClickTrayMenuItemUseCase() {
-  return function clickTrayMenuItemUseCase(item: MenuItem): void {
-    if (item.doAction) {
+  return function clickTrayMenuItemUseCase(item: MenuItem | undefined): void {
+    if (item?.doAction) {
       item.doAction();
     }
   }

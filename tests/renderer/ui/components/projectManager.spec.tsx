@@ -317,6 +317,33 @@ describe('<ProjectManager />', () => {
       expect(screen.getByText(/no projects found/i)).toBeInTheDocument();
     });
 
+    it('should keep the project being edited visible under a search that does not match it (e.g. a new project)', async () => {
+      const idA = 'P-A';
+      const idNew = 'P-NEW';
+      await setup(fixtureAppState({
+        ui: {
+          modalScreens: fixtureModalScreens({
+            data: fixtureModalScreensData({
+              projectManager: fixtureProjectManager({
+                deleteProjectIds: {},
+                currentProjectId: idNew,
+                projects: {
+                  ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: 'Work'})}),
+                  ...fixtureProjectBInColl({id: idNew, settings: fixtureProjectSettingsB({name: 'Project 2'})}),
+                },
+                projectIds: [idA, idNew]
+              })
+            })
+          })
+        }
+      }));
+
+      fireEvent.change(screen.getByRole('textbox', { name: /search projects/i }), { target: { value: 'wo' } });
+
+      expect(screen.getAllByRole('tab').length).toBe(2);
+      expect(screen.getByText('Project 2')).toBeInTheDocument();
+    });
+
     it('should display an action bar for each project', async () => {
       const idA = 'P-A';
       const idB = 'P-B';

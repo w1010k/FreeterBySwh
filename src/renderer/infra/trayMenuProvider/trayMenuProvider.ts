@@ -15,18 +15,23 @@ interface Deps {
 }
 
 export function createTrayMenuProvider({ clickTrayMenuItemUseCase }: Deps): TrayMenuProvider {
-  let _menuItemsByActionId: MenuItem[] = [];
+  let nextActionId = 0;
+  let currentItems = new Map<number, MenuItem>();
+  let previousItems = new Map<number, MenuItem>();
   electronIpcRenderer.on<IpcClickTrayMenuActionArgs>(ipcClickTrayMenuActionChannel, (actionId) => {
-    clickTrayMenuItemUseCase(_menuItemsByActionId[actionId]);
+    clickTrayMenuItemUseCase(currentItems.get(actionId) ?? previousItems.get(actionId));
   })
   return {
     setMenu: async (items) => {
-      const [itemsIpc, menuItemsByActionId] = prepareMenuItemsForIpc(items);
+      const firstActionId = nextActionId;
+      const [itemsIpc, menuItemsByActionId] = prepareMenuItemsForIpc(items, firstActionId);
+      nextActionId += menuItemsByActionId.length;
+      previousItems = currentItems;
+      currentItems = new Map(menuItemsByActionId.map((item, i) => [firstActionId + i, item]));
       await electronIpcRenderer.invoke<IpcSetTrayMenuArgs, IpcSetTrayMenuRes>(
         ipcSetTrayMenuChannel,
         itemsIpc
       )
-      _menuItemsByActionId = menuItemsByActionId;
     },
   }
 }

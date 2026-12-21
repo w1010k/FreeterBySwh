@@ -7,8 +7,10 @@ import clsx from 'clsx';
 import styles from './workflowSwitcher.module.scss';
 import {WorkflowSwitcherItemProps, useWorkflowSwitcherItemViewModel} from './workflowSwitcherItemViewModel';
 import { ActionBar } from '@/ui/components/basic/actionBar';
+import { memo } from 'react';
 
-export function WorkflowSwitcherItem (props: WorkflowSwitcherItemProps) {
+/** Memoized: its props are the name and stable callbacks, so a layout change in a workflow does not re-render every tab. */
+export const WorkflowSwitcherItem = memo(function WorkflowSwitcherItem (props: WorkflowSwitcherItemProps) {
   const {
     name,
     isCurrent,
@@ -69,4 +71,4 @@ export function WorkflowSwitcherItem (props: WorkflowSwitcherItemProps) {
       }
     </div>
   )
-}
+});

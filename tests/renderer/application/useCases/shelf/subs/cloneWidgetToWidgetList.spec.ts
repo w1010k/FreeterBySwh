@@ -56,7 +56,7 @@ describe('cloneWidgetToWidgetListSubCase()', () => {
     widgetIdGeneratorMock.mockReturnValueOnce(widgetClone.id);
     widgetListItemIdGeneratorMock.mockReturnValueOnce(newWgtList[1].id);
 
-    const [gotWidget, gotList] = await cloneWidgetToWidgetListSubCase(widget, wgtList, usedNames, wgtList[1].id);
+    const [gotWidget, gotList] = await cloneWidgetToWidgetListSubCase(widget, () => wgtList, usedNames, wgtList[1].id);
 
     expect(gotList).toEqual(newWgtList);
     expect(gotWidget).toEqual(widgetClone);

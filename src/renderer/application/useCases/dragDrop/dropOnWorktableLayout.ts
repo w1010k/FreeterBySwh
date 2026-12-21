@@ -75,11 +75,12 @@ export function createDropOnWorktableLayoutUseCase({
               if (toWorkflow) {
                 const [newWidget, newLayout] = await cloneWidgetToWidgetLayoutSubCase(
                   widget,
-                  toWorkflow.layout,
+                  () => getOneFromEntityCollection(appStore.get().entities.workflows, toWorkflowId)?.layout ?? toWorkflow.layout,
                   getAllWidgetNamesFromWidgetLayout(state.entities.widgets, toWorkflow.layout),
                   { w: widgetType.minSize.w, h: widgetType.minSize.h },
                   toXY
                 );
+                state = appStore.get();
                 state = {
                   ...state,
                   entities: {

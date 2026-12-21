@@ -41,11 +41,16 @@ export function createPasteWorkflowUseCase({
     const { entity, deps } = workflowCopyEntity;
 
     const [workflowClone, newWidgets] = await cloneWorkflowSubCase(entity, deps);
+    state = appStore.get();
+    const project = state.entities.projects[currentProject.id];
+    if (!project) {
+      return;
+    }
     const newWorkflow = updateWorkflowSettings(workflowClone, {
       ...workflowClone.settings,
-      name: generateCopyName(entity.settings.name, getAllWorkflowNamesFromWorkflowIdList(state.entities.workflows, currentProject.workflowIds))
+      name: generateCopyName(entity.settings.name, getAllWorkflowNamesFromWorkflowIdList(state.entities.workflows, project.workflowIds))
     })
-    const posIdx = findIndexOrUndef(currentProject.workflowIds, posByWorkflowId)
+    const posIdx = findIndexOrUndef(project.workflowIds, posByWorkflowId)
 
     state = {
       ...state,
@@ -54,15 +59,16 @@ export function createPasteWorkflowUseCase({
         workflows: addOneToEntityCollection(state.entities.workflows, newWorkflow),
         widgets: addManyToEntityCollection(state.entities.widgets, newWidgets),
         projects: updateOneInEntityCollection(state.entities.projects, {
-          id: currentProject.id,
+          id: project.id,
           changes: {
-            workflowIds: addItemToList(currentProject.workflowIds, newWorkflow.id, posIdx)
+            workflowIds: addItemToList(project.workflowIds, newWorkflow.id, posIdx)
           }
         }),
       }
     };
 
-    state = setCurrentWorkflowSubCase(state, deactivateWorkflowUseCase, currentProject.id, newWorkflow.id, true);
+    const isProjectCurrent = project.id === state.ui.projectSwitcher.currentProjectId;
+    state = setCurrentWorkflowSubCase(state, deactivateWorkflowUseCase, project.id, newWorkflow.id, isProjectCurrent);
 
     appStore.set(state);
   }

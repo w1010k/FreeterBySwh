@@ -7,7 +7,7 @@ import { AppStore } from '@/application/interfaces/store';
 import { CreateWidgetSubCase } from '@/application/useCases/widget/subs/createWidget';
 import { AddItemToWidgetLayoutSubCase } from '@/application/useCases/workflow/subs/addItemToWidgetLayout';
 import { deleteWidgetsFromWidgetLayoutSubCase } from '@/application/useCases/workflow/subs/deleteWidgetsFromWidgetLayout';
-import { asRecord, idSchema, isNonEmptyString, isOptionalString, notFound, okNull } from '@/application/useCases/ai/actions/inputs';
+import { asRecord, idSchema, isOptionalString, notFound, okNull, isEntityId } from '@/application/useCases/ai/actions/inputs';
 import { AiAction } from '@/base/ai/aiAction';
 import { EntityId } from '@/base/entity';
 import { addOneToEntityCollection, removeManyFromEntityCollection, updateManyInEntityCollection, updateOneInEntityCollection } from '@/base/entityCollection';
@@ -61,7 +61,7 @@ export function createWidgetAiActions({
     },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.workflowId) && isNonEmptyString(o.widgetTypeId) && isOptionalString(o.name)
+      return o && isEntityId(o.workflowId) && isEntityId(o.widgetTypeId) && isOptionalString(o.name)
         ? { workflowId: o.workflowId, widgetTypeId: o.widgetTypeId, name: o.name }
         : undefined;
     },
@@ -101,7 +101,7 @@ export function createWidgetAiActions({
     inputSchema: { type: 'object', properties: { widgetId: idSchema, name: { type: 'string' } }, required: ['widgetId', 'name'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.widgetId) && typeof o.name === 'string' ? { widgetId: o.widgetId, name: o.name } : undefined;
+      return o && isEntityId(o.widgetId) && typeof o.name === 'string' ? { widgetId: o.widgetId, name: o.name } : undefined;
     },
     describe: ({ widgetId, name }) => `Rename widget "${widgetName(appStore.get(), widgetId)}" to "${name}"`,
     run: ({ widgetId, name }) => {
@@ -128,7 +128,7 @@ export function createWidgetAiActions({
     inputSchema: { type: 'object', properties: { widgetId: idSchema }, required: ['widgetId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.widgetId) ? { widgetId: o.widgetId } : undefined;
+      return o && isEntityId(o.widgetId) ? { widgetId: o.widgetId } : undefined;
     },
     describe: ({ widgetId }) => `Delete widget "${widgetName(appStore.get(), widgetId)}"`,
     run: ({ widgetId }) => {
@@ -162,7 +162,7 @@ export function createWidgetAiActions({
     inputSchema: { type: 'object', properties: { widgetId: idSchema }, required: ['widgetId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.widgetId) ? { widgetId: o.widgetId } : undefined;
+      return o && isEntityId(o.widgetId) ? { widgetId: o.widgetId } : undefined;
     },
     describe: ({ widgetId }) => `Read widget "${widgetName(appStore.get(), widgetId)}"`,
     run: ({ widgetId }) => {
@@ -192,7 +192,7 @@ export function createWidgetAiActions({
     parse: (input) => {
       const o = asRecord(input);
       const settings = o && asRecord(o.settings);
-      if (!o || !isNonEmptyString(o.widgetId) || !settings) {
+      if (!o || !isEntityId(o.widgetId) || !settings) {
         return undefined;
       }
       const state = appStore.get();
@@ -248,7 +248,7 @@ export function createWidgetAiActions({
     inputSchema: { type: 'object', properties: { widgetId: idSchema, toWorkflowId: idSchema }, required: ['widgetId', 'toWorkflowId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.widgetId) && isNonEmptyString(o.toWorkflowId) ? { widgetId: o.widgetId, toWorkflowId: o.toWorkflowId } : undefined;
+      return o && isEntityId(o.widgetId) && isEntityId(o.toWorkflowId) ? { widgetId: o.widgetId, toWorkflowId: o.toWorkflowId } : undefined;
     },
     describe: ({ widgetId, toWorkflowId }) => {
       const state = appStore.get();

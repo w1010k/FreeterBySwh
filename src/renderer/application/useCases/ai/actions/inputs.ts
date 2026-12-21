@@ -28,6 +28,12 @@ export function pointsToAnotherComputer(v: unknown): boolean {
 export const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
 /** Optional string field: absent is fine, present must be a string. */
+/**
+ * An entity id from outside the app: a non-empty string that is not a name of Object.prototype ("__proto__", "constructor",
+ * "toString"...). Entity collections are plain objects, so such a name would read the prototype as an entity.
+ */
+export const isEntityId = (v: unknown): v is string => isNonEmptyString(v) && !(v in Object.prototype);
+
 export const isOptionalString = (v: unknown): v is string | undefined => v === undefined || typeof v === 'string';
 
 export const idSchema = { type: 'string', minLength: 1 };

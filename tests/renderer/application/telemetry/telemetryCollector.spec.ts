@@ -97,6 +97,23 @@ describe('telemetryCollector', () => {
     expect(calls[1]).toEqual([failedEvent]);
   });
 
+  it('keeps at most 10000 unwritten events while writes keep failing, dropping the oldest', async () => {
+    const buffer: TelemetryBuffer = { appendEvents: async () => { throw new Error('disk full'); } };
+    const collector = createTelemetryCollector({
+      now: () => 1_000_000,
+      getConfig: () => ({ enabled: true, idleTimeoutMs: 5000 }),
+      buffer,
+      heartbeatSplitMs: 60_000,
+    });
+    for (let i = 0; i < 12000; i++) {
+      collector.recordActivity('todo_done');
+    }
+
+    await collector.flush();
+
+    expect(collector.pendingCount()).toBe(10000);
+  });
+
   it('records nothing while disabled', async () => {
     const { collector, config, flushAndGet } = setup({ enabled: false });
     config.enabled = false;

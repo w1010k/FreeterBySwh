@@ -52,7 +52,7 @@ describe('<Worktable />', () => {
     await setup(fixtureAppState({
       entities: {
         projects: {
-          ...fixtureProjectAInColl({id: projectId, workflowIds: [workflowA.id]})
+          ...fixtureProjectAInColl({id: projectId, workflowIds: [workflowA.id], currentWorkflowId: workflowA.id})
         },
         workflows: {
           [workflowA.id]: workflowA,
@@ -152,6 +152,25 @@ describe('<Worktable />', () => {
     }));
     expect(screen.getByText(/The project does not have any workflows/i)).toBeInTheDocument();
     expect(screen.queryByText(/button in the Workflow Bar/i)).not.toBeInTheDocument();
+  });
+
+  it('should display "No Workflows" text over the kept-alive workflows of another project, when the current project has none', async () => {
+    const workflowA = fixtureWorkflowA();
+    await setup(fixtureAppState({
+      entities: {
+        projects: {
+          ...fixtureProjectAInColl({id: projectId, workflowIds: [], currentWorkflowId: ''})
+        },
+        workflows: {[workflowA.id]: workflowA}
+      },
+      ui: {
+        editMode: false,
+        memSaver: fixtureMemSaver({activeWorkflows: [{prjId: 'OTHER-PROJECT', wflId: workflowA.id}]}),
+        projectSwitcher: fixtureProjectSwitcher({currentProjectId: projectId})
+      },
+    }));
+    expect(screen.getByText(/The project does not have any workflows/i)).toBeInTheDocument();
+    expect(screen.getByText(`${strWidgetLayout} OTHER-PROJECT ${workflowA.id}`, {exact: false})).toBeInTheDocument();
   });
 
   it('should replace "No Workflows" with "Click button" text, when edit mode is on', async () => {

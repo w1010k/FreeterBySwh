@@ -13,7 +13,10 @@ import { setCurrentProjectSubCase } from '@/application/useCases/projectSwitcher
 import { CloneWorkflowSubCase } from '@/application/useCases/workflow/subs/cloneWorkflow';
 import { CreateWorkflowSubCase } from '@/application/useCases/workflow/subs/createWorkflow';
 import { EntityId } from '@/base/entity';
-import { addManyToEntityCollection, addOneToEntityCollection, getOneFromEntityCollection, removeManyFromEntityCollection, updateOneInEntityCollection } from '@/base/entityCollection';
+import {
+  addManyToEntityCollection, addOneToEntityCollection, getOneFromEntityCollection, mapEntityCollection, removeManyFromEntityCollection,
+  updateOneInEntityCollection
+} from '@/base/entityCollection';
 import { findIdIndexOnList } from '@/base/entityList';
 import { entityStateActions, modalScreensStateActions } from '@/base/state/actions';
 import { generateWorkflowName } from '@/base/workflow';
@@ -30,12 +33,17 @@ export function createSaveChangesInProjectManagerUseCase({
   createWorkflowSubCase,
   deactivateWorkflowUseCase,
 }: Deps) {
-  const useCase = async () => {
+  let saving = false;
+  const save = async () => {
     let state = appStore.get();
     const prevProjects = state.entities.projects;
-    const { deleteProjectIds, projectIds, projects, duplicateProjectIds } = state.ui.modalScreens.data.projectManager;
+    const { deleteProjectIds, projectIds, projects: draftProjects, duplicateProjectIds } = state.ui.modalScreens.data.projectManager;
 
-    if (projects !== null && projectIds !== null && deleteProjectIds !== null && duplicateProjectIds !== null) {
+    if (draftProjects !== null && projectIds !== null && deleteProjectIds !== null && duplicateProjectIds !== null) {
+      const projects = mapEntityCollection(draftProjects, draft => {
+        const live = prevProjects[draft.id];
+        return live ? { ...draft, workflowIds: live.workflowIds, currentWorkflowId: live.currentWorkflowId } : draft;
+      });
       state = {
         ...state,
         entities: {
@@ -164,6 +172,17 @@ export function createSaveChangesInProjectManagerUseCase({
         state = setCurrentProjectSubCase(state.ui.projectSwitcher.projectIds[0] || '', deactivateWorkflowUseCase, state);
       }
       appStore.set(state);
+    }
+  }
+  const useCase = async () => {
+    if (saving) {
+      return;
+    }
+    saving = true;
+    try {
+      await save();
+    } finally {
+      saving = false;
     }
   }
 

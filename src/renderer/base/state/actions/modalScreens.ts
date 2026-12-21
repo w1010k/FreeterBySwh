@@ -26,18 +26,45 @@ function updateModalScreen<I extends ModalScreenId>(state: AppState, screenId: I
   }
 }
 
+function hasDraftForSameTarget(state: AppState, screenId: ModalScreenId, next: unknown): boolean {
+  const { data } = state.ui.modalScreens;
+  switch (screenId) {
+    case 'applicationSettings':
+      return data.applicationSettings.appConfig !== null;
+    case 'appManager':
+      return data.appManager.apps !== null;
+    case 'projectManager':
+      return data.projectManager.projects !== null;
+    case 'widgetSettings': {
+      const open = data.widgetSettings.widgetInEnv;
+      return open !== null && open.widget.id === (next as ModalScreenData<'widgetSettings'>).widgetInEnv?.widget.id;
+    }
+    case 'workflowSettings': {
+      const open = data.workflowSettings.workflow;
+      return open !== null && open.id === (next as ModalScreenData<'workflowSettings'>).workflow?.id;
+    }
+    default:
+      return false;
+  }
+}
+
+/**
+ * Opens the screen on top. A screen that is already open with a draft for the same target only comes to the top and keeps it,
+ * so opening it again from the menu or a shortcut does not throw away unsaved edits.
+ */
 function openModalScreen<I extends ModalScreenId>(state: AppState, screenId: I, screenData: ModalScreenData<I>): AppState {
-  const { order } = state.ui.modalScreens;
+  const { order, data } = state.ui.modalScreens;
   const idx = order.findIndex(id => id === screenId);
   const newOrder = (idx < 0 ? [...order, screenId] : moveItemInList(order, idx, undefined));
+  const keepDraft = idx >= 0 && hasDraftForSameTarget(state, screenId, screenData);
   return {
     ...state,
     ui: {
       ...state.ui,
       modalScreens: {
         ...state.ui.modalScreens,
-        data: {
-          ...state.ui.modalScreens.data,
+        data: keepDraft ? data : {
+          ...data,
           [screenId]: screenData
         },
         order: newOrder

@@ -110,7 +110,7 @@ export function createWorktableViewModelHook({
     const widgetTypes = useAppState.useEntityList(state => state.entities.widgetTypes, widgetTypeIds);
     const copiedWidgets = useAppState.useEntityList(state => state.ui.copy.widgets.entities, copiedWidgetIds);
 
-    const noWorkflows = activeWorkflows.length === 0;
+    const noWorkflows = !activeWorkflows.some(({ wfl }) => wfl.id === currentWorkflowId);
 
     return {
       isEditMode,

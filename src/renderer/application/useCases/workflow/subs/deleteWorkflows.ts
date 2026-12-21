@@ -51,7 +51,8 @@ export function deleteWorkflowsSubCase(
         workflowIds,
       }
     })
-    appState = setCurrentWorkflowSubCase(appState, deactivateWorkflowUseCase, ownerProjectId, currentWorkflowId, true);
+    const isOwnerCurrent = ownerProjectId === appState.ui.projectSwitcher.currentProjectId;
+    appState = setCurrentWorkflowSubCase(appState, deactivateWorkflowUseCase, ownerProjectId, currentWorkflowId, isOwnerCurrent);
   }
 
   return appState;

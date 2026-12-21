@@ -67,11 +67,12 @@ export function createDropOnTopBarListUseCase({
 
             const [newWidget, newWidgetList] = await cloneWidgetToWidgetListSubCase(
               widget,
-              widgetList,
+              () => appStore.get().ui.shelf.widgetList,
               getAllWidgetNamesFromWidgetList(state.entities.widgets, widgetList),
               targetListItemId
             )
 
+            state = appStore.get();
             state = {
               ...state,
               entities: {

@@ -19,18 +19,23 @@ interface Deps {
 }
 
 export function createAppMenuProvider({ clickAppMenuItemUseCase }: Deps): AppMenuProvider {
-  let _menuItemsByActionId: MenuItem[] = [];
+  let nextActionId = 0;
+  let currentItems = new Map<number, MenuItem>();
+  let previousItems = new Map<number, MenuItem>();
   electronIpcRenderer.on<IpcClickAppMenuActionArgs>(ipcClickAppMenuActionChannel, (actionId) => {
-    clickAppMenuItemUseCase(_menuItemsByActionId[actionId]);
+    clickAppMenuItemUseCase(currentItems.get(actionId) ?? previousItems.get(actionId));
   })
   return {
     setMenu: async (items) => {
-      const [itemsIpc, menuItemsByActionId] = prepareMenuItemsForIpc(items);
+      const firstActionId = nextActionId;
+      const [itemsIpc, menuItemsByActionId] = prepareMenuItemsForIpc(items, firstActionId);
+      nextActionId += menuItemsByActionId.length;
+      previousItems = currentItems;
+      currentItems = new Map(menuItemsByActionId.map((item, i) => [firstActionId + i, item]));
       await electronIpcRenderer.invoke<IpcSetAppMenuArgs, IpcSetAppMenuRes>(
         ipcSetAppMenuChannel,
         itemsIpc
       )
-      _menuItemsByActionId = menuItemsByActionId;
     },
     setAutoHide: async (autoHide) => {
       await electronIpcRenderer.invoke<IpcSetAppMenuAutoHideArgs, IpcSetAppMenuAutoHideRes>(

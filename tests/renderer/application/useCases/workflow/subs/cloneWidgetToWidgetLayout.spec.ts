@@ -56,7 +56,7 @@ describe('cloneWidgetToWidgetLayoutSubCase()', () => {
     widgetIdGeneratorMock.mockReturnValueOnce(widgetClone.id);
     widgetLayoutItemIdGeneratorMock.mockReturnValueOnce(newWgtLayout[2].id);
 
-    const [gotWidget, gotLayout] = await cloneWidgetToWidgetLayoutSubCase(widget, wgtLayout, usedNames, { w: 2, h: 2 }, { x: 1, y: 1 });
+    const [gotWidget, gotLayout] = await cloneWidgetToWidgetLayoutSubCase(widget, () => wgtLayout, usedNames, { w: 2, h: 2 }, { x: 1, y: 1 });
 
     expect(gotLayout).toEqual(newWgtLayout);
     expect(gotWidget).toEqual(widgetClone);

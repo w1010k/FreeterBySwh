@@ -108,4 +108,24 @@ describe('openApplicationSettingsUseCase()', () => {
     const newState = appStore.get();
     expect(newState).toEqual(expectState);
   })
+
+  it('keeps the unsaved draft and only brings the screen to the top, when it is open with a draft (Ctrl+, pressed again)', async () => {
+    const appConfig = fixtureAppConfig({ mainHotkey: 'Accelerator' });
+    const draft = fixtureAppConfig({ mainHotkey: 'Edited' });
+    const { appStore, openApplicationSettingsUseCase } = await setup(fixtureAppState({
+      ui: {
+        appConfig,
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({ applicationSettings: fixtureApplicationSettings({ appConfig: draft }) }),
+          order: ['applicationSettings', 'about']
+        })
+      }
+    }));
+
+    openApplicationSettingsUseCase();
+
+    const { modalScreens } = appStore.get().ui;
+    expect(modalScreens.data.applicationSettings.appConfig).toEqual(draft);
+    expect(modalScreens.order).toEqual(['about', 'applicationSettings']);
+  })
 })

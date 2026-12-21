@@ -5,7 +5,7 @@
 
 import { IdGenerator } from '@/application/interfaces/idGenerator';
 import { AppStore } from '@/application/interfaces/store';
-import { asRecord, idSchema, isNonEmptyString, isOptionalString, notFound, okNull } from '@/application/useCases/ai/actions/inputs';
+import { asRecord, idSchema, isNonEmptyString, isOptionalString, notFound, okNull, isEntityId } from '@/application/useCases/ai/actions/inputs';
 import { DeactivateWorkflowUseCase } from '@/application/useCases/memSaver/deactivateWorkflow';
 import { deactivateWorkflowSubCase } from '@/application/useCases/memSaver/subs/deactivateWorkflow';
 import { deleteProjectsSubCase } from '@/application/useCases/project/subs/deleteProjects';
@@ -72,7 +72,7 @@ export function createProjectAiActions({
     inputSchema: { type: 'object', properties: { projectId: idSchema, name: { type: 'string', minLength: 1 } }, required: ['projectId', 'name'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.projectId) && isNonEmptyString(o.name) ? { projectId: o.projectId, name: o.name.trim() } : undefined;
+      return o && isEntityId(o.projectId) && isNonEmptyString(o.name) ? { projectId: o.projectId, name: o.name.trim() } : undefined;
     },
     describe: ({ projectId, name }) => `Rename project "${projectName(appStore.get(), projectId)}" to "${name}"`,
     run: ({ projectId, name }) => {
@@ -99,7 +99,7 @@ export function createProjectAiActions({
     inputSchema: { type: 'object', properties: { projectId: idSchema }, required: ['projectId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.projectId) ? { projectId: o.projectId } : undefined;
+      return o && isEntityId(o.projectId) ? { projectId: o.projectId } : undefined;
     },
     describe: ({ projectId }) => `Delete project "${projectName(appStore.get(), projectId)}" and all its workflows`,
     run: ({ projectId }) => {

@@ -17,9 +17,10 @@ export function createCloneWidgetToWidgetLayoutSubCase({
   cloneWidgetSubCase,
   addItemToWidgetLayoutSubCase,
 }: Deps) {
+  /** Reads the layout with `getLayout` after the data copy, so a layout change during the copy is kept. */
   async function subCase(
     widget: Widget,
-    layout: WidgetLayout,
+    getLayout: () => WidgetLayout,
     usedWidgetNames: string[],
     newLayoutItemWH: WidgetLayoutItemWH,
     newLayoutItemXY?: WidgetLayoutItemXY,
@@ -31,7 +32,7 @@ export function createCloneWidgetToWidgetLayoutSubCase({
 
     const newLayout = addItemToWidgetLayoutSubCase(
       newWidget.id,
-      layout,
+      getLayout(),
       newLayoutItemWH,
       newLayoutItemXY
     )

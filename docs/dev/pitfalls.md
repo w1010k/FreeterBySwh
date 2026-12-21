@@ -358,6 +358,8 @@
 - 원인: 설정 모달은 위젯의 초안 (`ui.modalScreens.data.widgetSettings.widgetInEnv.widget.settings`)을 따로 들고, OK 때 초안을 entity에 덮어쓴다.
   모달 안에서 부르는 use case가 entity만 고치면 OK가 그 변경을 되돌린다.
 - 규칙: 설정 모달 안에서 entity를 고치는 use case는 열린 초안도 같이 고친다.
+- 규칙: entity의 사본은 초안 말고도 붙여넣기용 복사본 (`ui.copy`)에 있다. 공유 키 삭제는 그 사본에서도 키를 지운다. 2026-12-21 이전에는 지운 키를 든 Note를 붙여넣으면
+  그 Note의 입력이 저장되지 않고 버려졌다.
 - 근거: `src/renderer/application/useCases/sharedDataKey/deleteSharedDataKey.ts`,
   `src/renderer/application/useCases/widgetSettings/saveWidgetSettings.ts`
 
@@ -558,6 +560,8 @@
 - 증상: (회피) AI 작업이 `deleteWorkflowUseCase`나 `deleteWidgetUseCase`를 호출하면 AI 확인 상자 뒤에 기존 확인 상자가 한 번 더 뜬다.
 - 원인: 기존 삭제 use case가 자체 `dialog.showMessageBox`를 띄운다.
 - 규칙: AI 작업은 sub use case (`deleteWorkflowsSubCase` 등)를 조합한다. 새 작업을 더할 때 호출하는 use case가 대화상자를 띄우는지 먼저 본다. `run`은 시작할 때 `appStore.get()`으로 상태를 다시 읽는다. 확인 상자가 열린 동안 사용자가 대상을 지울 수 있다.
+- 규칙: AI 작업은 현재가 아닌 프로젝트를 고칠 수 있다. `setCurrentWorkflowSubCase`의 `activate`는 그 프로젝트가 현재 프로젝트일 때만 참으로 넘긴다. 아니면 보이지 않는
+  워크플로우의 위젯이 Memory Saver에 올라 마운트된다.
 - 근거: `src/renderer/application/useCases/ai/actions/`, decisions.md D71
 
 #### Codex의 MCP 도구 승인
@@ -663,6 +667,7 @@
   언마운트 cleanup에서 `window` 리스너를 해제한다.
 - 위젯 타일 리사이즈에도 같은 종료 조건을 둔다. 편집 모드에서는 위젯 본문이 `inert`라 오버레이는 없다. 2026-10-05 이전에는 셸프 팝업과 타일 리사이즈에 종료 조건이
   없었다. 그때는 포커스를 잃으면 `resizingItem`이 남아 액션바와 셸프 위젯이 계속 숨었다.
+- 타일 리사이즈 도중 위젯이 언마운트되면 (단축키로 워크플로우나 프로젝트 전환) cleanup은 리스너만 떼지 않고 `blur`처럼 끌기를 확정한다. 리스너만 떼면 `resizingItem`이 남는다.
 - 근거: CHANGES #45 후속, #48, `src/renderer/ui/components/app/app.tsx`,
   `src/renderer/ui/components/topBar/shelf/shelfItem.tsx`, `src/renderer/ui/components/worktable/widgetLayout/widgetLayoutItemViewModel.ts`
 
@@ -1104,3 +1109,27 @@
 - `stateStorage`는 실패 후에도 마지막 요청 JSON을 유지한다. 미저장 데이터는 별도의 retry 저장소가 보관한다. 실제 영속 값 변경이나 flush만 재시도를 재개한다. 원시 저장소의 성공 캐시와 요청 중복 검사는 역할이 다르다.
 - 복제 준비의 flush가 시작할 때 잡은 키 목록만 확인해서는 부족하다. 기다리는 사이 다른 키의 저장이 실패할 수 있으므로 완료 직전 전체 pending이 비었는지도 확인한다.
 - 근거: `src/common/data/stateStorage.ts`, `src/common/infra/dataStorage/withWriteRetry.ts`, 두 failure 회귀 테스트 [fork #97].
+
+#### 깨진 저장 데이터와 시작
+
+- 출처: 2026-12-21 안정화 작업
+- 증상: (2026-12-21 이전) 위젯 하나가 null이거나 설정이 null인 저장 데이터를 열면, 화면은 기본값으로 뜨고 첫 변경 때 기본값이 전체 데이터를 백업 없이 덮어썼다.
+  필드 하나의 타입이 틀리면 (projects가 null, 셸프 목록이 문자열) selector가 예외를 던져 앱 전체가 흰 화면이 되었다.
+- 원인: 읽기 단계 (`loadState`)의 실패만 저장을 막았다. 그 뒤의 병합과 준비 단계 예외는 store가 잡아 기본값으로 시작했지만 저장은 열려 있었다. 병합은 저장값을 검사
+  없이 기본값 위에 덮었다.
+- 규칙: 병합이나 준비 단계가 실패하면 store가 `blockSaves`를 부른다. 병합은 기본값과 종류가 다른 필드를 버린다 (`fieldsOfDefaultKind`). 위젯 준비는 깨진 위젯만 버린다
+  (`initAppStateWidgets`). 저장 데이터에 새 필드를 더할 때는 기본값을 `createUiState`나 `createEntitiesState`에 꼭 둔다. 기본값이 없으면 종류 검사가 걸리지 않는다.
+- 근거: `src/common/data/store.ts`, `src/common/data/stateStorage.ts`, `src/renderer/base/state/app.ts`
+
+#### 엔티티 모음의 키와 await 뒤 덮어쓰기
+
+- 출처: 2026-12-21 안정화 작업
+- 증상: (2026-12-21 이전) AI rename에 "constructor" 같은 id를 넘기면 쓰레기 entity가 생겨 저장되었다. 위젯을 붙여 넣는 동안 바꾼 다른 위젯 이름이 붙여넣기가 끝나면
+  되돌아갔다. 위젯을 끄는 동안 AI가 그 위젯을 옮기면 놓은 뒤 같은 위젯이 두 곳에 있었다.
+- 규칙: 엔티티 모음은 평범한 객체다. 밖에서 온 id는 `isEntityId`로 검사하고, 모음 helper는 직접 가진 키만 본다.
+- 규칙: `await` (위젯 데이터 복사 등) 뒤에는 `appStore.get()`으로 상태를 다시 읽고, 목록과 레이아웃도 다시 읽어 그 위에 더한다. 앞에서 읽은 상태로 `set`하지 않는다
+  ("await 뒤의 낡은 state"와 같은 계열).
+- 규칙: 끌기 중에는 AI 쓰기를 거부한다 (`writeBlocker`). 놓기는 끌기 시작 때의 출발지를 그대로 믿는다.
+- 근거: `src/renderer/base/entityCollection.ts`, `src/renderer/application/useCases/ai/actions/inputs.ts`, `src/renderer/application/useCases/ai/runAiRequest.ts`,
+  `src/renderer/application/useCases/shelf/subs/cloneWidgetToWidgetList.ts`
+

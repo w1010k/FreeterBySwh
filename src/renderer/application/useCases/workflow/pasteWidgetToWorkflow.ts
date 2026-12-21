@@ -20,7 +20,7 @@ export function createPasteWidgetToWorkflowUseCase({
   cloneWidgetToWidgetLayoutSubCase,
 }: Deps) {
   const useCase = async (widgetCopyId: EntityId, toWorkflowId: EntityId, layoutItemXY?: WidgetLayoutItemXY, layoutItemWH?: WidgetLayoutItemWH) => {
-    const state = appStore.get();
+    let state = appStore.get();
     const widgetCopyEntity = getOneFromEntityCollection(state.ui.copy.widgets.entities, widgetCopyId);
     if (!widgetCopyEntity) {
       return;
@@ -39,12 +39,16 @@ export function createPasteWidgetToWorkflowUseCase({
 
     const [newWidget, newLayout] = await cloneWidgetToWidgetLayoutSubCase(
       widget,
-      toWorkflow.layout,
+      () => getOneFromEntityCollection(appStore.get().entities.workflows, toWorkflowId)?.layout ?? toWorkflow.layout,
       getAllWidgetNamesFromWidgetLayout(state.entities.widgets, toWorkflow.layout),
       layoutItemWH || { w: widgetType.minSize.w, h: widgetType.minSize.h },
       layoutItemXY
     );
 
+    state = appStore.get();
+    if (!getOneFromEntityCollection(state.entities.workflows, toWorkflowId)) {
+      return;
+    }
     appStore.set({
       ...state,
       entities: {

@@ -33,4 +33,24 @@ describe('initWidgetDeleteHooksUseCase()', () => {
     appStore.set({ ...state, entities: { ...state.entities, widgets: removeManyFromEntityCollection(state.entities.widgets, ['W1', 'W2']) } });
     expect(deleted).toEqual(['W1']);
   });
+
+  it('drops the dynamic titles of deleted widgets and keeps the others', async () => {
+    const base = fixtureAppState({
+      entities: {
+        widgetTypes: { ...fixtureWidgetTypeAInColl({ id: 'T' }) },
+        widgets: {
+          ...fixtureWidgetAInColl({ id: 'W1', type: 'T' }),
+          ...fixtureWidgetBInColl({ id: 'W2', type: 'T' }),
+        }
+      }
+    });
+    const state = { ...base, ui: { ...base.ui, widgetDynamicTitles: { W1: 'Page 1', W2: 'Page 2' } } };
+    const [appStore] = await fixtureAppStore(state);
+    createInitWidgetDeleteHooksUseCase({ appStore })();
+
+    appStore.set({ ...state, entities: { ...state.entities, widgets: removeManyFromEntityCollection(state.entities.widgets, ['W1']) } });
+
+    expect(appStore.get().ui.widgetDynamicTitles).toEqual({ W2: 'Page 2' });
+    expect(appStore.get().entities.widgets['W2']).toBeDefined();
+  });
 });

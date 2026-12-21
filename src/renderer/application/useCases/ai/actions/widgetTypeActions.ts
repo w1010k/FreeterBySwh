@@ -4,7 +4,7 @@
  */
 
 import { AppStore } from '@/application/interfaces/store';
-import { asRecord, idSchema, isNonEmptyString, notFound } from '@/application/useCases/ai/actions/inputs';
+import { asRecord, idSchema, notFound, isEntityId } from '@/application/useCases/ai/actions/inputs';
 import { AiAction } from '@/base/ai/aiAction';
 import { getWidgetDisplayName } from '@/base/widget';
 import { WidgetType } from '@/base/widgetType';
@@ -31,7 +31,7 @@ export function createWidgetTypeAiActions({ appStore, widgetTypes }: Deps): AiAc
     },
     parse: (raw) => {
       const o = asRecord(raw);
-      if (!o || !isNonEmptyString(o.widgetId)) {
+      if (!o || !isEntityId(o.widgetId)) {
         return undefined;
       }
       const { widgetId, ...rest } = o;

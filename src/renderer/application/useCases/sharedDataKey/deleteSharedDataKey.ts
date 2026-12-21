@@ -8,8 +8,9 @@ import { DataStorageRenderer } from '@/application/interfaces/dataStorage';
 import { AppStore } from '@/application/interfaces/store';
 import { EntityId } from '@/base/entity';
 import { entityStateActions, modalScreensStateActions } from '@/base/state/actions';
-import { getEntitiesArrayFromEntityCollection } from '@/base/entityCollection';
-import { resolveWidgetSharedKeyId } from '@/base/widget';
+import { EntityCollection, getEntitiesArrayFromEntityCollection } from '@/base/entityCollection';
+import { resolveWidgetSharedKeyId, Widget } from '@/base/widget';
+import { AppState } from '@/base/state/app';
 import { ObjectManager } from '@common/base/objectManager';
 import { sharedStorageId } from '@common/base/sharedStorageId';
 
@@ -19,6 +20,48 @@ type Deps = {
   sharedDataStorageManager: ObjectManager<DataStorageRenderer>;
   widgetDataStorageManager: ObjectManager<DataStorageRenderer>;
   deletingSharedDataKeys?: Set<EntityId>;
+}
+
+function clearKeyInWidget(widget: Widget, keyId: EntityId): Widget {
+  return resolveWidgetSharedKeyId(widget) === keyId
+    ? { ...widget, settings: { ...widget.settings, sharedKeyId: null } }
+    : widget;
+}
+
+function clearKeyInWidgets(widgets: EntityCollection<Widget>, keyId: EntityId): EntityCollection<Widget> {
+  const out: EntityCollection<Widget> = {};
+  for (const [id, widget] of Object.entries(widgets)) {
+    if (widget) {
+      out[id] = clearKeyInWidget(widget, keyId);
+    }
+  }
+  return out;
+}
+
+function clearSharedKeyInCopies(state: AppState, keyId: EntityId): AppState {
+  const { widgets, workflows } = state.ui.copy;
+  const copiedWidgets: typeof widgets.entities = {};
+  for (const [id, item] of Object.entries(widgets.entities)) {
+    if (item) {
+      copiedWidgets[id] = { ...item, entity: clearKeyInWidget(item.entity, keyId) };
+    }
+  }
+  const copiedWorkflows: typeof workflows.entities = {};
+  for (const [id, item] of Object.entries(workflows.entities)) {
+    if (item) {
+      copiedWorkflows[id] = { ...item, deps: { ...item.deps, widgets: clearKeyInWidgets(item.deps.widgets, keyId) } };
+    }
+  }
+  return {
+    ...state,
+    ui: {
+      ...state.ui,
+      copy: {
+        widgets: { ...widgets, entities: copiedWidgets },
+        workflows: { ...workflows, entities: copiedWorkflows },
+      },
+    },
+  };
 }
 
 export function createDeleteSharedDataKeyUseCase({
@@ -74,6 +117,7 @@ export function createDeleteSharedDataKeyUseCase({
           },
         });
       }
+      next = clearSharedKeyInCopies(next, keyId);
       const draft = next.ui.modalScreens.data.widgetSettings.widgetInEnv;
       if (draft && resolveWidgetSharedKeyId(draft.widget) === keyId) {
         next = modalScreensStateActions.updateModalScreen(next, 'widgetSettings', {

@@ -60,21 +60,7 @@ export function createWorktableComponent({
       return style;
     }, [bgColor, bgImageUrl, bgImageMode, bgOpacity]);
 
-    return noWorkflows
-      ? (
-        !isEditMode
-          ? <InAppNote className={styles['no-workflows']}>
-            {'The project does not have any workflows. Enable Edit Mode with '}
-            <SvgIcon svg={editMode24Svg} className={styles['edit-mode-icon']}/>
-            {' button (or the Edit menu) to edit it.'}
-          </InAppNote>
-          : <InAppNote className={styles['no-workflows']}>
-            {'Click '}
-            <SvgIcon svg={add14Svg} className={styles['add-icon']}/>
-            {' button in the Workflow Bar to add a workflow to the project.'}
-          </InAppNote>
-      )
-      : <div
+    return <div
         className={styles.worktable}
       >
         {bgStyle && <div data-testid="worktable-bg" className={styles['worktable-bg']} style={bgStyle}/>}
@@ -95,6 +81,19 @@ export function createWorktableComponent({
             copiedWidgets={copiedWidgets}
           />
         })}
+        {noWorkflows && (
+          !isEditMode
+            ? <InAppNote className={styles['no-workflows']}>
+              {'The project does not have any workflows. Enable Edit Mode with '}
+              <SvgIcon svg={editMode24Svg} className={styles['edit-mode-icon']}/>
+              {' button (or the Edit menu) to edit it.'}
+            </InAppNote>
+            : <InAppNote className={styles['no-workflows']}>
+              {'Click '}
+              <SvgIcon svg={add14Svg} className={styles['add-icon']}/>
+              {' button in the Workflow Bar to add a workflow to the project.'}
+            </InAppNote>
+        )}
       </div>
   }
 

@@ -593,6 +593,18 @@ describe('<WidgetLayout />', () => {
       expect(resizeLayoutItemEndUseCase).toHaveBeenCalledWith(resizeLayoutItemUseCase.mock.calls[0][0]);
     });
 
+    it('should commit the last previewed delta and stop listening, if the item unmounts mid-drag', async () => {
+      const { comp, resizeLayoutItemUseCase, resizeLayoutItemEndUseCase } = await startResize();
+
+      fireEvent.mouseMove(window, {buttons: 1, pageX: 120, pageY: 120});
+      comp.unmount();
+      fireEvent.mouseMove(window, {buttons: 1, pageX: 140, pageY: 140});
+
+      expect(resizeLayoutItemUseCase).toHaveBeenCalledTimes(1);
+      expect(resizeLayoutItemEndUseCase).toHaveBeenCalledTimes(1);
+      expect(resizeLayoutItemEndUseCase).toHaveBeenCalledWith(resizeLayoutItemUseCase.mock.calls[0][0]);
+    });
+
     it('should end the drag, if a mousemove arrives with the button already released', async () => {
       const { resizeLayoutItemUseCase, resizeLayoutItemEndUseCase } = await startResize();
 

@@ -24,6 +24,7 @@ type Deps = {
 export const AI_MAX_CONFIRM_TEXT = 4000;
 
 const SETTINGS_WINDOW_OPEN = { ok: false, code: 'not_ready', message: 'An AceDeck settings window is open; ask the user to close it, then retry' } as const;
+const DRAG_IN_PROGRESS = { ok: false, code: 'not_ready', message: 'The user is dragging a widget in AceDeck; retry in a moment' } as const;
 
 /** The widgets on screen or mounted: the shelf and the active workflows (Memory Saver). */
 function shownWidgetIds(state: AppState): Set<string> {
@@ -37,8 +38,18 @@ function shownWidgetIds(state: AppState): Set<string> {
 }
 
 export function createRunAiRequestUseCase({ actions, aiControl, appStore }: Deps) {
-  /** A settings window holds a draft that would overwrite an AI write when the user saves it. */
-  const settingsWindowOpen = () => appStore.get().ui.modalScreens.order.length > 0;
+  /**
+   * Why a write must wait, or null. A settings window holds a draft that would overwrite an AI write when the user saves it.
+   * A drag holds the widget and layout item it started from; the drop trusts them, so a write that moves or deletes them
+   * would leave the widget in two places or point at one that is gone.
+   */
+  const writeBlocker = () => {
+    const { ui } = appStore.get();
+    if (ui.modalScreens.order.length > 0) {
+      return SETTINGS_WINDOW_OPEN;
+    }
+    return ui.dragDrop.from ? DRAG_IN_PROGRESS : null;
+  };
   /** `reqId` ties the confirm box to the request, so main can close it if the request is dropped. */
   return async function runAiRequestUseCase(req: AiRpcRequest, reqId: number): Promise<AiRpcResult> {
     if (req.method === 'actions.list') {
@@ -58,8 +69,9 @@ export function createRunAiRequestUseCase({ actions, aiControl, appStore }: Deps
         return { ok: false, code: 'invalid_input', message: `Invalid input for ${action.id}` };
       }
       if (action.kind === 'write') {
-        if (settingsWindowOpen()) {
-          return SETTINGS_WINDOW_OPEN;
+        const blockedBefore = writeBlocker();
+        if (blockedBefore) {
+          return blockedBefore;
         }
         const needsBox = () => !appStore.get().ui.appConfig.aiAlwaysAllow || action.alwaysConfirm?.(input) === true
           || pointsToAnotherComputer(input);
@@ -68,8 +80,9 @@ export function createRunAiRequestUseCase({ actions, aiControl, appStore }: Deps
           if (!await aiControl.alive(reqId)) {
             return { ok: false, code: 'failed', message: 'The request was cancelled' };
           }
-          if (settingsWindowOpen()) {
-            return SETTINGS_WINDOW_OPEN;
+          const blockedAfterWait = writeBlocker();
+          if (blockedAfterWait) {
+            return blockedAfterWait;
           }
           ask = needsBox();
         }
@@ -91,7 +104,7 @@ export function createRunAiRequestUseCase({ actions, aiControl, appStore }: Deps
         if (!await aiControl.confirm(reqId, req.params.origin, text)) {
           return { ok: false, code: 'denied', message: 'The user denied the action' };
         }
-        if (action.describe(input) !== text || settingsWindowOpen()) {
+        if (action.describe(input) !== text || writeBlocker()) {
           return { ok: false, code: 'failed', message: 'AceDeck changed while the confirm box was open; nothing was done. Retry.' };
         }
         return await action.run(input, { confirmed: true });

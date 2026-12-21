@@ -18,9 +18,10 @@ export function createCloneWidgetToWidgetListSubCase({
   addItemToWidgetListSubCase,
   cloneWidgetSubCase
 }: Deps) {
+  /** Reads the list with `getList` after the data copy, so a list change during the copy is kept. */
   async function subCase(
     widget: Widget,
-    list: WidgetList,
+    getList: () => WidgetList,
     usedWidgetNames: string[],
     atPosListItemId: EntityId | null
   ): Promise<[newWidget: Widget, newList: WidgetList]> {
@@ -31,7 +32,7 @@ export function createCloneWidgetToWidgetListSubCase({
 
     const newList = addItemToWidgetListSubCase(
       newWidget.id,
-      list,
+      getList(),
       atPosListItemId,
     )
 

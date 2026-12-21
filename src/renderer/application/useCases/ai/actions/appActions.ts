@@ -10,7 +10,7 @@ import { setCurrentProjectSubCase } from '@/application/useCases/projectSwitcher
 import { CreateWorkflowSubCase } from '@/application/useCases/workflow/subs/createWorkflow';
 import { deleteWorkflowsSubCase } from '@/application/useCases/workflow/subs/deleteWorkflows';
 import { RenameWorkflowUseCase } from '@/application/useCases/workflowSwitcher/renameWorkflow';
-import { asRecord, idSchema, isNonEmptyString, isOptionalString, notFound, okNull } from '@/application/useCases/ai/actions/inputs';
+import { asRecord, idSchema, isNonEmptyString, isOptionalString, notFound, okNull, isEntityId } from '@/application/useCases/ai/actions/inputs';
 import { AiAction } from '@/base/ai/aiAction';
 import { EntityId } from '@/base/entity';
 import { addOneToEntityCollection, getOneFromEntityCollection, updateOneInEntityCollection } from '@/base/entityCollection';
@@ -99,7 +99,7 @@ export function createAppAiActions({
     inputSchema: { type: 'object', properties: { projectId: idSchema }, required: ['projectId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.projectId) ? { projectId: o.projectId } : undefined;
+      return o && isEntityId(o.projectId) ? { projectId: o.projectId } : undefined;
     },
     describe: ({ projectId }) => `Switch to project "${projectName(appStore.get(), projectId)}"`,
     run: ({ projectId }) => {
@@ -119,7 +119,7 @@ export function createAppAiActions({
     inputSchema: { type: 'object', properties: { projectId: idSchema, name: { type: 'string' } }, required: ['projectId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.projectId) && isOptionalString(o.name) ? { projectId: o.projectId, name: o.name } : undefined;
+      return o && isEntityId(o.projectId) && isOptionalString(o.name) ? { projectId: o.projectId, name: o.name } : undefined;
     },
     describe: ({ projectId, name }) => `Create workflow "${name || '(default name)'}" in project "${projectName(appStore.get(), projectId)}"`,
     run: ({ projectId, name }) => {
@@ -142,7 +142,8 @@ export function createAppAiActions({
           workflows: addOneToEntityCollection(state.entities.workflows, newWorkflow)
         }
       };
-      appStore.set(setCurrentWorkflowSubCase(state, deactivateWorkflowUseCase, project.id, newWorkflow.id, true));
+      const isProjectCurrent = project.id === state.ui.projectSwitcher.currentProjectId;
+      appStore.set(setCurrentWorkflowSubCase(state, deactivateWorkflowUseCase, project.id, newWorkflow.id, isProjectCurrent));
       return { ok: true, value: { workflowId: newWorkflow.id } };
     }
   };
@@ -154,7 +155,7 @@ export function createAppAiActions({
     inputSchema: { type: 'object', properties: { workflowId: idSchema, name: { type: 'string', minLength: 1 } }, required: ['workflowId', 'name'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.workflowId) && isNonEmptyString(o.name) ? { workflowId: o.workflowId, name: o.name.trim() } : undefined;
+      return o && isEntityId(o.workflowId) && isNonEmptyString(o.name) ? { workflowId: o.workflowId, name: o.name.trim() } : undefined;
     },
     describe: ({ workflowId, name }) => `Rename workflow "${workflowName(appStore.get(), workflowId)}" to "${name}"`,
     run: ({ workflowId, name }) => {
@@ -173,7 +174,7 @@ export function createAppAiActions({
     inputSchema: { type: 'object', properties: { workflowId: idSchema }, required: ['workflowId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.workflowId) ? { workflowId: o.workflowId } : undefined;
+      return o && isEntityId(o.workflowId) ? { workflowId: o.workflowId } : undefined;
     },
     describe: ({ workflowId }) => `Delete workflow "${workflowName(appStore.get(), workflowId)}"`,
     run: ({ workflowId }) => {
@@ -194,7 +195,7 @@ export function createAppAiActions({
     inputSchema: { type: 'object', properties: { workflowId: idSchema }, required: ['workflowId'] },
     parse: (input) => {
       const o = asRecord(input);
-      return o && isNonEmptyString(o.workflowId) ? { workflowId: o.workflowId } : undefined;
+      return o && isEntityId(o.workflowId) ? { workflowId: o.workflowId } : undefined;
     },
     describe: ({ workflowId }) => `Switch to workflow "${workflowName(appStore.get(), workflowId)}"`,
     run: ({ workflowId }) => {

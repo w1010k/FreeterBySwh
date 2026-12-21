@@ -74,6 +74,71 @@ beforeEach(() => {
 })
 
 describe('saveChangesInProjectManagerUseCase()', () => {
+  it('keeps a workflow switch made while the window was open (e.g. Ctrl+Tab), and saves the drafted settings', async () => {
+    const workflowA = fixtureWorkflowA();
+    const workflowB = fixtureWorkflowB();
+    const liveProject = fixtureProjectA({ workflowIds: [workflowA.id, workflowB.id], currentWorkflowId: workflowB.id });
+    const draft = fixtureProjectA({
+      workflowIds: [workflowA.id, workflowB.id],
+      currentWorkflowId: workflowA.id,
+      settings: fixtureProjectSettingsA({ name: 'Renamed' })
+    });
+    const { appStore, saveChangesInProjectManagerUseCase } = await setup(fixtureAppState({
+      entities: { workflows: { [workflowA.id]: workflowA, [workflowB.id]: workflowB }, projects: { [liveProject.id]: liveProject } },
+      ui: {
+        projectSwitcher: fixtureProjectSwitcher({ projectIds: [liveProject.id], currentProjectId: liveProject.id }),
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({
+            projectManager: fixtureProjectManager({
+              projects: { [draft.id]: draft },
+              currentProjectId: draft.id,
+              projectIds: [draft.id],
+              deleteProjectIds: {},
+              duplicateProjectIds: {}
+            })
+          }),
+          order: ['projectManager']
+        })
+      }
+    }));
+
+    await saveChangesInProjectManagerUseCase();
+
+    const saved = appStore.get().entities.projects[liveProject.id];
+    expect(saved?.currentWorkflowId).toBe(workflowB.id);
+    expect(saved?.settings.name).toBe('Renamed');
+  });
+
+  it('runs once when OK is pressed again while a save is still copying widgets', async () => {
+    const widget = fixtureWidgetA();
+    const workflow = fixtureWorkflowA({ layout: [fixtureWidgetLayoutItemA({ widgetId: widget.id })] });
+    const source = fixtureProjectA({ workflowIds: [workflow.id], currentWorkflowId: workflow.id });
+    const copy = fixtureProjectB({ workflowIds: [], currentWorkflowId: '' });
+    const { appStore, saveChangesInProjectManagerUseCase, widgetIdGeneratorMock } = await setup(fixtureAppState({
+      entities: { widgets: { [widget.id]: widget }, workflows: { [workflow.id]: workflow }, projects: { [source.id]: source } },
+      ui: {
+        projectSwitcher: fixtureProjectSwitcher({ projectIds: [source.id], currentProjectId: source.id }),
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({
+            projectManager: fixtureProjectManager({
+              projects: { [source.id]: source, [copy.id]: copy },
+              currentProjectId: copy.id,
+              projectIds: [source.id, copy.id],
+              deleteProjectIds: {},
+              duplicateProjectIds: { [copy.id]: source.id }
+            })
+          }),
+          order: ['projectManager']
+        })
+      }
+    }));
+
+    await Promise.all([saveChangesInProjectManagerUseCase(), saveChangesInProjectManagerUseCase()]);
+
+    expect(widgetIdGeneratorMock).toHaveBeenCalledTimes(1);
+    expect(appStore.get().entities.projects[copy.id]?.workflowIds).toHaveLength(1);
+  });
+
   it('should do nothing, if projects is null', async () => {
     const initState = fixtureAppState({
       ui: {
@@ -192,6 +257,8 @@ describe('saveChangesInProjectManagerUseCase()', () => {
     const projectD = fixtureProjectD({ currentWorkflowId: '', workflowIds: [] });
 
     const updProjectA = fixtureProjectA({
+      currentWorkflowId: '',
+      workflowIds: [],
       settings: fixtureProjectSettingsA({ name: 'New Name' })
     })
     const initState = fixtureAppState({
@@ -293,6 +360,8 @@ describe('saveChangesInProjectManagerUseCase()', () => {
     const projectC = fixtureProjectC({ currentWorkflowId: '', workflowIds: [] });
     const projectD = fixtureProjectD({ currentWorkflowId: '', workflowIds: [] });
     const updProjectA = fixtureProjectA({
+      currentWorkflowId: '',
+      workflowIds: [],
       settings: fixtureProjectSettingsA({ name: 'New Name' })
     })
     const initState = fixtureAppState({

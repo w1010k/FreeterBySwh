@@ -5,7 +5,14 @@
 
 import { MenuItemIpc, MenuItemsIpc, MenuItems, MenuItem } from '@common/base/menu';
 
-export function prepareMenuItemsForIpc(menuItems: MenuItems): [menuItemsIpc: MenuItemsIpc, menuItemsByActionId: MenuItem[]] {
+/**
+ * Strips the actions for IPC and numbers them from `firstActionId`. `menuItemsByActionId[i]` is the item of action id
+ * `firstActionId + i`.
+ */
+export function prepareMenuItemsForIpc(
+  menuItems: MenuItems,
+  firstActionId = 0
+): [menuItemsIpc: MenuItemsIpc, menuItemsByActionId: MenuItem[]] {
   let menuItemsByActionId: MenuItem[] = [];
 
   function iterate(menuItems: MenuItems): MenuItemsIpc {
@@ -16,7 +23,7 @@ export function prepareMenuItemsForIpc(menuItems: MenuItems): [menuItemsIpc: Men
 
       if (doAction) {
         menuItemsByActionId.push(item);
-        actionId = menuItemsByActionId.length - 1;
+        actionId = firstActionId + menuItemsByActionId.length - 1;
       }
 
       const newSubmenu = submenu ? iterate(submenu) : submenu;

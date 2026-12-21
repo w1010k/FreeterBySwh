@@ -36,7 +36,8 @@ export function createDuplicateProjectInProjectManagerUseCase({
     }
 
     const newItemId = idGenerator();
-    const newProject = createProject(newItemId, generateCopyName(duplicateFrom.settings.name, getAllProjectNamesFromProjectIdList(projects, projectIds)))
+    const created = createProject(newItemId, generateCopyName(duplicateFrom.settings.name, getAllProjectNamesFromProjectIdList(projects, projectIds)));
+    const newProject = { ...created, settings: { ...duplicateFrom.settings, name: created.settings.name } };
 
     appStore.set(modalScreensStateActions.updateModalScreen(state, 'projectManager', {
       currentProjectId: newItemId,

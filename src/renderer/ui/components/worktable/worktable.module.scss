@@ -3,12 +3,9 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-.no-workflows, .worktable {
+.worktable {
   position: relative;
   flex-grow: 1;
-}
-
-.worktable {
   overflow: hidden;
   background: var(--freeter-worktableBackground);
 }
@@ -20,6 +17,8 @@
 }
 
 .no-workflows {
+  position: absolute;
+  inset: 0;
   background-color: var(--freeter-inAppNoteNoWorkflowsBackground);
 }
 

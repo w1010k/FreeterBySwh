@@ -240,7 +240,7 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
     }, {signal: listeners.signal});
     window.addEventListener('mouseup', (ev: MouseEvent) => endDrag(ev), {signal: listeners.signal});
     window.addEventListener('blur', () => endDrag(), {signal: listeners.signal});
-    detachResizeRef.current = () => listeners.abort();
+    detachResizeRef.current = () => endDrag();
   }, [rectPx, x, y, w, h, id, onResizeStart, onResizeMouseMove])
 
   const maximizeAction: ActionBarItem = useMemo(() => ({
