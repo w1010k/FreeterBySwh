@@ -6,6 +6,16 @@
 import { sanitizeLoadedToDoListState } from '@/widgets/to-do-list/state';
 
 describe('sanitizeLoadedToDoListState', () => {
+  it('raises nextItemId above the largest id and renumbers duplicate ids, keeping every item', () => {
+    const state = sanitizeLoadedToDoListState({
+      items: [{ id: 5, text: 'a', isDone: false }, { id: 5, text: 'b', isDone: true }, { id: 2, text: 'c', isDone: false }],
+      nextItemId: 3
+    });
+    expect(state.items.map(item => item.text)).toEqual(['a', 'b', 'c']);
+    expect(new Set(state.items.map(item => item.id)).size).toBe(3);
+    expect(state.nextItemId).toBeGreaterThan(Math.max(...state.items.map(item => item.id)));
+  });
+
   it('returns an empty state for non-object input', () => {
     expect(sanitizeLoadedToDoListState(null)).toEqual({ items: [], nextItemId: 1 });
     expect(sanitizeLoadedToDoListState(undefined)).toEqual({ items: [], nextItemId: 1 });

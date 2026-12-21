@@ -14,7 +14,7 @@ import { clampFontSize, Settings } from './settings';
 import { terminalThemes } from './theme';
 import { uiThemeDataById } from '@/base/uiTheme';
 import { copyOutputSvg, openFolderSvg, readOnlySvg, restartSvg, runStartSvg, sendInputSvg } from './icons';
-import { bufferText, decodeInput, labelCopyOutput, labelOpenStartFolder, labelReadOnly, labelRestartShell, labelRunStartCommand } from './actions';
+import { bufferText, decodeInput, linkHrefFromOutput, labelCopyOutput, labelOpenStartFolder, labelReadOnly, labelRestartShell, labelRunStartCommand } from './actions';
 import { applyActionBarLayout } from '@/widgets/actionLayout';
 import { customActionBarItems } from '@/widgets/customActions';
 import styles from './widget.module.scss';
@@ -169,7 +169,10 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
           if (!(e.ctrlKey || e.metaKey)) {
             return;
           }
-          const href = new URL(uri).href;
+          const href = linkHrefFromOutput(uri);
+          if (href === null) {
+            return;
+          }
           confirm(`Open ${href}?`, 'Open Link')
             .then(ok => (ok ? shell.openExternalUrl(href) : undefined))
             .catch(() => undefined);

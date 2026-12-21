@@ -106,7 +106,12 @@ interface WebviewProps extends WidgetReactComponentProps<Settings> {
 
 function createExposedApi(ref: { current: Electron.WebviewTag | null }, url: string): WebpageExposedApi {
   return {
-    openUrl: (nextUrl: string) => ref.current?.loadURL(nextUrl),
+    openUrl: (nextUrl: string) => {
+      const safeUrl = sanitizeUrl(nextUrl);
+      if (safeUrl) {
+        ref.current?.loadURL(safeUrl).catch(() => undefined);
+      }
+    },
     getUrl: () => url,
   };
 }
@@ -691,6 +696,9 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
         aria-label="Find in page"
         onChange={e => setFindQuery(e.target.value)}
         onKeyDown={e => {
+          if (e.nativeEvent.isComposing) {
+            return;
+          }
           if (e.key === 'Enter') {
             e.preventDefault();
             findNext(!e.shiftKey);
@@ -818,7 +826,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     restoreTriedRef.current = true;
     (async () => {
       const v = await dataStorage.getJson(activeTabDataKey);
-      if (typeof v === 'number' && v > 0 && !userPickedTabRef.current) {
+      if (typeof v === 'number' && Number.isInteger(v) && v > 0 && !userPickedTabRef.current) {
         setActiveTab(v);
       }
     })().catch(() => undefined);

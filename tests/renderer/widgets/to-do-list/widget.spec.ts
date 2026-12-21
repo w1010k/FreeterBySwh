@@ -5,7 +5,7 @@
 
 import { Settings } from '@/widgets/to-do-list/settings';
 import widgetType from '@/widgets/to-do-list'
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { fixtureSettings } from '@tests/widgets/to-do-list/fixtures';
 import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
 import { ToDoListState } from '@/widgets/to-do-list/state';
@@ -180,6 +180,56 @@ describe('To-Do List Widget', () => {
 
     expect(getJson).toHaveBeenCalledWith('todo');
     expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+  })
+
+  it('ignores the Enter that ends an IME composition and adds on the next Enter', async () => {
+    window.HTMLElement.prototype.scrollIntoView = jest.fn();
+    setupToDoListWidgetSut(fixtureSettings({}), {
+      mockWidgetApi: { dataStorage: { getJson: jest.fn().mockResolvedValue(undefined) } }
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('list')).toBeInTheDocument();
+    })
+    const input = screen.getByRole('textbox', { name: 'Add an item' }) as HTMLInputElement;
+
+    fireEvent.change(input, { target: { value: '장보기' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(input).toHaveValue('장보기');
+
+    fireEvent.keyDown(input, { key: 'Enter' });
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    expect(screen.getByText('장보기')).toBeInTheDocument();
+  })
+
+  it('moves an item by dragging it onto another one, and marks only the hovered row as the drop area', async () => {
+    const setJson = jest.fn();
+    setupToDoListWidgetSut(fixtureSettings({ doneToBottom: false }), {
+      mockWidgetApi: { dataStorage: { setJson, getJson: jest.fn().mockResolvedValue({
+        items: [{ id: 1, isDone: false, text: 'A' }, { id: 2, isDone: false, text: 'B' }, { id: 3, isDone: false, text: 'C' }],
+        nextItemId: 4
+      }) } }
+    });
+    await waitFor(() => {
+      expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    })
+    const [rowA, rowB, rowC] = screen.getAllByRole('listitem');
+
+    fireEvent.dragStart(rowA);
+    fireEvent.dragEnter(rowC);
+    fireEvent.dragOver(rowC, { dataTransfer: { dropEffect: 'none' } });
+    expect(rowC.className).toMatch(/is-drop-area/);
+    expect(rowB.className).not.toMatch(/is-drop-area/);
+    fireEvent.drop(rowC);
+    fireEvent.dragEnd(rowA);
+
+    expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual(['B', 'C', 'A']);
+    act(() => jest.advanceTimersByTime(500));
+    expect(setJson).toHaveBeenLastCalledWith('todo', expect.objectContaining({ items: [
+      { id: 2, isDone: false, text: 'B' }, { id: 3, isDone: false, text: 'C' }, { id: 1, isDone: false, text: 'A' }
+    ] }));
   })
 
   it('should correctly render list items', async () => {

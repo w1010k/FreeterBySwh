@@ -33,13 +33,20 @@ function createToDoListItem(list: ToDoListState, text: string, idx?: number): [T
 }
 
 export function addItem(text: string, atTop: boolean, getState: GetToDoListState, setState: SetToDoListState) {
-  if (text) {
+  if (text.trim() !== '') {
     setState(createToDoListItem(getState(), text, atTop ? 0 : undefined)[0])
   }
 }
 
+/** Keeps the old text when the new one is blank (Escape clears the input before it goes away). */
 export function editItem(id: number, text: string, getState: GetToDoListState, setState: SetToDoListState) {
+  if (text.trim() === '') {
+    return;
+  }
   const state = getState();
+  if (!state.items.some(item => item.id === id && item.text !== text)) {
+    return;
+  }
   setState({
     ...state,
     items: state.items.map(item => item.id === id ? { ...item, text } : item)

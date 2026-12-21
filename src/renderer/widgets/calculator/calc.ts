@@ -54,11 +54,15 @@ function numToDisplay(n: number): string {
   let s = String(n);
   if (s.replace('-', '').replace('.', '').length > MAX_LEN) {
     s = n.toPrecision(MAX_LEN - 2);
-    if (s.indexOf('.') > -1 && s.indexOf('e') < 0) {
-      s = s.replace(/\.?0+$/, '');
+    if (s.indexOf('.') > -1) {
+      s = s.indexOf('e') < 0 ? s.replace(/\.?0+$/, '') : s.replace(/\.?0+e/, 'e');
     }
   }
   return s;
+}
+
+function isExponent(display: string): boolean {
+  return display.includes('e');
 }
 
 export function calcReducer(state: CalcState, action: CalcAction): CalcState {
@@ -71,8 +75,11 @@ export function calcReducer(state: CalcState, action: CalcAction): CalcState {
 
   switch (action.type) {
     case 'digit': {
-      if (state.waiting || state.display === '0') {
+      if (state.waiting || state.display === '0' || isExponent(state.display)) {
         return { ...state, display: action.value, waiting: false };
+      }
+      if (state.display === '-0') {
+        return { ...state, display: '-' + action.value };
       }
       if (state.display.replace('-', '').replace('.', '').length >= MAX_LEN) {
         return state;
@@ -80,7 +87,7 @@ export function calcReducer(state: CalcState, action: CalcAction): CalcState {
       return { ...state, display: state.display + action.value };
     }
     case 'dot': {
-      if (state.waiting) {
+      if (state.waiting || isExponent(state.display)) {
         return { ...state, display: '0.', waiting: false };
       }
       if (state.display.indexOf('.') > -1) {
@@ -92,10 +99,16 @@ export function calcReducer(state: CalcState, action: CalcAction): CalcState {
       if (state.waiting) {
         return state;
       }
+      if (isExponent(state.display)) {
+        return { ...state, display: '0' };
+      }
       const next = state.display.length > 1 ? state.display.slice(0, -1) : '0';
       return { ...state, display: next === '-' || next === '' ? '0' : next };
     }
     case 'negate': {
+      if (state.waiting && state.op !== null) {
+        return { ...state, display: '-0', waiting: false };
+      }
       if (state.display === '0' || state.display === 'Error') {
         return state;
       }

@@ -223,6 +223,20 @@ describe('Timer Widget', () => {
     delete (window as unknown as { Notification?: jest.Mock }).Notification;
   })
 
+  it('ends at the end time itself, not at the next one-second tick, and only once', async () => {
+    const notification = jest.fn();
+    (window as unknown as { Notification: jest.Mock }).Notification = notification;
+    const { userEvent } = setupTimerWidgetSut(fixtureSettings({ mins: 1, endDesktop: true }));
+    await userEvent.setup({ delay: null }).click(screen.getByRole('button', { name: /start/i }));
+
+    act(() => jest.advanceTimersByTime(60600));
+    expect(notification).toHaveBeenCalledTimes(1);
+
+    act(() => jest.advanceTimersByTime(3000));
+    expect(notification).toHaveBeenCalledTimes(1);
+    delete (window as unknown as { Notification?: jest.Mock }).Notification;
+  })
+
   it('should not show a desktop notification when endDesktop is off', async () => {
     const notification = jest.fn();
     (window as unknown as { Notification: jest.Mock }).Notification = notification;
@@ -235,6 +249,63 @@ describe('Timer Widget', () => {
     expect(notification).not.toHaveBeenCalled();
     delete (window as unknown as { Notification?: jest.Mock }).Notification;
   })
+
+  describe('when the widget unmounts while running (Memory Saver)', () => {
+    const startAndUnmount = async (widgetId: string, endDesktop = true) => {
+      const notification = jest.fn();
+      (window as unknown as { Notification: jest.Mock }).Notification = notification;
+      const setJson = jest.fn();
+      const { comp, userEvent } = setupTimerWidgetSut(fixtureSettings({ mins: 1, endDesktop }), {
+        widgetId,
+        mockWidgetApi: { dataStorage: { getJson: jest.fn().mockResolvedValue(undefined), setJson } }
+      });
+      await act(async () => undefined);
+      await userEvent.setup({ delay: null }).click(screen.getByRole('button', { name: /start/i }));
+      comp.unmount();
+      setJson.mockClear();
+      return { notification, setJson };
+    };
+    afterEach(() => {
+      delete (window as unknown as { Notification?: jest.Mock }).Notification;
+    });
+
+    it('notifies at the end time and saves the idle state', async () => {
+      const { notification, setJson } = await startAndUnmount('T-BG-1');
+
+      act(() => jest.advanceTimersByTime(59000));
+      expect(notification).not.toHaveBeenCalled();
+
+      act(() => jest.advanceTimersByTime(2000));
+      expect(notification).toHaveBeenCalledTimes(1);
+      expect(setJson).toHaveBeenCalledWith('state', { endMsecs: 0, pausedLeft: null });
+    });
+
+    it('leaves the end to the widget again when it mounts before the end time', async () => {
+      const { notification } = await startAndUnmount('T-BG-2');
+      setupTimerWidgetSut(fixtureSettings({ mins: 1, endDesktop: true }), {
+        widgetId: 'T-BG-2',
+        mockWidgetApi: { dataStorage: { getJson: jest.fn().mockResolvedValue({ endMsecs: Date.now() + 60500, pausedLeft: null }), setJson: jest.fn() } }
+      });
+      await act(async () => undefined);
+
+      act(() => jest.advanceTimersByTime(59000));
+      expect(notification).not.toHaveBeenCalled();
+      act(() => jest.advanceTimersByTime(2000));
+      act(() => jest.advanceTimersByTime(2000));
+
+      expect(notification).toHaveBeenCalledTimes(1);
+    });
+
+    it('does nothing for a deleted widget', async () => {
+      const { notification, setJson } = await startAndUnmount('T-BG-3');
+
+      widgetType.onDeleted?.('T-BG-3');
+      act(() => jest.advanceTimersByTime(61000));
+
+      expect(notification).not.toHaveBeenCalled();
+      expect(setJson).not.toHaveBeenCalled();
+    });
+  });
 
   it('should restore a running timer from dataStorage on mount', async () => {
     const getJson = jest.fn(async () => ({ endMsecs: Date.now() + 60500, pausedLeft: null }));

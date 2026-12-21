@@ -6,12 +6,12 @@
 import { ActionBar, ActionBarItems, ReactComponent, WidgetReactComponentProps, delete14Svg, moveItemInList } from '@/widgets/appModules';
 import styles from './widget.module.scss';
 import { Settings } from './settings';
-import { DragEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { DragEvent, memo, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createContextMenuFactory } from '@/widgets/to-do-list/contextMenu';
 import { createActionBarItems } from '@/widgets/to-do-list/actionBar';
 import clsx from 'clsx';
 import { addItem, deleteItem, editItem, markComplete, markIncomplete } from '@/widgets/to-do-list/actions';
-import { ActiveItemEditorState, ToDoListState, maxTextLength, sanitizeLoadedToDoListState } from '@/widgets/to-do-list/state';
+import { ActiveItemEditorState, ToDoListItem, ToDoListState, maxTextLength, sanitizeLoadedToDoListState } from '@/widgets/to-do-list/state';
 import { focusItemInput, scrollToItemInput, selectAllInItemInput } from '@/widgets/to-do-list/dom';
 import { getOrCreateTodoListSaver, getTodoListState, setTodoListState, useTodoListState } from '@/widgets/to-do-list/todoStore';
 import { ToDoListAiApi } from '@/widgets/to-do-list/aiActions';
@@ -21,6 +21,78 @@ const dataKey = 'todo';
 function scopeForEnv(env: WidgetReactComponentProps<Settings>['env']): string {
   return env.area === 'workflow' ? env.projectId : 'app';
 }
+
+type ItemDragHandler = (evt: DragEvent<HTMLElement>, itemId: number) => void;
+
+interface ToDoItemProps {
+  item: ToDoListItem;
+  isEditor: boolean;
+  isDropArea: boolean;
+  editItemInputRef: RefObject<HTMLInputElement | null>;
+  setItemDone: (itemId: number, done: boolean) => void;
+  createDoneActionBarItems: (itemId: number) => ActionBarItems;
+  onEditBlur: (e: React.FocusEvent<HTMLInputElement, Element>, itemId: number) => void;
+  onEditKeyDown: (e: React.KeyboardEvent<HTMLInputElement>, itemId: number) => void;
+  onDragStart: ItemDragHandler;
+  onDragEnd: ItemDragHandler;
+  onDragEnter: ItemDragHandler;
+  onDragLeave: ItemDragHandler;
+  onDragOver: ItemDragHandler;
+  onDrop: ItemDragHandler;
+}
+
+/** One row. Memoized so a check, an edit or a drag over one row does not re-render the whole list. */
+const ToDoItem = memo(function ToDoItem({
+  item, isEditor, isDropArea, editItemInputRef, setItemDone, createDoneActionBarItems, onEditBlur, onEditKeyDown,
+  onDragStart, onDragEnd, onDragEnter, onDragLeave, onDragOver, onDrop,
+}: ToDoItemProps) {
+  const doneActionBarItems = useMemo(
+    () => (item.isDone ? createDoneActionBarItems(item.id) : null),
+    [item.isDone, item.id, createDoneActionBarItems]
+  );
+  return (
+    <li
+      className={clsx(styles['todo-list-item'], item.isDone && styles['is-done'], isEditor && styles['is-editor'], isDropArea && styles['is-drop-area'])}
+      data-widget-context={item.id}
+      draggable={true}
+      onDragStart={e=>onDragStart(e, item.id)}
+      onDragEnd={e=>onDragEnd(e, item.id)}
+      onDragEnter={e=>onDragEnter(e, item.id)}
+      onDragLeave={e=>onDragLeave(e, item.id)}
+      onDragOver={e=>onDragOver(e, item.id)}
+      onDrop={e=>onDrop(e, item.id)}
+    >
+      <label title={item.text}>
+        <span>
+          <input
+            type='checkbox'
+            checked={item.isDone}
+            onChange={_ => setItemDone(item.id, !item.isDone)}/>
+        </span>
+        {isEditor
+          ? <input
+              type="text"
+              ref={editItemInputRef}
+              className={clsx(styles['todo-list-item-editor'], styles['todo-list-edit-item-editor'])}
+              aria-label="Edit item"
+              onBlur={e => onEditBlur(e, item.id)}
+              onKeyDown={e => onEditKeyDown(e, item.id)}
+              defaultValue={item.text}
+              maxLength={maxTextLength}
+            />
+          : <span>{item.text}</span>
+        }
+      </label>
+      {doneActionBarItems &&
+        <ActionBar
+          actionBarItems={doneActionBarItems}
+          className={styles['done-item-actionbar']}
+          ariaLabel={`${item.text.trim().slice(0, 40) || 'Item'} actions`}
+        ></ActionBar>
+      }
+    </li>
+  );
+});
 
 function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Settings>) {
   const scope = scopeForEnv(env);
@@ -158,6 +230,9 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
   }, [getToDoList, setToDoListAndSave])
 
   const addItemInputKeyDownHandler = useCallback((e: React.KeyboardEvent<HTMLInputElement>, isTop: boolean) => {
+    if (e.nativeEvent.isComposing) {
+      return;
+    }
     if (e.key === 'Enter') {
       addItem((e.target as HTMLInputElement).value, isTop, getToDoList, setToDoListAndSave);
       (e.target as HTMLInputElement).value='';
@@ -174,6 +249,9 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
   }, [getToDoList, setToDoListAndSave])
 
   const editItemInputKeyDownHandler = useCallback((e: React.KeyboardEvent<HTMLInputElement>, itemId: number) => {
+    if (e.nativeEvent.isComposing) {
+      return;
+    }
     if (e.key === 'Enter') {
       editItem(itemId, (e.target as HTMLInputElement).value, getToDoList, setToDoListAndSave);
       setActiveItemEditorState(null);
@@ -204,43 +282,36 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     setDragState(null);
   }, [])
 
+  const dragStateRef = useRef(dragState);
+  useEffect(() => {
+    dragStateRef.current = dragState;
+  }, [dragState]);
+  const setDraggingOver = useCallback((itemId: number | null) => {
+    setDragState(prev => (prev && prev.draggingOverItemId !== itemId ? { ...prev, draggingOverItemId: itemId } : prev));
+  }, [])
+
   const itemDragEnterHandler = useCallback((_evt: DragEvent<HTMLElement>, itemId: number) => {
-    if (dragState) {
-      setDragState({
-        ...dragState,
-        draggingOverItemId: itemId
-      });
-    }
-  }, [dragState])
+    setDraggingOver(itemId);
+  }, [setDraggingOver])
 
   const itemDragLeaveHandler = useCallback((_evt: DragEvent<HTMLElement>, _itemId: number) => {
-    if (dragState) {
-      setDragState({
-        ...dragState,
-        draggingOverItemId: null
-      });
-    }
-  }, [dragState])
+    setDraggingOver(null);
+  }, [setDraggingOver])
 
   const itemDragOverHandler = useCallback((evt: DragEvent<HTMLElement>, itemId: number) => {
-    if (dragState !== null) {
-      if (dragState.draggingOverItemId !== itemId) {
-        setDragState({
-          ...dragState,
-          draggingOverItemId: itemId
-        });
-      }
+    if (dragStateRef.current !== null) {
+      setDraggingOver(itemId);
       evt.preventDefault();
       evt.dataTransfer.dropEffect = 'move';
     }
-  }, [dragState])
+  }, [setDraggingOver])
 
   const itemDropHandler = useCallback((_evt: DragEvent<HTMLElement>, itemId: number) => {
     const list = getToDoList();
-    if (!list || !dragState?.draggingItemId) {
+    const draggingItemId = dragStateRef.current?.draggingItemId;
+    if (!list || !draggingItemId) {
       return;
     }
-    const { draggingItemId } = dragState;
     const sourceIdx = list.items.findIndex(item => item.id === draggingItemId);
     const targetIdx = list.items.findIndex(item => item.id === itemId);
     if (sourceIdx !== -1 && targetIdx !== -1) {
@@ -249,9 +320,9 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
         items: moveItemInList(list.items, sourceIdx, targetIdx)
       })
     }
-  }, [dragState, getToDoList, setToDoListAndSave])
+  }, [getToDoList, setToDoListAndSave])
 
-  const doneCount = toDoList ? toDoList.items.filter(item => item.isDone).length : 0;
+  const doneCount = useMemo(() => (toDoList ? toDoList.items.filter(item => item.isDone).length : 0), [toDoList]);
   const totalCount = toDoList ? toDoList.items.length : 0;
 
   return (
@@ -272,47 +343,23 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
           className={clsx(styles['todo-list'], dragState && styles['is-drag-state'])}
         >
           {toDoList.items.map(item=>(
-            <li
+            <ToDoItem
               key={item.id}
-              className={clsx(styles['todo-list-item'], item.isDone && styles['is-done'], activeItemEditorState?.id === item.id && styles['is-editor'], dragState?.draggingOverItemId===item.id && styles['is-drop-area'])}
-              data-widget-context={item.id}
-              draggable={true}
-              onDragStart={e=>itemDragStartHandler(e, item.id)}
-              onDragEnd={e=>itemDragEndHandler(e, item.id)}
-              onDragEnter={e=>itemDragEnterHandler(e, item.id)}
-              onDragLeave={e=>itemDragLeaveHandler(e, item.id)}
-              onDragOver={e=>itemDragOverHandler(e, item.id)}
-              onDrop={e=>itemDropHandler(e, item.id)}
-            >
-              <label title={item.text}>
-                <span>
-                  <input
-                    type='checkbox'
-                    checked={item.isDone}
-                    onChange={_ => setItemDone(item.id, !item.isDone)}/>
-                </span>
-                {activeItemEditorState?.id === item.id
-                  ? <input
-                      type="text"
-                      ref={editItemInputRef}
-                      className={clsx(styles['todo-list-item-editor'], styles['todo-list-edit-item-editor'])}
-                      aria-label="Edit item"
-                      onBlur={e => editItemInputBlurHandler(e, item.id)}
-                      onKeyDown={e => editItemInputKeyDownHandler(e, item.id)}
-                      defaultValue={item.text}
-                      maxLength={maxTextLength}
-                    />
-                  : <span>{item.text}</span>
-                }
-              </label>
-              {item.isDone &&
-                <ActionBar
-                  actionBarItems={createDoneActionBarItems(item.id)}
-                  className={styles['done-item-actionbar']}
-                  ariaLabel={`${item.text.trim().slice(0, 40) || 'Item'} actions`}
-                ></ActionBar>
-              }
-            </li>
+              item={item}
+              isEditor={activeItemEditorState?.id === item.id}
+              isDropArea={dragState?.draggingOverItemId === item.id}
+              editItemInputRef={editItemInputRef}
+              setItemDone={setItemDone}
+              createDoneActionBarItems={createDoneActionBarItems}
+              onEditBlur={editItemInputBlurHandler}
+              onEditKeyDown={editItemInputKeyDownHandler}
+              onDragStart={itemDragStartHandler}
+              onDragEnd={itemDragEndHandler}
+              onDragEnter={itemDragEnterHandler}
+              onDragLeave={itemDragLeaveHandler}
+              onDragOver={itemDragOverHandler}
+              onDrop={itemDropHandler}
+            />
           ))}
         </ul>
         <input

@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { openCurrentInBrowser, openLinkInBrowser, zoomLevels, zoomReset, zoomStepIn, zoomStepOut } from '@/widgets/webpage/actions';
+import { goHome, openCurrentInBrowser, openLinkInBrowser, zoomLevels, zoomReset, zoomStepIn, zoomStepOut } from '@/widgets/webpage/actions';
 import { WidgetApi } from '@/widgets/appModules';
 
 function mockWebview(initialZoom: number) {
@@ -13,6 +13,23 @@ function mockWebview(initialZoom: number) {
     setZoomFactor: jest.fn((factor: number) => { current = factor; }),
   } as unknown as Electron.WebviewTag & { setZoomFactor: jest.Mock };
 }
+
+describe('goHome', () => {
+  it('loads the home URL with a scheme added, and swallows a failed load', async () => {
+    const loadURL = jest.fn().mockRejectedValue(new Error('ERR_ABORTED'));
+    goHome({ loadURL } as unknown as Electron.WebviewTag, 'example.com/start');
+
+    expect(loadURL).toHaveBeenCalledWith('https://example.com/start');
+    await Promise.resolve();
+  })
+
+  it('does nothing for a URL that cannot be made valid', () => {
+    const loadURL = jest.fn();
+    goHome({ loadURL } as unknown as Electron.WebviewTag, '');
+
+    expect(loadURL).not.toHaveBeenCalled();
+  })
+})
 
 describe('Webpage zoom step helpers', () => {
   describe('zoomStepIn', () => {

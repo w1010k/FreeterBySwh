@@ -632,6 +632,16 @@ describe('Webpage Widget', () => {
       act(() => lastHeaderTabs(setHeaderTabs)?.onSelect(0));
       expect(setJson).toHaveBeenCalledWith('activeTab', 0);
     })
+    it('should ignore a stored tab index that is not a whole number, so a tab stays visible', async () => {
+      const setHeaderTabs = jest.fn();
+      const getJson = jest.fn(async () => 1.5);
+      const settings = fixtureSettings({ url: 'https://a/', tabs: [{ url: 'https://b/', name: '' }] });
+
+      setupWebpageWidgetSut(settings, { mockWidgetApi: { setHeaderTabs, dataStorage: { getJson, setJson: jest.fn() } } });
+      await act(async () => undefined);
+
+      expect(lastHeaderTabs(setHeaderTabs)?.active).toBe(0);
+    })
     it('should not apply the restored tab over a selection the user already made', async () => {
       const setHeaderTabs = jest.fn();
       let resolveRestore: (v: number) => void;

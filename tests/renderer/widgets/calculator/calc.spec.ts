@@ -42,6 +42,19 @@ describe('calcReducer', () => {
     expect(calcReducer(errored, { type: 'clear' })).toEqual(initialCalcState);
   });
 
+  it('starts a new operand after an exponent result instead of appending to it', () => {
+    const tiny = run([digit('0'), { type: 'dot' }, digit('0'), digit('0'), digit('0'), digit('0'), digit('1'), { type: 'percent' }]);
+    expect(tiny.display).toBe('1e-7');
+    expect(calcReducer(tiny, digit('5')).display).toBe('5');
+    expect(calcReducer(tiny, { type: 'dot' }).display).toBe('0.');
+    expect(calcReducer(tiny, { type: 'backspace' }).display).toBe('0');
+  });
+
+  it('negates the next operand when ± is pressed right after an operator, and negates a result after =', () => {
+    expect(run([digit('5'), { type: 'op', value: '+' }, { type: 'negate' }, digit('3'), { type: 'equals' }]).display).toBe('2');
+    expect(run([digit('5'), { type: 'op', value: '+' }, digit('3'), { type: 'equals' }, { type: 'negate' }]).display).toBe('-8');
+  });
+
   it('clears, negates, percents and backspaces', () => {
     expect(run([digit('1'), digit('2'), { type: 'clear' }])).toEqual(initialCalcState);
     expect(run([digit('5'), { type: 'negate' }]).display).toBe('-5');

@@ -40,12 +40,17 @@ function isEndSoundValue(val: unknown): val is string {
   return false;
 }
 const defaultEndSound = glockenspielArpeggioId;
+const maxMins = 24 * 60;
+
+function isFiniteNumber(val: unknown): val is number {
+  return typeof val === 'number' && Number.isFinite(val);
+}
 
 export const createSettingsState: CreateSettingsState<Settings> = (settings) => ({
-  mins: typeof settings.mins === 'number' ? settings.mins : 25,
+  mins: isFiniteNumber(settings.mins) && settings.mins > 0 && settings.mins <= maxMins ? settings.mins : 25,
   endDesktop: typeof settings.endDesktop === 'boolean' ? settings.endDesktop : true,
   endSound: isEndSoundValue(settings.endSound) ? settings.endSound : defaultEndSound,
-  endSoundVol: typeof settings.endSoundVol === 'number' ? settings.endSoundVol : 70,
+  endSoundVol: isFiniteNumber(settings.endSoundVol) ? Math.min(100, Math.max(0, settings.endSoundVol)) : 70,
 })
 
 function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponentProps<Settings>) {

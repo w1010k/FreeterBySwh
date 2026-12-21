@@ -79,7 +79,7 @@ export function useWorkflowSwitcherItemViewModel(props: WorkflowSwitcherItemProp
   }, [id, onFinishEditName])
 
   const onNameKeyDownHandler = useCallback((evt: React.KeyboardEvent<HTMLInputElement>) => {
-    if (evt.key === 'Enter') {
+    if (evt.key === 'Enter' && !evt.nativeEvent.isComposing) {
       onFinishEditName(id);
     }
   }, [id, onFinishEditName])

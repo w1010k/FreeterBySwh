@@ -4,7 +4,19 @@
  */
 
 import type { IBuffer } from '@xterm/xterm';
-import { bufferText, decodeInput, inputPresets } from '@/widgets/terminal/actions';
+import { bufferText, decodeInput, inputPresets, linkHrefFromOutput } from '@/widgets/terminal/actions';
+
+describe('linkHrefFromOutput', () => {
+  it.each([
+    ['https://example.com/a b', 'https://example.com/a%20b'],
+    ['mailto:me@example.com', 'mailto:me@example.com'],
+    ['file:///C:/Windows/System32/calc.exe', null],
+    ['ms-msdt:/id', null],
+    ['not a url', null],
+  ])('%s → %p', (uri, expected) => {
+    expect(linkHrefFromOutput(uri)).toBe(expected);
+  });
+});
 
 describe('decodeInput()', () => {
   it('turns the Windows Terminal escapes into the keys they stand for', () => {

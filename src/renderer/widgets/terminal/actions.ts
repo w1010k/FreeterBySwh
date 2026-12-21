@@ -5,6 +5,7 @@
 
 import type { IBuffer } from '@xterm/xterm';
 import { BuiltinActionInfo } from '@/widgets/customActions';
+import { isAllowedExternalUrl } from '@common/helpers/isAllowedExternalUrl';
 
 export const labelRunStartCommand = 'Run Start Command';
 export const labelCopyOutput = 'Copy Output';
@@ -62,4 +63,17 @@ export function bufferText(buffer: IBuffer): string {
     lines.pop();
   }
   return lines.join('\n');
+}
+
+/**
+ * The link a program printed (OSC 8 hyperlink) as a URL to open, or null when it is not a valid http, https or mailto URL.
+ * Terminal output is untrusted: a program may print any scheme.
+ */
+export function linkHrefFromOutput(uri: string): string | null {
+  try {
+    const href = new URL(uri).href;
+    return isAllowedExternalUrl(href) ? href : null;
+  } catch {
+    return null;
+  }
 }

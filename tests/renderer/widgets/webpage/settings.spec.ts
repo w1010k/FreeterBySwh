@@ -409,6 +409,17 @@ describe('Webpage Widget Settings', () => {
   })
 
   describe('createSettingsState()', () => {
+    it.each([
+      [3000000, 0],
+      [0.01, 0],
+      [Number.NaN, 0],
+      [-30, 0],
+      [30, 30],
+      [3600, 3600],
+    ])('keeps autoReload %p as %p (out-of-range values turn auto-reload off)', (input, expected) => {
+      expect(createSettingsState({ autoReload: input }).autoReload).toBe(expected);
+    });
+
     it('gives custom actions saved without an id (before the Actions list) a unique id', () => {
       const state = createSettingsState({
         customActions: [{ name: 'A', js: 'a()' }, { id: 'same', name: 'B', js: 'b()' }, { id: 'same', name: 'C', js: 'c()' }]

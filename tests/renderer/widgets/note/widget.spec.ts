@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { computeCounts } from '@/widgets/note/widget'
+import { computeCounts, undoStepsFor } from '@/widgets/note/widget'
 import widgetType from '@/widgets/note'
 import { Settings } from '@/widgets/note/settings';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
@@ -36,6 +36,18 @@ jest.useFakeTimers();
 function setupNoteWidgetSut(optional?: SetupWidgetSutOptional) {
   return setupWidgetSut<Settings>(widgetType, { spellCheck: false, markdown: false, sharedKeyId: null }, optional);
 }
+
+describe('undoStepsFor()', () => {
+  it.each([
+    [0, 100],
+    [10_000, 100],
+    [100_000, 50],
+    [1_000_000, 5],
+    [10_000_000, 2],
+  ])('keeps %p-character documents to %p undo steps', (length, steps) => {
+    expect(undoStepsFor(length)).toBe(steps);
+  });
+});
 
 describe('computeCounts()', () => {
   it('should count whitespace-separated words and all chars', () => {

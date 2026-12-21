@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { settingsEditorComp } from '@/widgets/timer/settings';
+import { createSettingsState, settingsEditorComp } from '@/widgets/timer/settings';
 import { screen } from '@testing-library/react';
 import { setupSettingsSut } from '@tests/widgets/setupSut'
 import { fixtureSettings } from './fixtures';
@@ -95,5 +95,15 @@ describe('Timer Widget Settings', () => {
       ...settings,
       endSoundVol: 0
     });
+  })
+
+  it.each([
+    [{ mins: 0, endSoundVol: 150 }, { mins: 25, endSoundVol: 100 }],
+    [{ mins: -5, endSoundVol: -10 }, { mins: 25, endSoundVol: 0 }],
+    [{ mins: Number.NaN, endSoundVol: Number.NaN }, { mins: 25, endSoundVol: 70 }],
+    [{ mins: 1e9, endSoundVol: 50 }, { mins: 25, endSoundVol: 50 }],
+    [{ mins: 45, endSoundVol: 30 }, { mins: 45, endSoundVol: 30 }],
+  ])('createSettingsState keeps mins and volume in range (%p)', (input, expected) => {
+    expect(createSettingsState(input)).toEqual(expect.objectContaining(expected));
   })
 })

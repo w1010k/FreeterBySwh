@@ -12,14 +12,38 @@ import { timerEndSoundFilesById } from '@/widgets/timer/audio/timer-end';
 import { msecsToMMSS } from '@/widgets/timer/mmss';
 import { useExposedAiFunction } from '@/widgets/aiTrigger';
 import { TimerCommand } from '@/widgets/timer/aiActions';
+import { scheduleBackgroundEnd, takeOverBackgroundEnd } from '@/widgets/timer/backgroundEnd';
 
 const stateKey = 'state';
 
-function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) {
+function showTimeUpNotification(mins: number) {
+  if (typeof Notification !== 'undefined') {
+    try {
+      new Notification('Timer', { body: `Time is up! (${mins} min)` });
+    // eslint-disable-next-line no-empty
+    } catch {
+    }
+  }
+}
+
+function playSoundFile(file: string, volume: number) {
+  if (!file) {
+    return;
+  }
+  const audio = new Audio(file);
+  audio.volume = volume / 100;
+  Promise.resolve(audio.play()).catch(() => undefined);
+}
+
+function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { setDynamicTitle, dataStorage, exposeApi } = widgetApi;
   const [endMsecs, setEndMsecs] = useState(0);
   const [pausedLeft, setPausedLeft] = useState<number | null>(null);
   const [mmss, setMmss] = useState(msecsToMMSS(0));
+
+  useEffect(() => {
+    takeOverBackgroundEnd(id);
+  }, [id]);
 
   const [restored, setRestored] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -57,30 +81,54 @@ function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) 
 
   const msecs = settings.mins*60000
 
-  const endSound = useAudioFile(timerEndSoundFilesById[settings.endSound]?.path || '', settings.endSoundVol);
+  const endSoundFile = timerEndSoundFilesById[settings.endSound]?.path || '';
+  const endSound = useAudioFile(endSoundFile, settings.endSoundVol);
 
   const endDesktop = settings.endDesktop;
+  const endedRef = useRef(false);
   const tick = useCallback(() => {
+    if (endedRef.current) {
+      return;
+    }
     const msecsLeft = endMsecs - Date.now();
     setMmss(msecsToMMSS(msecsLeft));
     if(msecsLeft<=0) {
+      endedRef.current = true;
       setEndMsecs(0);
       setPausedLeft(null);
       endSound.play();
-      if (endDesktop && typeof Notification !== 'undefined') {
-        try {
-          new Notification('Timer', { body: `Time is up! (${settings.mins} min)` });
-        // eslint-disable-next-line no-empty
-        } catch {
-        }
+      if (endDesktop) {
+        showTimeUpNotification(settings.mins);
       }
     }
   }, [endMsecs, endSound, endDesktop, settings.mins])
 
+  const latestRef = useRef({ endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins });
+  useEffect(() => {
+    latestRef.current = { endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins };
+  });
+  useEffect(() => () => {
+    const latest = latestRef.current;
+    if (latest.endMsecs > 0) {
+      scheduleBackgroundEnd(id, latest.endMsecs, () => {
+        playSoundFile(latest.endSoundFile, latest.endSoundVol);
+        if (latest.endDesktop) {
+          showTimeUpNotification(latest.mins);
+        }
+        latest.dataStorage.setJson(stateKey, { endMsecs: 0, pausedLeft: null });
+      });
+    }
+  }, [id]);
+
   useEffect(() => {
     if (endMsecs>0) {
+      endedRef.current = false;
       const interval = setInterval(tick, 1000);
-      return () => clearInterval(interval);
+      const endTimer = setTimeout(tick, Math.min(2 ** 31 - 1, Math.max(0, endMsecs - Date.now())));
+      return () => {
+        clearInterval(interval);
+        clearTimeout(endTimer);
+      };
     }
     return undefined;
   }, [endMsecs, tick])

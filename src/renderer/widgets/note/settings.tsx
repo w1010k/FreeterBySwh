@@ -141,6 +141,7 @@ function SettingsEditorComp({settings, settingsApi, sharedState}: SettingsEditor
               value={newKeyName}
               onChange={e => setNewKeyName(e.target.value)}
               onKeyDown={e => {
+                if (e.nativeEvent.isComposing) { return; }
                 if (e.key === 'Enter') { e.preventDefault(); onCreateConfirm(); }
                 else if (e.key === 'Escape') { e.preventDefault(); onCreateCancel(); }
               }}

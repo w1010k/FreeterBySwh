@@ -25,6 +25,30 @@ export function computeCounts(text: string) {
   return { words: (rest === '' ? 0 : rest.split(/\s+/).length) + cjkChars, chars: text.length };
 }
 
+const undoHistoryChars = 5_000_000;
+const maxUndoSteps = 100;
+
+/**
+ * How many undo snapshots the Markdown editor keeps for a document of `length` characters. Each snapshot is the whole
+ * document, so a fixed 100 steps would hold up to 100 copies of a large note.
+ */
+export function undoStepsFor(length: number): number {
+  return Math.max(2, Math.min(maxUndoSteps, Math.floor(undoHistoryChars / Math.max(1, length))));
+}
+
+/**
+ * Applies `undoStepsFor` to a TinyMDE editor. It sets the private `maxHistory` and also trims the stack: the editor drops only
+ * one old snapshot per edit, so after a large paste the copies would otherwise stay for many edits.
+ */
+function limitUndoHistory(editor: Editor, length: number) {
+  const internals = editor as unknown as { maxHistory: number; undoStack?: unknown[] };
+  const steps = undoStepsFor(length);
+  internals.maxHistory = steps;
+  if (Array.isArray(internals.undoStack) && internals.undoStack.length > steps) {
+    internals.undoStack.splice(0, internals.undoStack.length - steps);
+  }
+}
+
 function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
   const {updateActionBar, setContextMenuFactory, dataStorage, exposeApi} = widgetApi;
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
@@ -173,7 +197,11 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     }
     const editor = new Editor({ textarea, content: loadedNote.current });
     editorRef.current = editor;
-    editor.addEventListener('change', e => updNote(e.content));
+    limitUndoHistory(editor, loadedNote.current.length);
+    editor.addEventListener('change', e => {
+      limitUndoHistory(editor, e.content.length);
+      updNote(e.content);
+    });
     const editorEl = editor.e;
     if (editorEl) {
       editorEl.spellcheck = settings.spellCheck;

@@ -400,6 +400,8 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
   - `getWebContentsId()`는 attach 전에 호출하면 예외가 난다. ready 이후 한 번 읽어 보관한다 (CHANGES #24).
   - `actions.ts`의 라벨 상수는 액션바와 컨텍스트 메뉴가 공유한다. 단축키 표기는 액션바의 `title` 조립에서만 붙인다 (CHANGES #28).
   - main의 `before-input-event`는 webview에 포커스가 있을 때만 발화한다. 포커스 없는 webview에는 단축키가 닿지 않는다 (CHANGES #25).
+  - `autoReload`는 10초~하루만 받고 나머지는 끈다 (`sanitizeAutoReload`). Web Query가 부르는 `openUrl`과 `goHome`은 주소를 `sanitizeUrl`로 고친 뒤 열고, `loadURL`의
+    reject는 삼킨다. 스킴 없는 Webpage URL로 Web Query를 쓰면 전에는 로드가 실패했다.
 
 #### Note (`note`)
 
@@ -418,6 +420,8 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
   - 포커스 중 도착한 공유 변경은 버리지 않고 보류했다가 blur 때 반영한다. 마크다운 모드의 포커스 대상은 편집기 요소 (`editor.e`)다 (CHANGES #39).
   - 비동기 재읽기는 `loadVersion`으로 요청 세대를 확인한다. 요청 뒤의 사용자 편집·새 요청·언마운트가 이전 결과를 무효화한다. 새 내용을 적용하거나 언마운트할 때 글자 수 디바운스도 취소한다.
   - 글자 수를 `setDynamicTitle`로 내보내면 키 입력마다 앱 store에 쓰게 된다. 그래서 위젯 내부 state로 표시한다 (CHANGES #50).
+  - 마크다운 편집기 (tiny-markdown-editor)의 실행 취소는 스냅샷마다 문서 전체를 담는다. 문서 길이에 맞춰 단계 수를 줄이고 (`undoStepsFor`) 스택도 자른다. 공개되지 않은
+    필드를 쓰므로 라이브러리를 올릴 때 확인한다.
 
 #### To-Do List (`to-do-list`)
 
@@ -442,6 +446,8 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 - **주의점**:
   - store가 모듈 스코프라 테스트 간 상태가 샌다. 스펙의 `beforeEach`에서 `resetTodoListStore()`를 부른다 (CHANGES #26).
   - 동기화 범위는 단일 renderer다. 창이 여럿이면 창끼리 동기화되지 않는다 (CHANGES #26).
+  - 행은 `memo`된 `ToDoItem`이다. 끌기 상태는 함수형 setState와 ref로 다뤄 행 핸들러가 바뀌지 않게 한다. 체크 하나나 끌기 중 행 하나를 지날 때 바뀐 행만 다시 렌더된다.
+  - 불러올 때 `nextItemId`를 가장 큰 id 위로 올리고 겹친 id를 새로 매긴다. 편집을 공백으로 확정하면 옛 텍스트를 둔다.
 
 #### Web Query (`web-query`)
 
@@ -534,6 +540,10 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
   상태로 복원한다 [fork #73].
 - **동작**: 일시정지/재개 [fork #54], 실행·일시정지 중 헤더에 `mm:ss` 동적 타이틀 [fork #54], 종료 시 사운드와 `new Notification` [fork #72].
 - **주의점**: `useAudioFile`이 돌려주는 객체는 `useMemo`로 고정된다. Timer의 1초 interval은 이 객체를 deps로 쓰므로, 고정되지 않으면 렌더마다 interval이 다시 시작된다.
+- **주의점**: 앱이 켜진 채 위젯이 언마운트되면 (기본 Memory Saver에서 프로젝트 전환) 종료를 `backgroundEnd.ts`의 모듈 수준 timeout에 맡긴다. 종료 시각에 소리·알림을
+  내고 대기 상태를 저장한다. 다시 마운트되면 되찾고, 위젯을 지우면 (`onDeleted`) 취소한다. 종료는 1초 interval 외에 종료 시각의 단발 timeout으로도 잡는다. 숨은 창에서
+  반복 타이머가 늦춰져도 제때 울리게 하기 위해서다. 지연은 setTimeout 상한 (2^31-1ms)으로 자르고, 일찍 깨면 다시 건다.
+- **설정 검증**: `mins`는 0 초과 하루 이하, `endSoundVol`은 0~100으로 자른다. 범위 밖의 볼륨은 Audio에서 예외를 던져 위젯과 설정 화면을 내린다.
 
 #### Pomodoro (`pomodoro`)
 
@@ -561,6 +571,7 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 - **설정**: 없음.
 - **동작**: `eval` 없이 `calcReducer`(`calc.ts`) 상태 머신으로 계산한다. 키보드는 `tabIndex={0}` div의 `onKeyDown`이 받으므로 위젯에 포커스가 있어야 한다.
   디스플레이 클릭 또는 Ctrl/Cmd+C로 값 복사 (`clipboard`), `c` 단독은 Clear라서 수정자 조합을 먼저 검사한다 [fork #77].
+  지수 표기 결과 뒤의 숫자는 새 피연산자를 시작하고, 연산자 직후의 ±는 다음 피연산자를 음수로 시작한다.
 - **스타일**: 키 테두리는 컨트롤 경계라서 `--freeter-inputBorder` (3:1 이상)를 쓴다 [fork #103].
 
 #### System Monitor (`system-monitor`)

@@ -79,13 +79,20 @@ export interface Settings {
   userAgent: string;
 }
 
+const minAutoReloadSecs = 10;
+const maxAutoReloadSecs = 24 * 60 * 60;
+
+function sanitizeAutoReload(val: unknown): number {
+  return typeof val === 'number' && Number.isFinite(val) && val >= minAutoReloadSecs && val <= maxAutoReloadSecs ? val : 0;
+}
+
 export const createSettingsState: CreateSettingsState<Settings> = (settings) => {
   const legacyUrl = typeof settings.urlName !== 'string' && typeof settings.url === 'string'
     ? sanitizeTabSetting(settings.url)
     : null;
   const customActions = sanitizeCustomActions(settings.customActions, 'js');
   return {
-    autoReload: typeof settings.autoReload === 'number' ? settings.autoReload : 0,
+    autoReload: sanitizeAutoReload(settings.autoReload),
     sessionPersist: isSettingsSessionPersist(settings.sessionPersist) ? settings.sessionPersist : 'persist',
     sessionScope: isSettingsSessionScope(settings.sessionScope) ? settings.sessionScope : 'prj',
     url: legacyUrl ? legacyUrl.url : (typeof settings.url === 'string' ? settings.url : ''),

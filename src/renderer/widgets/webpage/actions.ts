@@ -91,7 +91,10 @@ export function canGoHome(elWebview: Electron.WebviewTag, url: string) {
 }
 
 export function goHome(elWebview: Electron.WebviewTag, homeUrl: string) {
-  elWebview.loadURL(sanitizeUrl(homeUrl));
+  const safeUrl = sanitizeUrl(homeUrl);
+  if (safeUrl) {
+    elWebview.loadURL(safeUrl).catch(() => undefined);
+  }
 }
 
 export function zoomPage(elWebview: Electron.WebviewTag, zoomFactor: number) {
