@@ -27,6 +27,7 @@ import {
 } from 'electron';
 
 import { appTitleBarHeight } from '@common/base/titleBar';
+import { isWindowPositionVisible } from '@/base/state/window';
 import { hasAppTitleBar } from '@/infra/browserWindow/appTitleBar';
 
 const minWidth = 1200;
@@ -98,6 +99,7 @@ export function createRendererWindow(
   const {getWindowStateUseCase, setWindowStateUseCase} = deps;
   const {h, w, x, y, isFull, isMaxi, isMini} = getWindowStateUseCase();
   const setDefaultValues = h < minHeight || w < minWidth;
+  const keepPosition = isWindowPositionVisible({x, y, w}, screen.getAllDisplays().map(d => d.workArea));
 
   const win = new ElectronBrowserWindow({
     ...(setDefaultValues
@@ -105,8 +107,7 @@ export function createRendererWindow(
         : {
           width: w,
           height: h,
-          x,
-          y
+          ...(keepPosition ? {x, y} : {})
         }
     ),
     icon,
@@ -161,6 +162,7 @@ export function createRendererWindow(
       e.preventDefault();
     }
   });
+  win.on('session-end', () => app.quit());
 
   win.on('resize', winStateUpdateHandler);
   win.on('move', winStateUpdateHandler);

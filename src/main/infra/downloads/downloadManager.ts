@@ -5,7 +5,7 @@
 
 import { app, session as electronSession, Session } from 'electron';
 import { existsSync } from 'node:original-fs';
-import { join, extname, basename, resolve } from 'node:path';
+import { join, extname, basename, resolve, isAbsolute } from 'node:path';
 import { DownloadManager } from '@/application/interfaces/downloadManager';
 
 /**
@@ -32,12 +32,12 @@ export function resolveUniqueSavePath(dir: string, filename: string, exists: (p:
 /**
  * Routes all downloads (from the app window and every <webview> partition) to a
  * fixed folder instead of prompting with a save dialog each time. Defaults to
- * the OS Downloads folder; `setDownloadDir` overrides it (empty restores the
- * default). Filename collisions get a ` (n)` suffix.
+ * the OS Downloads folder; `setDownloadDir` overrides it (empty or a relative
+ * path restores the default). Filename collisions get a ` (n)` suffix.
  */
 export function createDownloadManager(): DownloadManager {
   let customDir = '';
-  const targetDir = () => (customDir.trim() !== '' ? customDir : app.getPath('downloads'));
+  const targetDir = () => (customDir.trim() !== '' && isAbsolute(customDir) ? customDir : app.getPath('downloads'));
   const reservedPaths = new Set<string>();
   const pathKey = (path: string) => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
 

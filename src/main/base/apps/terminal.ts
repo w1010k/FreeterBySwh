@@ -6,6 +6,7 @@
 const escBackslashesDblQuotes = (str: string) => str.replace(/[\\"]/g, '\\$&');
 const escBashCmdLine = escBackslashesDblQuotes;
 const escAppleScriptCmdLine = escBackslashesDblQuotes;
+const quoteShellArg = (str: string) => `'${str.replace(/'/g, '\'\\\'\'')}'`;
 
 export function createArgsFactoryToExecCmdLineInLinuxTerminal(terminal: string) {
   let factory: (cmdLine: string) => string[];
@@ -41,7 +42,7 @@ export function createArgsFactoryToExecCmdLineInMacTerminal(terminal: string) {
   switch (terminal) {
     default: {
       factory = (cmdLine, cwd) => {
-        const scriptCmdLine = escAppleScriptCmdLine(`${cwd ? `cd ${cwd} && ` : ''}${cmdLine}`);
+        const scriptCmdLine = escAppleScriptCmdLine(`${cwd ? `cd ${quoteShellArg(cwd)} && ` : ''}${cmdLine}`);
         const script = `\
           tell application "Terminal"\n\
             launch\n\

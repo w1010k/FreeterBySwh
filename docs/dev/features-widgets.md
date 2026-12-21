@@ -128,7 +128,7 @@
 | `shell`       | `openApp`, `openExternalUrl`, `openPath`                                 | main `shell`                                                                | [upstream]                  |
 | `terminal`    | `execCmdLines(cmdLines, cwd?)`                                           | main `execCmdLinesInTerminal`이 OS별 기본 터미널을 분리 프로세스로 실행     | [upstream]                  |
 | `widgets`     | `getWidgetsInCurrentWorkflow(typeId)`                                    | 현재 프로젝트의 현재 워크플로우에 있는 해당 타입 위젯의 `{id, name, api}`   | [upstream]                  |
-| `icon`        | `getFileIcon(path, bypassCache?)`, `getFavicon(url, bypassCache?)`       | main `iconProvider`. 세션 동안 성공·실패 결과를 Map에 캐시, 동시 요청 공유  | [fork #21]                  |
+| `icon`        | `getFileIcon(path, bypassCache?)`, `getFavicon(url, bypassCache?)`       | main `iconProvider` (`net.fetch`). 세션 동안 성공·실패 결과를 Map에 캐시, 동시 요청 공유 | [fork #21]                  |
 | `fs`          | `getHomeDir()` | main `fsProvider`. Terminal의 기본 작업 폴더. 전용 텍스트 읽기·쓰기·mtime API는 #96에서, File Explorer 전용 `readDir`와 `search`는 #120에서 제거 | [fork #31 #91 #120]     |
 | `systemStats` | `getStats()`                                                             | main `systemStatsProvider` (`node:os`, `fs.statfsSync`, `app.getAppMetrics`). CPU%는 직전 호출과의 누적 시간 차이 | [fork #60 #98]              |
 | `translate` | `translateTexts(texts)` | main `translateProvider` (`net.fetch`로 Google `translate_a/t` POST). 입력 상한은 `src/common/base/translate.ts` | [fork #104] |

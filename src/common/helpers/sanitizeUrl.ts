@@ -3,8 +3,17 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+const localhostWithPortRe = /^localhost:\d{1,5}(?:[/?#]|$)/i;
+
+/**
+ * Returns the url when it parses, else the url with `defPrefix`, else ''. `localhost:<port>` parses as a url with the
+ * scheme "localhost:", so it gets `http://` instead (a local dev server, as browsers treat it).
+ */
 export function sanitizeUrl(url: string, defPrefix: string = 'https://'): string {
   url = url.trim();
+  if (localhostWithPortRe.test(url)) {
+    return 'http://' + url;
+  }
   try {
     new URL(url);
     return url;

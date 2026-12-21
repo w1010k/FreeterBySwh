@@ -3,7 +3,10 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { WindowState, prepareWindowState, createPersistentWindowState, mergeWindowStateWithPersistentWindowState, PersistentWindowState, isPersistentWindowState } from '@/base/state/window';
+import {
+  WindowState, prepareWindowState, createPersistentWindowState, mergeWindowStateWithPersistentWindowState, PersistentWindowState, isPersistentWindowState,
+  isWindowPositionVisible
+} from '@/base/state/window';
 import { fixtureWindowState } from '@tests/base/state/fixtures/windowState';
 
 describe('WindowState', () => {
@@ -63,5 +66,22 @@ describe('WindowState', () => {
       const bad = { ...fixtureWindowState({}), isFull: 'nope' } as unknown as PersistentWindowState;
       expect(isPersistentWindowState(bad)).toBe(false);
     })
+  })
+
+  describe('isWindowPositionVisible', () => {
+    const primary = { x: 0, y: 0, width: 1920, height: 1040 };
+    const left = { x: -1920, y: 0, width: 1920, height: 1040 };
+
+    it.each([
+      ['inside the primary screen', { x: 100, y: 100, w: 1200 }, [primary], true],
+      ['on a second screen that is still attached', { x: -1500, y: 50, w: 1200 }, [primary, left], true],
+      ['on a second screen that was detached', { x: -1500, y: 50, w: 1200 }, [primary], false],
+      ['with only a sliver of the top strip on screen', { x: -1150, y: 50, w: 1200 }, [primary], false],
+      ['with the top strip above the screen', { x: 100, y: -200, w: 1200 }, [primary], false],
+      ['with the top strip below the screen bottom', { x: 100, y: 1020, w: 1200 }, [primary], false],
+      ['with no screens', { x: 100, y: 100, w: 1200 }, [], false],
+    ])('handles a window %s', (_label, state, areas, expected) => {
+      expect(isWindowPositionVisible(state, areas)).toBe(expected);
+    });
   })
 })

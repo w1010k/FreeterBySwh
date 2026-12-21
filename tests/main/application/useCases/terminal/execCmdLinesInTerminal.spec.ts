@@ -70,7 +70,7 @@ describe('execCmdLinesInTerminalUseCase()', () => {
     useCase(testCmdLines, testCwd);
 
     expect(childProcessProviderMock.spawnDetached).toHaveBeenCalledTimes(2);
-    expect(childProcessProviderMock.spawnDetached).toHaveBeenNthCalledWith(1, 'osascript', ['-e', expect.stringMatching(new RegExp(`tell application \\"Terminal\\".*do script \\"cd ${testCwd} && ${expectCmdLines[0]}\\"`, 's'))], { cwd: testCwd });
-    expect(childProcessProviderMock.spawnDetached).toHaveBeenNthCalledWith(2, 'osascript', ['-e', expect.stringMatching(new RegExp(`tell application \\"Terminal\\".*do script \\"cd ${testCwd} && ${expectCmdLines[1]}\\"`, 's'))], { cwd: testCwd });
+    expect(childProcessProviderMock.spawnDetached).toHaveBeenNthCalledWith(1, 'osascript', ['-e', expect.stringMatching(new RegExp(`tell application \\"Terminal\\".*do script \\"cd '${testCwd}' && ${expectCmdLines[0]}\\"`, 's'))], { cwd: testCwd });
+    expect(childProcessProviderMock.spawnDetached).toHaveBeenNthCalledWith(2, 'osascript', ['-e', expect.stringMatching(new RegExp(`tell application \\"Terminal\\".*do script \\"cd '${testCwd}' && ${expectCmdLines[1]}\\"`, 's'))], { cwd: testCwd });
   });
 })

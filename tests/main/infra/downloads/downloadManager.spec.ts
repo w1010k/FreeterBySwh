@@ -6,7 +6,7 @@
 jest.mock('electron', () => {
   const { EventEmitter } = jest.requireActual<typeof import('node:events')>('node:events');
   return {
-    app: Object.assign(new EventEmitter(), { getPath: () => '' }),
+    app: Object.assign(new EventEmitter(), { getPath: () => (process.platform === 'win32' ? 'C:\\Users\\me\\Downloads' : '/home/me/Downloads') }),
     session: { defaultSession: new EventEmitter() },
   };
 }, { virtual: true });
@@ -28,6 +28,16 @@ describe('DownloadManager', () => {
   const download = (filename = 'a.txt') => Object.assign(new EventEmitter(), {
     getFilename: () => filename,
     setSavePath: jest.fn(),
+  });
+
+  it('should use the default folder instead of a relative custom folder', () => {
+    const manager = createDownloadManager();
+    manager.setDownloadDir('relative' + sep + 'dl');
+    const item = download();
+
+    session.defaultSession.emit('will-download', {}, item);
+
+    expect(item.setSavePath).toHaveBeenCalledWith(p(app.getPath('downloads'), 'a.txt'));
   });
 
   it('should reserve distinct paths for simultaneous downloads across sessions', () => {

@@ -70,7 +70,9 @@ describe('createArgsFactoryToExecCmdLineInWinTerminal()', () => {
 
     describe('factory', () => {
       it.each<[expectedRes: string[], terminal: string, cmdLine: string, cwd: string | undefined]>([
-        [['osascript', '-e', expect.stringMatching(new RegExp('tell application \\"Terminal\\".*do script \\"cd some/dir && simple-cmd\\"', 's'))], 'Terminal.app', 'simple-cmd', 'some/dir'],
+        [['osascript', '-e', expect.stringMatching(new RegExp('tell application \\"Terminal\\".*do script \\"cd \'some/dir\' && simple-cmd\\"', 's'))], 'Terminal.app', 'simple-cmd', 'some/dir'],
+        [['osascript', '-e', expect.stringContaining('do script "cd \'/Users/me/My Project\' && simple-cmd"')], 'Terminal.app', 'simple-cmd', '/Users/me/My Project'],
+        [['osascript', '-e', expect.stringContaining(String.raw`do script "cd '/tmp/it'\\''s' && simple-cmd"`)], 'Terminal.app', 'simple-cmd', '/tmp/it\'s'],
         [['osascript', '-e', expect.stringMatching(new RegExp('tell application \\"Terminal\\".*do script \\"cmd with \\\\\\"quotes\\\\\\" and \\\\\\\\backslashes\\\\\\\\\\"', 's'))], 'Terminal.app', 'cmd with "quotes" and \\backslashes\\', undefined],
       ])(
         'should create "%p" args when the terminal is "%s", cmdLine is "%s" and cwd is "%s"',

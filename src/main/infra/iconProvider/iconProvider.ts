@@ -68,12 +68,14 @@ function toBase64DataUri(mime: string, bytes: Uint8Array): string {
   return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
+export type IconFetchFn = (url: string, init: RequestInit) => Promise<Response>;
+
 /**
- * Reads a response body up to `maxBytes` and returns null as soon as it grows past
- * that. The content-length pre-check misses chunked responses (no header), and
- * `arrayBuffer()` would buffer the whole body before any size check.
+ * Reads a response body up to `maxBytes`. Past that it cancels the read and returns null,
+ * or with `truncate` the first `maxBytes` bytes. The content-length pre-check misses
+ * chunked responses (no header), and `arrayBuffer()` would buffer the whole body before any size check.
  */
-export async function readBodyCapped(res: Response, maxBytes: number): Promise<Uint8Array | null> {
+export async function readBodyCapped(res: Response, maxBytes: number, truncate = false): Promise<Uint8Array | null> {
   if (!res.body) {
     return new Uint8Array(0);
   }
@@ -85,11 +87,16 @@ export async function readBodyCapped(res: Response, maxBytes: number): Promise<U
     if (done) {
       break;
     }
-    size += value.byteLength;
-    if (size > maxBytes) {
+    if (size + value.byteLength > maxBytes) {
       reader.cancel().catch(() => undefined);
-      return null;
+      if (!truncate) {
+        return null;
+      }
+      chunks.push(value.subarray(0, maxBytes - size));
+      size = maxBytes;
+      break;
     }
+    size += value.byteLength;
     chunks.push(value);
   }
   const bytes = new Uint8Array(size);
@@ -101,11 +108,17 @@ export async function readBodyCapped(res: Response, maxBytes: number): Promise<U
   return bytes;
 }
 
-async function fetchBytes(url: string, accept: string, maxBytes: number): Promise<{ bytes: Uint8Array; contentType: string | null } | null> {
+async function fetchBytes(
+  fetchFn: IconFetchFn,
+  url: string,
+  accept: string,
+  maxBytes: number,
+  truncate = false
+): Promise<{ bytes: Uint8Array; contentType: string | null } | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(url, {
+    const res = await fetchFn(url, {
       redirect: 'follow',
       signal: controller.signal,
       headers: {
@@ -115,11 +128,11 @@ async function fetchBytes(url: string, accept: string, maxBytes: number): Promis
     });
     const contentType = res.headers.get('content-type');
     const contentLength = Number(res.headers.get('content-length') || '0');
-    if (!res.ok || contentLength > maxBytes) {
+    if (!res.ok || (!truncate && contentLength > maxBytes)) {
       await res.body?.cancel();
       return null;
     }
-    const bytes = await readBodyCapped(res, maxBytes);
+    const bytes = await readBodyCapped(res, maxBytes, truncate);
     if (!bytes) {
       return null;
     }
@@ -131,8 +144,8 @@ async function fetchBytes(url: string, accept: string, maxBytes: number): Promis
   }
 }
 
-async function fetchImageAsDataUri(url: string): Promise<string | null> {
-  const result = await fetchBytes(url, 'image/*,*/*;q=0.8', FAVICON_MAX_BYTES);
+async function fetchImageAsDataUri(fetchFn: IconFetchFn, url: string): Promise<string | null> {
+  const result = await fetchBytes(fetchFn, url, 'image/*,*/*;q=0.8', FAVICON_MAX_BYTES);
   if (!result || result.bytes.length === 0) {
     return null;
   }
@@ -245,7 +258,7 @@ function dedupeInflight<T>(
   return promise;
 }
 
-export function createIconProvider(): IconProvider {
+export function createIconProvider(fetchFn: IconFetchFn): IconProvider {
   const fileIconCache = new Map<string, string | null>();
   const faviconCache = new Map<string, string | null>();
   const inflightFileIcon = new Map<string, Promise<string | null>>();
@@ -284,7 +297,7 @@ export function createIconProvider(): IconProvider {
   };
 
   const resolveFaviconFromHtml = async (origin: string): Promise<string | null> => {
-    const htmlResult = await fetchBytes(`${origin}/`, 'text/html,application/xhtml+xml,*/*;q=0.8', HTML_MAX_BYTES);
+    const htmlResult = await fetchBytes(fetchFn, `${origin}/`, 'text/html,application/xhtml+xml,*/*;q=0.8', HTML_MAX_BYTES, true);
     if (!htmlResult || htmlResult.bytes.length === 0) {
       return null;
     }
@@ -303,7 +316,7 @@ export function createIconProvider(): IconProvider {
       if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
         continue;
       }
-      const dataUri = await fetchImageAsDataUri(resolved.toString());
+      const dataUri = await fetchImageAsDataUri(fetchFn, resolved.toString());
       if (dataUri) {
         return dataUri;
       }
@@ -337,7 +350,7 @@ export function createIconProvider(): IconProvider {
     }
     return dedupeInflight(inflightFavicon, origin, async () => {
       try {
-        const direct = await fetchImageAsDataUri(`${origin}/favicon.ico`);
+        const direct = await fetchImageAsDataUri(fetchFn, `${origin}/favicon.ico`);
         if (direct) {
           faviconCache.set(origin, direct);
           return direct;

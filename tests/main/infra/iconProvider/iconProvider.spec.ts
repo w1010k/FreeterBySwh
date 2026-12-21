@@ -30,10 +30,28 @@ describe('getFavicon response cleanup', () => {
         return new Response('');
       });
 
-    expect(await createIconProvider().getFavicon('https://example.com/')).toBeNull();
+    expect(await createIconProvider((url, init) => fetch(url, init)).getFavicon('https://example.com/')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(cancelCountsAtFallback).toEqual([1]);
+  });
+});
+
+describe('getFavicon HTML fallback', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('finds the icon link in a page larger than the HTML cap', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const html = `<html><head><link rel="icon" href="/icon.png"></head><body>${'x'.repeat(200 * 1024)}</body></html>`;
+    const fetchMock = jest.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response('', { status: 404 }))
+      .mockResolvedValueOnce(new Response(html, { headers: { 'content-length': String(html.length) } }))
+      .mockResolvedValueOnce(new Response(png));
+
+    const result = await createIconProvider((url, init) => fetch(url, init)).getFavicon('https://example.com/');
+
+    expect(result).toBe(`data:image/png;base64,${Buffer.from(png).toString('base64')}`);
+    expect(fetchMock.mock.calls[2][0]).toBe('https://example.com/icon.png');
   });
 });
 
@@ -282,5 +300,10 @@ describe('readBodyCapped', () => {
 
   it('returns null once the body grows past the cap', async () => {
     expect(await readBodyCapped(chunkedResponse([4, 4]), 7)).toBeNull();
+  });
+
+  it('returns the first maxBytes bytes with truncate', async () => {
+    const res = await readBodyCapped(chunkedResponse([4, 4]), 7, true);
+    expect(res?.byteLength).toBe(7);
   });
 });

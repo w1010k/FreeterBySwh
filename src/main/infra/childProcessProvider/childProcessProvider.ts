@@ -9,12 +9,18 @@ import { ChildProcessProvider } from '@/application/interfaces/childProcessProvi
 export function createChildProcessProvider(): ChildProcessProvider {
   return {
     spawnDetached: (cmd, args, opts = {}) => {
-      const proc = spawn(cmd, args, {
-        ...opts,
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true
-      });
+      let proc: ReturnType<typeof spawn>;
+      try {
+        proc = spawn(cmd, args, {
+          ...opts,
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true
+        });
+      } catch (err) {
+        console.error(`Failed to start '${cmd}':`, err);
+        return;
+      }
       proc.on('error', err => console.error(`Failed to start '${cmd}':`, err));
       proc.unref();
     }

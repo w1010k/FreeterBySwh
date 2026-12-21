@@ -44,4 +44,25 @@ export function mergeWindowStateWithPersistentWindowState(
   }
 }
 
+export interface ScreenArea {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+const minVisibleWidth = 100;
+const minVisibleTop = 40;
+
+/**
+ * Whether the window's top strip (where it is dragged from) is at least partly inside one of the screen areas.
+ * False when the monitor the window was on is gone or the layout changed, so the saved position would open it off screen.
+ */
+export function isWindowPositionVisible(state: Pick<WindowState, 'x' | 'y' | 'w'>, areas: ScreenArea[]): boolean {
+  return areas.some(a => {
+    const overlapW = Math.min(state.x + state.w, a.x + a.width) - Math.max(state.x, a.x);
+    return overlapW >= minVisibleWidth && state.y >= a.y && state.y <= a.y + a.height - minVisibleTop;
+  });
+}
+
 export const migrateWindowState: MigrateVersionedObject<object, PersistentWindowState> = (data) => data as PersistentWindowState;

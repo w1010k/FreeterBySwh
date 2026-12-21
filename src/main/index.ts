@@ -525,7 +525,7 @@ if (!app.requestSingleInstanceLock()) {
 
     const openAppUseCase = createOpenAppUseCase({childProcessProvider, processProvider})
 
-    const iconProvider = createIconProvider();
+    const iconProvider = createIconProvider((url, init) => net.fetch(url, init));
     const getFileIconUseCase = createGetFileIconUseCase({iconProvider});
     const getFaviconUseCase = createGetFaviconUseCase({iconProvider});
 

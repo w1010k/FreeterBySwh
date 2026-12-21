@@ -269,8 +269,11 @@
   때문이다 ("같은 파일의 읽기와 쓰기 순서").
 - 규칙: 디바운스 저장을 쓰는 위젯은 `beforeunload` 리스너와 언마운트 cleanup에서 `flush()`를 부른다. 앱 상태 flush (`will-quit`의 `windowStore.flush`,
   `beforeunload`의 `appStore.flush`)는 쓰기를 발사만 하고 완료를 기다리지 않는다 (best-effort).
+- 규칙: Windows가 종료·재시작·로그오프로 앱을 끝내면 `before-quit`·`will-quit`가 오지 않고, 창의 `session-end` 직후 프로세스가 끝난다.
+  그래서 앱 창의 `session-end`에서 `app.quit()`를 불러 일반 종료 순서(창 닫기 → `beforeunload` flush → `will-quit` flush)를 시작한다. Windows가 그 사이 프로세스를
+  끝낼 수 있으므로 이것도 best-effort다.
 - 근거: CHANGES #30, #40 (Spreadsheet 후속 포함), `src/common/helpers/debounce.ts`, `src/renderer/widgets/note/widget.tsx`,
-  `src/main/index.ts`
+  `src/main/index.ts`, `src/main/infra/browserWindow/browserWindow.ts`
 
 #### memSaver와 위젯 마운트 수명
 
@@ -510,6 +513,8 @@
   받은 뒤에 검사해서, 타임아웃 4초 동안 받은 만큼 main 메모리에 쌓였다. 로컬 파일도 같다. `getImageDataUrl`은 읽기 전에 `stat`으로 크기를 검사한다.
 - 규칙: HTTP 오류 또는 `content-length` 초과로 본문을 읽기 전에 반환할 때도 `res.body.cancel()`로 응답을 닫는다. 반환만 하면 `finally`가 타임아웃을 해제하여
   불필요한 다운로드와 연결이 계속 남는다. `getFavicon`의 오류·대용량 응답에서 취소 후 HTML fallback으로 넘어가는지 테스트한다.
+- 규칙: HTML 단계는 상한에 닿으면 버리지 않고 앞부분만 쓴다 (`readBodyCapped(..., true)`). 2026-12-21 이전에는 64KB를 넘는 첫 페이지(github.com, naver.com 등)에서
+  HTML 단계가 늘 실패했다. 요청은 `net.fetch`로 한다. Node `fetch`는 시스템 프록시와 OS 인증서 저장소를 쓰지 않는다.
 - 근거: CHANGES #21, `src/main/infra/iconProvider/iconProvider.ts` `readBodyCapped`, `src/main/infra/fsProvider/fsProvider.ts` `getImageDataUrl`
 
 #### 동시 다운로드의 파일 이름 충돌
