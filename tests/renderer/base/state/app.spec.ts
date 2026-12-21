@@ -26,6 +26,31 @@ const createSettingsState: CreateSettingsState<Settings> = settings => ({
 
 describe('AppState', () => {
   describe('initAppStateWidgets', () => {
+    it('drops stored widgets that are not objects with an id and a type, and treats missing settings as empty', () => {
+      const state = fixtureAppState({
+        entities: {
+          widgetTypes: { ...fixtureWidgetTypeAInColl({ id: 'T', createSettingsState }) },
+        }
+      });
+      const damaged: AppState = {
+        ...state,
+        entities: {
+          ...state.entities,
+          widgets: {
+            W1: null,
+            W2: { id: 'W2', type: 'T', settings: null, coreSettings: { name: 'Kept' } },
+            W3: { id: 'W3' },
+          } as unknown as AppState['entities']['widgets']
+        }
+      };
+
+      const { widgets } = initAppStateWidgets(damaged).entities;
+
+      expect(Object.keys(widgets)).toEqual(['W2']);
+      expect(widgets.W2?.settings).toEqual({ prop: '', newProp: 0 });
+      expect(widgets.W2?.coreSettings.name).toBe('Kept');
+    })
+
     it('should update widgets\' settings to the current structure', async () => {
       const widgetType = 'WIDGET-TYPE';
       const state = fixtureAppState({
@@ -155,9 +180,56 @@ describe('AppState', () => {
       const entitiesChanged: AppState = { ...shelfChanged, entities: { ...shelfChanged.entities, workflows: { ...shelfChanged.entities.workflows } } };
       expect(factory(entitiesChanged)).not.toBe(second);
     })
+
+    it('treats a widget whose only change is exposedApi as unchanged, and rebuilds when a widget changes or goes away', () => {
+      const factory = createMemoizedPersistentAppStateFactory();
+      const state = fixtureAppState({ entities: { widgets: { ...fixtureWidgetAInColl({ id: 'W1' }), ...fixtureWidgetBInColl({ id: 'W2' }) } } });
+      const first = factory(state);
+      const withApi = (s: AppState, exposedApi: object): AppState => ({
+        ...s,
+        entities: { ...s.entities, widgets: { ...s.entities.widgets, W1: { ...s.entities.widgets.W1!, exposedApi } } }
+      });
+
+      const mounted = withApi(state, { control: () => true });
+      expect(factory(mounted)).toBe(first);
+      expect(factory(withApi(mounted, {}))).toBe(first);
+
+      const renamed: AppState = {
+        ...mounted,
+        entities: { ...mounted.entities, widgets: { ...mounted.entities.widgets, W1: { ...mounted.entities.widgets.W1!, settings: { x: 1 } } } }
+      };
+      const second = factory(renamed);
+      expect(second).not.toBe(first);
+      expect(second.entities.widgets.W1).toEqual(expect.objectContaining({ settings: { x: 1 } }));
+
+      const { W2: _removed, ...widgetsWithoutW2 } = renamed.entities.widgets;
+      expect(factory({ ...renamed, entities: { ...renamed.entities, widgets: widgetsWithoutW2 } })).not.toBe(second);
+    })
   })
 
   describe('mergeAppStateWithPersistentAppState', () => {
+    it('falls back to the default for a stored field of the wrong kind, and keeps the rest', () => {
+      const state = fixtureAppState({});
+      const damaged = {
+        entities: { projects: null, workflows: [], apps: { A: { id: 'A' } } },
+        ui: {
+          projectSwitcher: { projectIds: 'p1', currentProjectId: 'p1' },
+          shelf: { widgetList: null },
+          appConfig: { workflowBarWidth: '200' },
+        }
+      } as unknown as PersistentAppState;
+
+      const merged = mergeAppStateWithPersistentAppState(state, damaged);
+
+      expect(merged.entities.projects).toEqual(state.entities.projects);
+      expect(merged.entities.workflows).toEqual(state.entities.workflows);
+      expect(merged.entities.apps).toEqual({ A: { id: 'A' } });
+      expect(merged.ui.projectSwitcher.projectIds).toEqual(state.ui.projectSwitcher.projectIds);
+      expect(merged.ui.projectSwitcher.currentProjectId).toBe('p1');
+      expect(merged.ui.shelf.widgetList).toEqual(state.ui.shelf.widgetList);
+      expect(merged.ui.appConfig.workflowBarWidth).toBe(state.ui.appConfig.workflowBarWidth);
+    })
+
     it('correctly merges AppState with all PersistentAppState props', () => {
       const widgetA = fixtureWidgetA({})
       const state = fixtureAppState({

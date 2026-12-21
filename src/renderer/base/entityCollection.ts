@@ -90,7 +90,7 @@ export function removeManyFromEntityCollection<T extends Entity>(
   const newCollection = { ...collection };
   let changed = false;
   for (const id of ids) {
-    if (newCollection[id]) {
+    if (Object.hasOwn(newCollection, id) && newCollection[id]) {
       changed = true;
       delete newCollection[id];
     }
@@ -118,7 +118,7 @@ export function updateManyInEntityCollection<T extends Entity>(
   const newCollection = { ...collection };
 
   for (const update of updates) {
-    const entity = collection[update.id]
+    const entity = Object.hasOwn(collection, update.id) ? collection[update.id] : undefined;
     if (!entity) {
       continue
     }
@@ -153,14 +153,14 @@ export function getManyFromEntityCollection<T extends Entity>(
   collection: EntityCollection<T>,
   ids: EntityIdList
 ): ReadonlyArray<T | undefined> {
-  return ids.map(id => collection[id]);
+  return ids.map(id => (Object.hasOwn(collection, id) ? collection[id] : undefined));
 }
 
 export function getOneFromEntityCollection<T extends Entity>(
   collection: EntityCollection<T>,
   id: EntityId
 ): T | undefined {
-  return collection[id];
+  return Object.hasOwn(collection, id) ? collection[id] : undefined;
 }
 
 export function getEntitiesArrayFromEntityCollection<T extends Entity>(

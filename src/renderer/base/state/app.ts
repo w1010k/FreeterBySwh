@@ -23,18 +23,26 @@ export function createAppState(): AppState {
   }
 }
 
+function isPlainObject(val: unknown): val is object {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+/**
+ * Fills each widget's settings through its type's `createSettingsState`. A stored widget that is not an object with an
+ * id and a type (damaged data) is dropped, and missing settings count as empty, so one broken widget does not stop the load.
+ */
 export function initAppStateWidgets(appState: AppState): AppState {
   const { widgets, widgetTypes } = appState.entities;
-  const updWidgets = mapEntityCollection(widgets, widget => {
-    const type = widgetTypes[widget.type];
-    if (type) {
-      return {
-        ...widget,
-        settings: type.createSettingsState(widget.settings)
-      }
+  const updWidgets: EntitiesState['widgets'] = {};
+  for (const [id, widget] of Object.entries(isPlainObject(widgets) ? widgets : {})) {
+    if (!isPlainObject(widget) || typeof widget.id !== 'string' || typeof widget.type !== 'string') {
+      continue;
     }
-    return widget;
-  })
+    const type = widgetTypes[widget.type];
+    const settings = isPlainObject(widget.settings) ? widget.settings : {};
+    const coreSettings = isPlainObject(widget.coreSettings) && typeof widget.coreSettings.name === 'string' ? widget.coreSettings : { name: '' };
+    updWidgets[id] = { ...widget, coreSettings, settings: type ? type.createSettingsState(settings) : settings };
+  }
 
   return {
     ...appState,
@@ -68,15 +76,46 @@ export function createPersistentAppState(appState: AppState) {
 
 export type PersistentAppState = ReturnType<typeof createPersistentAppState>;
 
+function sameWidgetsExceptExposedApi(a: EntitiesState['widgets'], b: EntitiesState['widgets']): boolean {
+  if (a === b) {
+    return true;
+  }
+  const ids = Object.keys(a);
+  if (ids.length !== Object.keys(b).length) {
+    return false;
+  }
+  return ids.every(id => {
+    const wa = a[id];
+    const wb = b[id];
+    if (wa === wb) {
+      return true;
+    }
+    if (!wa || !wb) {
+      return false;
+    }
+    const { exposedApi: _a, ...restA } = wa;
+    const { exposedApi: _b, ...restB } = wb;
+    return shallow(restA, restB);
+  });
+}
+
+function samePersistentEntities(a: EntitiesState, b: EntitiesState): boolean {
+  const { widgets: widgetsA, ...restA } = a;
+  const { widgets: widgetsB, ...restB } = b;
+  return shallow(restA, restB) && sameWidgetsExceptExposedApi(widgetsA, widgetsB);
+}
+
 /**
- * Returns a memoized `createPersistentAppState` that hands back its previous result while `entities` and every persisted `ui` key
- * keep their references, so a store write that touches only runtime UI state skips the rebuild.
+ * Returns a memoized `createPersistentAppState` that hands back its previous result while the persisted entities and every
+ * persisted `ui` key keep their references, so a store write that touches only runtime state skips the rebuild.
+ * A widget whose only change is `exposedApi` (set on every widget mount and unmount) counts as unchanged.
  */
 export function createMemoizedPersistentAppStateFactory(): (appState: AppState) => PersistentAppState {
   let last: { entities: EntitiesState; ui: ReturnType<typeof pickPersistentUi>; result: PersistentAppState } | null = null;
   return appState => {
     const ui = pickPersistentUi(appState.ui);
-    if (last && shallow(last.entities, appState.entities) && shallow(last.ui, ui)) {
+    if (last && shallow(last.ui, ui) && samePersistentEntities(last.entities, appState.entities)) {
+      last = { ...last, entities: appState.entities };
       return last.result;
     }
     const result = createPersistentAppState(appState);
@@ -85,43 +124,65 @@ export function createMemoizedPersistentAppStateFactory(): (appState: AppState) 
   }
 }
 
-function isPlainObject(val: unknown): val is object {
-  return typeof val === 'object' && val !== null && !Array.isArray(val);
-}
-
 export function isPersistentAppState(state: PersistentAppState): boolean {
   const s = state as Partial<PersistentAppState>;
   return isPlainObject(s.entities) && isPlainObject(s.ui);
+}
+
+function kindOf(val: unknown): string {
+  if (Array.isArray(val)) {
+    return 'array';
+  }
+  return val === null ? 'null' : typeof val;
+}
+
+/**
+ * The stored fields whose kind (plain object, array, or primitive type) matches the default, so a damaged field falls back
+ * to its default instead of crashing a selector. A field whose default is null or missing is kept as stored.
+ */
+function fieldsOfDefaultKind<T extends object>(defaults: T, stored: unknown): Partial<T> {
+  if (!isPlainObject(stored)) {
+    return {};
+  }
+  const out: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(stored)) {
+    const def = (defaults as Record<string, unknown>)[key];
+    if (def === undefined || def === null || kindOf(def) === kindOf(val)) {
+      out[key] = val;
+    }
+  }
+  return out as Partial<T>;
 }
 
 export function mergeAppStateWithPersistentAppState(
   appState: AppState,
   persistentAppState: PersistentAppState
 ): AppState {
+  const storedUi = fieldsOfDefaultKind(appState.ui, persistentAppState.ui);
   return {
     ...appState,
     entities: {
       ...appState.entities,
-      ...persistentAppState.entities,
+      ...fieldsOfDefaultKind(appState.entities, persistentAppState.entities),
     },
     ui: {
       ...appState.ui,
-      ...persistentAppState.ui,
+      ...storedUi,
       appConfig: {
         ...appState.ui.appConfig,
-        ...persistentAppState.ui.appConfig,
+        ...fieldsOfDefaultKind(appState.ui.appConfig, storedUi.appConfig),
       },
       apps: {
         ...appState.ui.apps,
-        ...persistentAppState.ui.apps,
+        ...fieldsOfDefaultKind(appState.ui.apps, storedUi.apps),
       },
       projectSwitcher: {
         ...appState.ui.projectSwitcher,
-        ...persistentAppState.ui.projectSwitcher,
+        ...fieldsOfDefaultKind(appState.ui.projectSwitcher, storedUi.projectSwitcher),
       },
       shelf: {
         ...appState.ui.shelf,
-        ...persistentAppState.ui.shelf,
+        ...fieldsOfDefaultKind(appState.ui.shelf, storedUi.shelf),
       },
     }
   }

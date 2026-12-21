@@ -4,7 +4,6 @@
  */
 
 import { createVersionedObject, isVersionedObject, MigrateVersionedObject, unwrapVersionedObject } from '@common/base/versionedObject';
-import { debounce } from '@common/helpers/debounce';
 import { DataStorage } from '@common/application/interfaces/dataStorage';
 import { withWriteRetry } from '@common/infra/dataStorage/withWriteRetry';
 
@@ -18,6 +17,11 @@ export interface StateStorage<TState extends object, TPersistentState extends ob
   saveState(state: TState): void;
   /** Immediately persist a pending debounced save (if any). Used to avoid losing the last change on quit. */
   flush(): void;
+  /**
+   * Stops all later saves, as after a failed load. The store calls it when the loaded state could not be used, so the
+   * defaults it falls back to never overwrite the stored data.
+   */
+  blockSaves(): void;
 }
 
 export function createStateStorage<TState extends object, TPersistentState extends object>(
@@ -56,7 +60,28 @@ export function createStateStorage<TState extends object, TPersistentState exten
   const writeJson = (json: string) => {
     void retryStorage.setText(stateDataStoragKey, json);
   };
-  const debouncedWriteJson = debounceMsec > 0 ? debounce(writeJson, debounceMsec) : undefined;
+  const serializeAndWrite = () => {
+    if (lastPersistentState === undefined) {
+      return;
+    }
+    const json = JSON.stringify(createVersionedObject(lastPersistentState, version));
+    if (json === lastJson) {
+      return;
+    }
+    lastJson = json;
+    writeJson(json);
+  };
+  let pendingWrite: ReturnType<typeof setTimeout> | undefined;
+  const scheduleWrite = () => {
+    if (debounceMsec <= 0) {
+      serializeAndWrite();
+    } else if (pendingWrite === undefined) {
+      pendingWrite = setTimeout(() => {
+        pendingWrite = undefined;
+        serializeAndWrite();
+      }, debounceMsec);
+    }
+  };
 
 
   const backUpUnloadableText = async (text: string) => {
@@ -73,6 +98,9 @@ export function createStateStorage<TState extends object, TPersistentState exten
     try {
       const gotData: unknown = JSON.parse(text);
       if (typeof gotData === 'object' && gotData !== null && isVersionedObject(gotData)) {
+        if (gotData.ver > version) {
+          await dataStorage.setText(`${stateDataStoragKey}-newer-v${gotData.ver}-${Date.now()}`, text);
+        }
         const state = unwrapVersionedObject(gotData, version, migrate);
         if (!validatePersistentState || validatePersistentState(state)) {
           return state;
@@ -106,16 +134,22 @@ export function createStateStorage<TState extends object, TPersistentState exten
         return;
       }
       lastPersistentState = persistentState;
-      const json = JSON.stringify(createVersionedObject(persistentState, version));
-      if (json === lastJson) {
-        return;
+      scheduleWrite();
+    },
+    blockSaves: () => {
+      loadFailed = true;
+      if (pendingWrite !== undefined) {
+        clearTimeout(pendingWrite);
+        pendingWrite = undefined;
       }
-      lastJson = json;
-      (debouncedWriteJson ?? writeJson)(json);
     },
     flush: () => {
       if (!loadFailed) {
-        debouncedWriteJson?.flush();
+        if (pendingWrite !== undefined) {
+          clearTimeout(pendingWrite);
+          pendingWrite = undefined;
+          serializeAndWrite();
+        }
         retryStorage.flushWrites();
       }
     }

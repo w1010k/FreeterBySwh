@@ -6,9 +6,37 @@
 import { StateInStore } from '@common/application/interfaces/store';
 import { createStore } from '@common/data/store';
 import { fixtureStateStorageWithInvalidData, fixtureStateStorageWithNoData, fixtureStateStorageWithValidData } from '@testscommon/data/fixtures/stateStorage';
+import { createVersionedObject } from '@common/base/versionedObject';
+import { createStateStorage } from '@common/data/stateStorage';
+import { createInMemoryDataStorage } from '@common/infra/dataStorage/inMemoryDataStorage';
+import { withJson } from '@common/infra/dataStorage/withJson';
 
 describe('Store', () => {
   describe('createStore', () => {
+    it('starts with defaults but never overwrites the stored data, when the loaded state cannot be prepared', async () => {
+      const stored = JSON.stringify(createVersionedObject({ widgets: { w1: null } }, 1));
+      const dataStorage = withJson(createInMemoryDataStorage({ app: stored }));
+      const stateStorage = createStateStorage<{ widgets: object }, { widgets: object }>(dataStorage, 'app', 1, 0, d => d as { widgets: object }, d => d);
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const prepare = (st: StateInStore<{ widgets: object }>) => {
+        for (const w of Object.values(st.widgets)) {
+          (w as { type: string }).type.toString();
+        }
+        return st;
+      };
+      const ready = new Promise<void>(resolve => {
+        const [store] = createStore({ stateStorage }, { widgets: {} }, prepare, (st, ps) => ({ ...st, ...ps }), () => {
+          store.set({ widgets: { w2: { type: 'note' } } });
+          store.flush();
+          resolve();
+        });
+      });
+      await ready;
+
+      expect(await dataStorage.getText('app')).toBe(stored);
+      consoleError.mockRestore();
+    })
+
     it('should create a store with an init state with isLoading=true, before loading data from StateStorage', () => {
       const initState = { state: 'init state' };
       const persState = { state: 'persistent state' };

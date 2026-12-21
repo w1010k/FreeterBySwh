@@ -117,7 +117,8 @@
 - 출처: `[fork #50]`
 - 증상: (회피) Note 글자 수를 헤더 동적 타이틀로 보내면 키 입력마다 앱 store에 쓰게 된다.
 - 원인: `setDynamicTitle`은 `ui.widgetDynamicTitles`를 갱신하는 store 쓰기다. store 쓰기는 구독자 selector 재실행을 부른다. 이 필드는 저장 대상이 아니라서
-  저장 타이머는 재설정하지 않는다 (`saveState`가 같은 JSON을 건너뜀, #30 후속). 2026-12-18부터 직렬화도 하지 않는다 (`createMemoizedPersistentAppStateFactory`). 그 전에는 저장 타이머도 재설정했다.
+  저장 타이머는 재설정하지 않는다 (#30 후속). 2026-12-18부터 직렬화도 하지 않는다 (`createMemoizedPersistentAppStateFactory`). 그 전에는 저장 타이머도 재설정했다. 위젯의 `exposedApi`만
+  바뀐 쓰기 (마운트, 언마운트)도 2026-12-21부터 같은 경로로 건너뛴다.
 - 규칙: 키 입력 빈도로 바뀌는 값은 위젯 로컬 state에 두고 디바운스한다. Note는 textarea를 uncontrolled로 두고 (첫 값은 ref 콜백 `attachTextArea`가 넣는다) 카운트를 250ms 디바운스한다.
 - 근거: CHANGES #50, `src/renderer/widgets/note/widget.tsx` `updateCounts`
 
@@ -318,7 +319,8 @@
   않았다.
 - 원인: `setTextOnlyIfChanged(withJson(storage))` 순서에서 `withJson`의 `setJson`은 안쪽 `setText`를 직접 부른다. 그래서 변경 검사는 바깥 `setText`
   호출에만 걸린다. `stateStorage`는 그때 `setJson`으로 저장했다. `store.set`은 저장 대상이 아닌 필드 (예: `widgetDynamicTitles`)만 바뀌어도 `saveState`를 부른다.
-- 현재: `stateStorage`는 JSON을 직접 만들어 바깥 `setText`로 저장하므로 변경 검사가 걸린다. `saveState`는 마지막으로 넘긴 JSON과 같으면 debounce를 건드리지 않는다.
+- 현재: `stateStorage`는 JSON을 직접 만들어 바깥 `setText`로 저장하므로 변경 검사가 걸린다. 쓰기는 첫 변경의 5초 뒤에 한 번 하고, 그때 최신 상태를 직렬화해 마지막으로
+  쓴 JSON과 같으면 쓰지 않는다. 그 사이의 변경은 예약을 미루지 않는다.
   위젯 저장은 `withJson(withWriteRetry(setTextOnlyIfChanged(raw)))` 순서여서 `setJson`도 변경 검사와 재시도를 거친다 [fork #97].
 - 규칙: store 쓰기 횟수 자체를 줄이려면 동일값 가드를 둔다 (`setWidgetDynamicTitle`, `setWorkflowBarWidth`, `setShelfItemSize` 선례). store 쓰기는 저장과 별개로
   구독자 selector를 다시 실행한다.

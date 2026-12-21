@@ -39,6 +39,14 @@ const fixtureEntityB = makeFixture(entities[1]);
 const fixtureEntityC = makeFixture(entities[2]);
 
 describe('EntityCollection', () => {
+  it.each(['constructor', '__proto__', 'toString'])('treats the Object.prototype name %p as a missing id', id => {
+    const coll = createEntityCollection<Entity & { name: string }>();
+    expect(getOneFromEntityCollection(coll, id)).toBeUndefined();
+    expect(getManyFromEntityCollection(coll, [id])).toEqual([undefined]);
+    expect(updateOneInEntityCollection(coll, { id, changes: { name: 'x' } })).toBe(coll);
+    expect(removeOneFromEntityCollection(coll, id)).toBe(coll);
+  });
+
   it('should allow to create a collection with an array', () => {
     const entityA = fixtureEntityA();
     const entityB = fixtureEntityB();

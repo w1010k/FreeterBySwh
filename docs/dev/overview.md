@@ -328,14 +328,14 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 `createStateStorage` (`src/common/data/stateStorage.ts`):
 
 - `{ver, obj}` 래퍼 (`src/common/base/versionedObject.ts`)로 저장한다. 버전이 다르면 `migrate`를 거친다 [upstream]
-- 저장은 debounce된다. 앱 상태와 창 상태 모두 5000ms (`createAppStateStorage`, `createWindowStateStorage`) [upstream, fork #30 변경]
+- 저장된 버전이 지금보다 새로우면 (다운그레이드) 원문을 `<키>-newer-v<버전>-<밀리초 시각>` 키로 먼저 보관한다. 옛 버전이 저장하면서 새 필드를 잃기 때문이다 [2026-12-21]
+- 저장은 첫 변경 5000ms 뒤에 한 번 쓴다. 그 사이 변경은 예약을 미루지 않고, 쓸 때 최신 상태를 한 번 직렬화한다. 앱 상태와 창 상태가 같다 (`createAppStateStorage`, `createWindowStateStorage`) [upstream, fork #30 변경, 2026-12-21 debounce에서 바꿈]
 - `flush()`: main은 `will-quit`에서 창 상태를, renderer는 `beforeunload`에서 앱 상태를 즉시 저장한다. 디스크 쓰기는 await하지 않는
   best-effort다 [fork #30]
 - 로드 검증: 래퍼가 아니면 `null`, migrate나 unwrap이 throw하면 `null`, 검증기 (`isPersistentAppState`, `isPersistentWindowState`)가 거부하면
   `null` → store는 기본값으로 시작 [fork #49]. 이때 비어 있지 않은 원본 텍스트를 `<키>-corrupt-<밀리초 시각>` 키로 먼저 저장한다 [fork #30 후속]
-- 저장 생략: `saveState`는 저장할 JSON이 마지막으로 넘긴 JSON과 같으면 debounce를 건드리지 않는다. 저장 대상이 아닌 필드 (예: `ui.widgetDynamicTitles`)만
-  바뀐 `set`이 저장을 계속 미루지 않게 한다 [fork #30 후속]. 2026-12-18부터는 그 전에, 저장 형태 factory (`createMemoizedPersistentAppStateFactory`)가 저장 대상 slice의
-  참조가 그대로면 같은 객체를 돌려주고 `saveState`가 직렬화 자체를 건너뛴다.
+- 저장 생략: 저장 형태 factory (`createMemoizedPersistentAppStateFactory`)가 저장 대상 slice의 참조가 그대로면 (위젯은 `exposedApi` 말고 그대로면) 같은 객체를
+  돌려주고, `saveState`는 아무것도 하지 않는다 (2026-12-18, `exposedApi`는 2026-12-21). 쓸 때 만든 JSON이 마지막으로 쓴 JSON과 같으면 쓰지 않는다 [fork #30 후속].
 
 - 읽기나 손상 원본 백업이 실패하면 기본 화면을 표시하되 해당 stateStorage의 저장을 차단한다. 성공적으로 다시 로드하기 전에는 원본을 덮어쓰지 않는다 [fork #97].
 - 저장 실패는 키별 최신 값만 메모리에 유지하고 5초 간격으로 총 3회 시도한다. 그 뒤 자동 타이머는 멈춘다. 앱 상태는 영속 값이 바뀌거나 `flush`할 때 재개하며, 제목처럼 런타임 값만 바뀌어서는 재시도를 다시 시작하지 않는다. 위젯은 새 저장 요청이나 `flush`에서 재개한다. 종료 시 완료를 기다리지는 않으므로 영구적인 디스크 오류 뒤 앱을 닫으면 미저장 값은 소실될 수 있다 [fork #97].

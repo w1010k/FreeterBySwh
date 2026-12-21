@@ -28,21 +28,32 @@ export function createStore<TState extends object, TPersistentState extends obje
   const { getState, setState, subscribe } = zustandStore;
 
   let isLoaded = false;
-  const finishLoad = (state: TState) => {
-    setState(prepareState(state), true);
+  const finishLoad = (preparedState: StateInStore<TState>) => {
+    setState(preparedState, true);
     isLoaded = true;
     if (onStoreReady) {
       onStoreReady();
     }
   }
+  const prepareLoadedState = (loadedState: TPersistentState | null): StateInStore<TState> => {
+    if (loadedState !== null) {
+      try {
+        return prepareState(mergeState(initialState, loadedState));
+      } catch (err) {
+        console.error('Could not use the persisted state; starting with defaults and keeping the stored data.', err);
+        stateStorage.blockSaves();
+      }
+    }
+    return prepareState(initialState);
+  }
   stateStorage.loadState()
     .then(loadedState => {
-      finishLoad(loadedState !== null ? mergeState(initialState, loadedState) : initialState);
-    })
-    .catch(err => {
+      finishLoad(prepareLoadedState(loadedState));
+    }, err => {
       console.error('Failed to load persisted state; starting with defaults.', err);
-      finishLoad(initialState);
+      finishLoad(prepareState(initialState));
     })
+    .catch(err => console.error('The store ready handler failed.', err));
 
   const store: Store<TState> = {
     get: getState,

@@ -14,6 +14,19 @@ const stateKeyInDataStorage = 'state-key';
 
 describe('StateStorage', () => {
   describe('loadState', () => {
+    it('should keep a copy of data saved by a newer version before loading it, so saving here does not lose its new fields', async () => {
+      const stored = JSON.stringify(createVersionedObject({ state: 'from v3', newField: 1 }, 3));
+      const dataStorage = withJson(createInMemoryDataStorage({ [stateKeyInDataStorage]: stored }));
+      const stateStorage = createStateStorage(dataStorage, stateKeyInDataStorage, 2, 5000, d => d as { state: string }, s => s);
+
+      await stateStorage.loadState();
+
+      const keys = await dataStorage.getKeys();
+      const backupKey = keys.find(k => k.startsWith(`${stateKeyInDataStorage}-newer-v3-`));
+      expect(backupKey).toBeDefined();
+      expect(await dataStorage.getText(backupKey!)).toBe(stored);
+    })
+
     it('should return state from DataStorage as-is without calling the migrate function, when the stored version equals to the current one', async () => {
       const state = { state: 'test' };
       const migrate: MigrateVersionedObject<object, typeof state> = jest.fn(() => ({ state: 'migrate to state' }));
@@ -215,8 +228,34 @@ describe('StateStorage', () => {
 
       stateStorage.saveState({ runtimeOnly: '00:59' });
       stateStorage.saveState({ runtimeOnly: '00:58' });
+      jest.advanceTimersByTime(5000);
+      stateStorage.saveState({ runtimeOnly: '00:57' });
+      jest.advanceTimersByTime(5000);
 
       expect(toJSON).toHaveBeenCalledTimes(1);
+    })
+
+    it('should serialize once per write, not once per change, and write the latest state at most the delay after the first change', async () => {
+      const dataStorage = withJson(createInMemoryDataStorage());
+      const toJSONCalls: number[] = [];
+      const stateStorage = createStateStorage(
+        dataStorage,
+        stateKeyInDataStorage,
+        1,
+        5000,
+        s => s,
+        (s: { width: number }) => ({ width: s.width, toJSON() { toJSONCalls.push(s.width); return { width: s.width }; } })
+      );
+
+      for (let width = 100; width < 160; width++) {
+        stateStorage.saveState({ width });
+        jest.advanceTimersByTime(50);
+      }
+
+      expect(toJSONCalls).toEqual([]);
+      jest.advanceTimersByTime(2000);
+      expect(toJSONCalls).toEqual([159]);
+      expect((await dataStorage.getJson(stateKeyInDataStorage) as VersionedObject<object>).obj).toEqual({ width: 159 });
     })
 
     it('should immediately save the state if specified msecs cooldown = 0', async () => {
