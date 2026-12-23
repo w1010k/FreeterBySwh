@@ -267,7 +267,6 @@ export function createUiState(): UiState {
       workflowBarWidth: 200,
       mergeTopBar: true,
       mergedTopBarSide: 'left',
-      aiAlwaysAllow: false,
       telemetry: {
         enabled: false,
         idleTimeoutMs: 300000

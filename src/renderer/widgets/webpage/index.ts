@@ -7,7 +7,6 @@ import { WidgetType } from '@/widgets/appModules';
 import { settingsEditorComp, Settings, createSettingsState } from './settings';
 import { widgetComp } from './widget';
 import { widgetSvg } from './icons';
-import { webpageAiActions } from './aiActions';
 
 const widgetType: WidgetType<Settings> = {
   id: 'webpage',
@@ -23,8 +22,6 @@ const widgetType: WidgetType<Settings> = {
   settingsEditorComp,
   widgetComp,
   requiresApi: ['clipboard', 'shell', 'process', 'dataStorage', 'translate'],
-  confirmSettings: ['injectedJS', 'injectedCSS', 'customActions', 'url', 'tabs', 'userAgent', 'sessionScope', 'sessionPersist'],
-  aiActions: webpageAiActions
 }
 
 export default widgetType;

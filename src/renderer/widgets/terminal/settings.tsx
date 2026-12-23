@@ -71,7 +71,7 @@ function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponen
       <SettingBlock
         titleForId='terminal-start-command'
         title='Start Command'
-        moreInfo='Typed into the shell when it starts, e.g. claude or codex. In the terminal, the acedeck command (installed app; freeter also works) lets an agent use AceDeck.'
+        moreInfo='Typed into the shell when it starts, e.g. claude or codex.'
       >
         <input type="text" id="terminal-start-command" value={settings.startCommand} onChange={e => updateSettings({ ...settings, startCommand: e.target.value })}/>
       </SettingBlock>

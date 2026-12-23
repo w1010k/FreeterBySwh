@@ -7,7 +7,6 @@ import { WidgetType } from '@/widgets/appModules';
 import { settingsEditorComp, Settings, createSettingsState } from './settings';
 import { widgetComp } from './widget';
 import { widgetSvg } from './icons';
-import { timerAiActions } from './aiActions';
 import { forgetBackgroundEnd } from './backgroundEnd';
 
 const widgetType: WidgetType<Settings> = {
@@ -23,7 +22,6 @@ const widgetType: WidgetType<Settings> = {
   settingsEditorComp,
   widgetComp,
   requiresApi: ['dataStorage'],
-  aiActions: timerAiActions,
   onDeleted: forgetBackgroundEnd
 }
 

@@ -10,8 +10,6 @@ import styles from './widget.module.scss';
 import { useAudioFile } from '@/widgets/timer/useAudioFile';
 import { timerEndSoundFilesById } from '@/widgets/timer/audio/timer-end';
 import { msecsToMMSS } from '@/widgets/timer/mmss';
-import { useExposedAiFunction } from '@/widgets/aiTrigger';
-import { TimerCommand } from '@/widgets/timer/aiActions';
 import { scheduleBackgroundEnd, takeOverBackgroundEnd } from '@/widgets/timer/backgroundEnd';
 
 const stateKey = 'state';
@@ -36,7 +34,7 @@ function playSoundFile(file: string, volume: number) {
 }
 
 function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
-  const { setDynamicTitle, dataStorage, exposeApi } = widgetApi;
+  const { setDynamicTitle, dataStorage } = widgetApi;
   const [endMsecs, setEndMsecs] = useState(0);
   const [pausedLeft, setPausedLeft] = useState<number | null>(null);
   const [mmss, setMmss] = useState(msecsToMMSS(0));
@@ -171,15 +169,6 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
     setEndMsecs(0);
     setPausedLeft(null);
   }, [])
-
-  const control = useCallback((command: TimerCommand) => {
-    const allowed = !loadFailed && {start: !isActive, pause: isRunning, resume: isPaused, reset: isActive}[command];
-    if (allowed) {
-      ({start, pause, resume, reset})[command]();
-    }
-    return allowed;
-  }, [loadFailed, isActive, isRunning, isPaused, start, pause, resume, reset]);
-  useExposedAiFunction(exposeApi, 'control', control);
 
   if (loadFailed) {
     return <div role="alert">Unable to load timer. Restart the app to retry.</div>;

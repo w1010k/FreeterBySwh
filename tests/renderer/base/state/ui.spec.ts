@@ -39,9 +39,10 @@ describe('createUiState()', () => {
 
 describe('migrateAppState() to version 4 (the 16x8 grid)', () => {
   const rect = { x: 8, y: 4, w: 4, h: 2 };
-  const migrate = (ver: number, workflows: unknown) => migrateAppState(
-    { entities: { projects: {}, workflows }, ui: { appConfig: createUiState().appConfig } }, ver
-  ).entities.workflows as Record<string, unknown>;
+  const migrate = (ver: number, workflows: unknown) => {
+    const saved = { entities: { projects: {}, workflows }, ui: { appConfig: createUiState().appConfig } };
+    return migrateAppState(saved, ver).entities.workflows as Record<string, unknown>;
+  };
   const saved = () => ({ W: { id: 'W', settings: { name: 'Work' }, layout: [{ id: 'L', widgetId: 'WGT', rect }] } });
 
   it('is the current version', () => {

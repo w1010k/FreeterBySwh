@@ -28,8 +28,6 @@ Original Freeter: [**Home**][home] | [**Download**][download] | [**Community**][
 - **Terminal widget**: PowerShell, Command Prompt, Git Bash or WSL inside a widget, with tabs. Run Claude Code or Codex
   in it. Action bar buttons type your own input (presets such as Ctrl+C or Claude Code's /clear), copy the output, lock
   typing, and open the start folder.
-- **AI agent control**: AI agents such as Claude Code and Codex work with projects, workflows and widgets through the
-  `acedeck` CLI or as an MCP server (`acedeck mcp`). Write actions wait for your OK.
 - **New widgets**: D-Day, Clock (world time zones), Calculator and System Monitor.
 - **Better widgets**: Note and To-Do List shared across workflows, Web Query with many built-in engines and several
   search boxes, Link and File Opener with automatic icons and titles, Timer with pause and desktop notifications.

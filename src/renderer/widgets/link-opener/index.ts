@@ -7,7 +7,6 @@ import { WidgetType } from '@/widgets/appModules';
 import { settingsEditorComp, Settings, createSettingsState } from './settings';
 import { widgetComp } from './widget';
 import { widgetSvg } from './icons';
-import { linkOpenerAiActions } from './aiActions';
 
 const widgetType: WidgetType<Settings> = {
   id: 'link-opener',
@@ -22,8 +21,6 @@ const widgetType: WidgetType<Settings> = {
   settingsEditorComp,
   widgetComp,
   requiresApi: ['shell', 'icon'],
-  runsPrograms: true,
-  aiActions: linkOpenerAiActions
 }
 
 export default widgetType;

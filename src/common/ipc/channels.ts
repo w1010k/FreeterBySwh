@@ -3,7 +3,6 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { AiOrigin, AiRpcRequest, AiRpcResult } from '@common/ai/protocol';
 import { MenuItemsIpc } from '@common/base/menu';
 import { ProcessInfo } from '@common/base/process';
 import { ErrorReport } from '@common/base/errorReport';
@@ -274,28 +273,6 @@ export type IpcGetSystemStatsRes = SystemStats;
 export const ipcTranslateTextsChannel = makeIpcChannelName('translate-texts');
 export type IpcTranslateTextsArgs = [texts: string[]];
 export type IpcTranslateTextsRes = string[];
-
-/** main → renderer: run an AI control request. The renderer answers on `ai-action-response`. */
-export const ipcAiActionRequestChannel = makeIpcChannelName('ai-action-request');
-export type IpcAiActionRequestArgs = [reqId: number, req: AiRpcRequest];
-
-export const ipcAiActionResponseChannel = makeIpcChannelName('ai-action-response');
-export type IpcAiActionResponseArgs = [reqId: number, res: AiRpcResult];
-export type IpcAiActionResponseRes = void;
-
-export const ipcAiConfirmChannel = makeIpcChannelName('ai-confirm');
-export type IpcAiConfirmArgs = [reqId: number, origin: AiOrigin, describe: string];
-export type IpcAiConfirmRes = boolean;
-
-/** renderer → main: the request is still wanted (not cancelled, not timed out); asked before a write runs without the box. */
-export const ipcAiAliveChannel = makeIpcChannelName('ai-alive');
-export type IpcAiAliveArgs = [reqId: number];
-export type IpcAiAliveRes = boolean;
-
-/** renderer → main: the app page now listens for ai-action-request. */
-export const ipcAiReadyChannel = makeIpcChannelName('ai-ready');
-export type IpcAiReadyArgs = [];
-export type IpcAiReadyRes = void;
 
 /** Shells in pseudo-terminals for in-app terminal views ('terminal-*' channels run the OS terminal app). */
 export const ipcPtyCreateChannel = makeIpcChannelName('pty-create');

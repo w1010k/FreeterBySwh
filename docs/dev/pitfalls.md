@@ -489,14 +489,6 @@
 - 규칙: 실행 중인 데이터 폴더를 복사할 때는 `.tmp`를 건너뛰고 사라진 항목을 허용한다 (`appDataBackup.ts` `copyLive`, `fileDataStorage.ts` `copyFileDataStorage`의 filter). 데이터 폴더를 바꾸는 일 (복원)은 앱이 데이터를 읽기 전에 한다.
 - 근거: `src/main/infra/appDataBackup/appDataBackup.ts`, CHANGES #108
 
-#### 앱 창 로딩 이벤트와 AI 통로
-
-- 출처: `[fork #99 후속]`
-- 증상: swh.28에서 AI 제어 요청이 시작 직후부터 모두 `not_ready`로 끝났다.
-- 원인: main이 앱 창의 `did-start-loading`마다 통로를 닫았다. 앱 화면은 ai-ready를 시작할 때 한 번만 보낸다. ai-ready 뒤에도 이 이벤트가 와서 통로가 다시 열리지 않았다. 이벤트를 일으킨 쪽은 확인하지 못했다 (Webpage 위젯이나 하위 frame의 로딩으로 추정).
-- 규칙: 한 번만 오는 신호와 짝을 이루는 해제는 그 문서가 실제로 사라진 때에 묶는다. 앱 창에서는 `did-navigate` (main frame의 새 문서 commit)와 `render-process-gone`이다. 이동 시작 (`did-start-navigation`)은 쓰지 않는다. `will-navigate`가 막은 이동도 시작은 되므로, 화면이 그대로인데 통로가 닫힌다.
-- 근거: `src/main/application/ai/aiActionBridge.ts` `closeAiWhenAppPageGoes`, `setReady`, `tests/main/application/ai/aiActionBridge.spec.ts`, CHANGES #99
-
 #### renderer CSP와 로컬 이미지
 
 - 출처: `[upstream, fork #21 #42 변경]`
@@ -545,31 +537,6 @@
 - 원인: HTTP 인증 프롬프트는 preload 없이 data URL HTML로 만든다.
 - 규칙: 외부 문자열은 `escapeHtml`을 거친다. 결과 회수는 `console-message` 마커 방식이다.
 - 근거: CHANGES #71, `src/main/infra/httpAuth/httpAuth.ts` `escapeHtml`, `createLoginHandler`
-
-#### AI 확인 문구의 규칙
-
-- 출처: `[fork #99]`
-- 규칙: `describe`는 실행될 내용을 모두 보인다. 입력 대신 저장될 값을 보이고 (위젯 설정은 `createSettingsState`를 거친 뒤 바뀌는 키), 목록은 자르지 않는다. 길이 제한은 `runAiRequest`의 `AI_MAX_CONFIRM_TEXT` (4000자)가 거절로 처리한다. 자르면 그 뒤에 값을 숨길 수 있다 (JSON은 정수 모양 키를 먼저 쓴다).
-- 규칙: `describe`는 같은 입력과 같은 상태에서 같은 문자열을 돌려야 한다. Allow 뒤에 다시 만들어 비교하므로, 시각이나 난수를 넣으면 모든 쓰기가 실패한다.
-- 규칙: 위젯을 복제하는 코드는 `exposedApi`를 복사하지 않는다 (살아 있는 함수라 AI 작업이 원본에서 실행된다).
-- 근거: CHANGES #99, `src/renderer/application/useCases/ai/runAiRequest.ts`, `src/renderer/application/useCases/widget/subs/cloneWidget.ts`
-
-#### AI 작업과 기존 use case의 확인 상자
-
-- 출처: `[fork #99]`
-- 증상: (회피) AI 작업이 `deleteWorkflowUseCase`나 `deleteWidgetUseCase`를 호출하면 AI 확인 상자 뒤에 기존 확인 상자가 한 번 더 뜬다.
-- 원인: 기존 삭제 use case가 자체 `dialog.showMessageBox`를 띄운다.
-- 규칙: AI 작업은 sub use case (`deleteWorkflowsSubCase` 등)를 조합한다. 새 작업을 더할 때 호출하는 use case가 대화상자를 띄우는지 먼저 본다. `run`은 시작할 때 `appStore.get()`으로 상태를 다시 읽는다. 확인 상자가 열린 동안 사용자가 대상을 지울 수 있다.
-- 규칙: AI 작업은 현재가 아닌 프로젝트를 고칠 수 있다. `setCurrentWorkflowSubCase`의 `activate`는 그 프로젝트가 현재 프로젝트일 때만 참으로 넘긴다. 아니면 보이지 않는
-  워크플로우의 위젯이 Memory Saver에 올라 마운트된다.
-- 근거: `src/renderer/application/useCases/ai/actions/`, decisions.md D71
-
-#### Codex의 MCP 도구 승인
-
-- 출처: `[fork #99]`
-- 증상: `codex exec`가 Freeter MCP 도구를 찾지만 "MCP tool call requires approval, but approval policy is never"로 호출하지 않는다. 그 뒤 셸 명령으로 대신하려 한다.
-- 규칙: Codex에는 `-c mcp_servers.<이름>.default_tools_approval_mode="approve"`를 넘긴다. 쓰기 확인은 Freeter가 받으므로 자동 승인이 안전하다. `codex app-server`에서도 같은 설정이 필요하다 (thread의 `approvalPolicy: 'never'`). 셸은 `-c features.shell_tool=false -c features.unified_exec=false`로 끈다 (명령이 Freeter 확인 상자를 거치지 않으므로). thread의 `developerInstructions`로 Freeter 도구를 쓰라고 알린다. 없으면 빈 작업 폴더를 뒤지느라 Freeter 도구 턴이 18초 걸렸다 (2026-11-08 실측).
-- 근거: 2026-11-07 실측 (codex-cli 0.164.0), spec `docs/specs/2026-11-07-ai-infra-design.md`
 
 #### 오류 로그의 중복과 소음
 
@@ -1009,8 +976,6 @@
   PowerShell을 띄우지 않는다.
 - 규칙: `spawn`한 프로세스에는 항상 `'error'` 리스너를 단다. 실행 파일이나 작업 폴더가 없으면 `spawn`은 ENOENT를 비동기로 낸다. 리스너가 없으면 main의 처리되지 않은
   예외가 되어 Electron 오류 창이 뜬다 (2026-10-05 이전 `spawnDetached`). 작업 폴더가 없을 때도 메시지는 `spawn cmd.exe ENOENT`라 원인이 드러나지 않는다.
-- 규칙: 자식을 가진 CLI (Claude Code, Codex)는 트리째 끝낸다. Windows는 `taskkill /T`, POSIX는 `detached`로 띄워 그룹에
-  SIGTERM (`killTree`). CLI가 스스로 끝나도 POSIX에서는 남은 그룹을 끝낸다 (`endGroupWithLeader`). CLI만 끝내면 `freeter mcp`가 남아 열린 확인 상자에서 Allow로 쓰기가 실행될 수 있다.
 - 규칙: 아무도 읽지 않는 stdout/stderr는 `'ignore'`로 둔다. 파이프 버퍼가 차면 자식이 멈춘다.
 - 규칙: `osActivityMonitor`는 `start()`를 다시 부르지 않는다. 그래서 `foregroundWindow`의 reader가 PowerShell이 스스로 끝나면 30초 뒤 다시 띄운다. 연속 5번
   죽으면 멈추고, 샘플이 오면 횟수를 초기화한다.
@@ -1097,13 +1062,6 @@
 - 규칙: 컴포넌트 수명보다 오래 보관하는 함수는 외부 factory에서 최소 입력(ref, URL)만 닫아 두고 언마운트 때 공개 API를 비운다. DOM 제거와 GC 한 번으로 수명 정리가 증명되지는 않는다. 같은 전환을 반복해 노드·리스너·heap의 증가를 비교한다.
 - 근거: `src/renderer/widgets/webpage/widget.tsx` `createExposedApi`, `tests/renderer/widgets/webpage/widget.spec.ts`, CHANGES #97.
 
-#### "항상 허용"과 화면을 바꾸는 AI 작업
-
-- 출처: `[fork #100]`
-- 증상: (회피) "항상 허용"이 켜져 있으면, 보이는 프로젝트나 워크플로를 바꾸는 AI 작업이 Terminal을 확인 없이 보이게 해 셸과 시작 명령이 실행된다.
-- 규칙: 작업마다 막지 않는다 (새 작업에서 빠뜨리기 쉬움). `runAiRequest`가 확인 없이 쓰기를 실행할 때 쓰기 전후로 화면의 위젯 (셸프, 활성 워크플로)을 비교해 새로 보이게 된 위젯을 `markRevealedByAi`로 표시한다. 표시된 Terminal은 처음에 셸을 시작하지 않고 안내만 쓴다 (Restart Shell로 시작). 쓰기가 실행되는 동안 화면이 바로 붙기도 하므로 (store 갱신이 즉시 그린다; 실제 앱에서 확인) 쓰기 전 목록을 `beginUnconfirmedAiWrite`로 먼저 알리고, 그 사이 붙은 위젯은 쓰기 뒤에 다시 표시하지 않는다. 기다리는 상태는 화면이 다시 붙어도 유지된다 (`waitingForUser`). 시간 창을 쓰던 이전 방식은 늦게 붙는 화면과 무관한 화면을 구분하지 못했다. 보이자마자 무언가를 실행하는 위젯을 새로 만들면 같은 검사 (`takeRevealedByAi`)를 넣는다.
-- 근거: `src/renderer/base/ai/aiActivity.ts`, `src/renderer/application/useCases/ai/runAiRequest.ts`, `src/renderer/widgets/terminal/widget.tsx`, decisions.md D77
-
 #### 실패 재시도와 런타임 갱신
 
 - 앱 상태 쓰기 실패 때 마지막 요청 JSON을 지우면, 타이머 제목처럼 영속 데이터가 같은 store 갱신도 새 저장으로 들어간다. 3회 재시도 제한이 매번 초기화되어 오류 상황에서 쓰기와 로그가 반복된다.
@@ -1125,12 +1083,11 @@
 #### 엔티티 모음의 키와 await 뒤 덮어쓰기
 
 - 출처: 2026-12-21 안정화 작업
-- 증상: (2026-12-21 이전) AI rename에 "constructor" 같은 id를 넘기면 쓰레기 entity가 생겨 저장되었다. 위젯을 붙여 넣는 동안 바꾼 다른 위젯 이름이 붙여넣기가 끝나면
-  되돌아갔다. 위젯을 끄는 동안 AI가 그 위젯을 옮기면 놓은 뒤 같은 위젯이 두 곳에 있었다.
-- 규칙: 엔티티 모음은 평범한 객체다. 밖에서 온 id는 `isEntityId`로 검사하고, 모음 helper는 직접 가진 키만 본다.
+- 증상: (2026-12-21 이전) "constructor" 같은 id로 갱신하면 쓰레기 entity가 생겨 저장되었다. 위젯을 붙여 넣는 동안 바꾼 다른 위젯 이름이 붙여넣기가 끝나면
+  되돌아갔다.
+- 규칙: 엔티티 모음은 평범한 객체다. 모음 helper는 직접 가진 키만 본다 (`Object.hasOwn`).
 - 규칙: `await` (위젯 데이터 복사 등) 뒤에는 `appStore.get()`으로 상태를 다시 읽고, 목록과 레이아웃도 다시 읽어 그 위에 더한다. 앞에서 읽은 상태로 `set`하지 않는다
   ("await 뒤의 낡은 state"와 같은 계열).
-- 규칙: 끌기 중에는 AI 쓰기를 거부한다 (`writeBlocker`). 놓기는 끌기 시작 때의 출발지를 그대로 믿는다.
-- 근거: `src/renderer/base/entityCollection.ts`, `src/renderer/application/useCases/ai/actions/inputs.ts`, `src/renderer/application/useCases/ai/runAiRequest.ts`,
+- 근거: `src/renderer/base/entityCollection.ts`,
   `src/renderer/application/useCases/shelf/subs/cloneWidgetToWidgetList.ts`
 

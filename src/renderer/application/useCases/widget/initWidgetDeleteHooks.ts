@@ -10,8 +10,8 @@ type Deps = {
 }
 
 /**
- * Widgets leave the state in many places (delete widget, workflow, project, Project Manager,
- * AI actions); one watcher tells the widget type, so it can end what runs outside its view,
+ * Widgets leave the state in many places (delete widget, workflow, project, Project
+ * Manager); one watcher tells the widget type, so it can end what runs outside its view,
  * and drops the runtime titles the deleted widgets published.
  */
 export function createInitWidgetDeleteHooksUseCase({ appStore }: Deps) {

@@ -47,7 +47,6 @@ type Deps = {
   defaultShell: () => string;
   /** A shell with no folder set starts here (Freeter's own folder can be system32 when the installer started it). */
   defaultCwd: string;
-  /** Includes FREETER_AI_ENDPOINT / FREETER_AI_ORIGIN so `acedeck` (and its alias `freeter`) works in the shell. */
   env: Record<string, string>;
   /** `seq`: the number of the last output chunk in `data` (a re-attached view skips what its screen copy covers). */
   emitData: (terminalId: string, data: string, seq: number) => void;
@@ -169,14 +168,3 @@ export function createTerminalHost({ spawnPty, defaultShell, defaultCwd, env, em
 }
 
 export type TerminalHost = ReturnType<typeof createTerminalHost>;
-
-/**
- * `env` with `dir` first on PATH, under one PATH key. Windows names it "Path"; node-pty
- * passes keys as they are, so a second "PATH" key would leave the shell on the old one.
- */
-export function prependPath(env: Record<string, string>, dir: string, delimiter: string): Record<string, string> {
-  const pathKeys = Object.keys(env).filter(k => k.toUpperCase() === 'PATH');
-  const rest = Object.fromEntries(Object.entries(env).filter(([k]) => !pathKeys.includes(k)));
-  const current = pathKeys.map(k => env[k]).find(v => v !== '') ?? '';
-  return { ...rest, PATH: current ? `${dir}${delimiter}${current}` : dir };
-}

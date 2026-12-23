@@ -65,63 +65,6 @@ describe('computeCounts()', () => {
   })
 })
 
-describe('Note Widget AI api', () => {
-  it('lets an agent write while the AceDeck window is not focused, even if the note kept the focus', async () => {
-    const exposeApi = jest.fn();
-    setupNoteWidgetSut({ mockWidgetApi: { exposeApi, dataStorage: { getText: jest.fn().mockResolvedValue('saved'), setText: jest.fn() } } });
-    const textarea = await screen.findByDisplayValue('saved');
-    act(() => textarea.focus());
-    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(false);
-    const api = exposeApi.mock.calls.at(-1)?.[0] as { note: { set(t: string): boolean } };
-    let ok = false;
-    act(() => {
-      ok = api.note.set('from AI');
-    });
-    expect(ok).toBe(true);
-    expect(textarea).toHaveValue('from AI');
-    hasFocus.mockRestore();
-  });
-
-
-  it('takes a write the user allowed in the confirm box while the note has the focus', async () => {
-    const exposeApi = jest.fn();
-    setupNoteWidgetSut({ mockWidgetApi: { exposeApi, dataStorage: { getText: jest.fn().mockResolvedValue('saved'), setText: jest.fn() } } });
-    const textarea = await screen.findByDisplayValue('saved');
-    act(() => textarea.focus());
-    const hasFocus = jest.spyOn(document, 'hasFocus').mockReturnValue(true);
-    const api = exposeApi.mock.calls.at(-1)?.[0] as { note: { set(t: string, allowedByUser?: boolean): boolean } };
-    let ok = false;
-    act(() => {
-      ok = api.note.set('allowed', true);
-    });
-    expect(ok).toBe(true);
-    expect(textarea).toHaveValue('allowed');
-    hasFocus.mockRestore();
-  });
-
-  it('exposes get/set that show and save like a user edit, refuses while focused, and clears on unmount', async () => {
-    const exposeApi = jest.fn();
-    const setText = jest.fn();
-    const { comp } = setupNoteWidgetSut({ mockWidgetApi: { exposeApi, dataStorage: { getText: jest.fn().mockResolvedValue('saved'), setText } } });
-    const textarea = await screen.findByDisplayValue('saved');
-    const api = exposeApi.mock.calls.at(-1)?.[0] as { note: { get(): string | undefined; set(t: string): boolean } };
-    expect(api.note.get()).toBe('saved');
-    let ok = false;
-    act(() => {
-      ok = api.note.set('from AI');
-    });
-    expect(ok).toBe(true);
-    expect(textarea).toHaveValue('from AI');
-    expect(api.note.get()).toBe('from AI');
-    expect(setText).toHaveBeenLastCalledWith('note', 'from AI');
-    act(() => textarea.focus());
-    expect(api.note.set('typing clash')).toBe(false);
-    expect(textarea).toHaveValue('from AI');
-    comp.unmount();
-    expect(exposeApi).toHaveBeenLastCalledWith({});
-  });
-});
-
 describe('Note Widget', () => {
   it('flushes the previous note to its captured storage when the shared key changes', async () => {
     const values: Record<string, string> = { self: 'private', shared: 'shared original' };

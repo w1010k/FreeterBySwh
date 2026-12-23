@@ -22,7 +22,6 @@ const widgetType: WidgetType<Settings> = {
   widgetComp,
   requiresApi: ['pty', 'shell', 'clipboard', 'fs'],
   requiresState: ['uiTheme'],
-  runsPrograms: true,
   onDeleted: forgetTerminalSession
 }
 

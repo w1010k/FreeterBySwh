@@ -13,7 +13,7 @@ type Deps = {
 /**
  * Switches between a light and a dark theme: to the theme's pair, else to Light or Dark. The next toggle goes back to
  * the setting it left (One Dark -> Light -> One Dark, System -> Light -> System), unless the theme changed another way
- * in between (Settings, AI) or going back would show the same theme (System after the OS mode changed).
+ * in between (Settings) or going back would show the same theme (System after the OS mode changed).
  */
 export function createToggleUiThemeUseCase({
   appStore

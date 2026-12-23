@@ -55,8 +55,7 @@
 | `createSettingsState`              | 부분 설정을 받아 완전한 설정 반환   | 생성 시 `{}`, 로드 시 저장값으로 호출. 타입 검증, 기본값, 마이그레이션 담당                                                                             |
 | `requiresApi`                      | 받을 `WidgetApi` 모듈 이름 목록     | 선언하지 않은 모듈은 `widgetApi`에 속성 자체가 없다 (`createWidgetApiFactory`가 `availableModules`만 조립)                                              |
 | `requiresState`                    | 받을 공유 상태 슬라이스             | `apps`(File Opener), `sharedDataKeys`(Note), `uiTheme`(Terminal: 보여 주는 앱 테마 id, `system`은 풀어서) [fork #103 #110]                                                                                                             |
-| `aiActions`                        | AI 에이전트가 쓸 위젯 작업          | `WidgetAiAction[]` (`src/renderer/base/ai/widgetAiAction.ts`). 아래 "AI 작업" 참조 [fork #99]                                                          |
-| `onDeleted`                        | 위젯이 지워진 뒤 호출               | `(widgetId) => void`. 화면 밖에서 도는 것 (셸, AI 대화)을 끝낸다. 위젯은 여러 경로로 지워지므로 `initWidgetDeleteHooks`가 store의 `entities.widgets`를 지켜보다 빠진 id마다 호출한다 [fork #100] |
+| `onDeleted`                        | 위젯이 지워진 뒤 호출               | `(widgetId) => void`. 화면 밖에서 도는 것 (셸)을 끝낸다. 위젯은 여러 경로로 지워지므로 `initWidgetDeleteHooks`가 store의 `entities.widgets`를 지켜보다 빠진 id마다 호출한다 [fork #100] |
 
 #### 위젯 인스턴스와 설정
 
@@ -223,28 +222,6 @@
 - 조회: 다른 위젯이 `widgets.getWidgetsInCurrentWorkflow<T>(typeId)`로 현재 워크플로우의 같은 타입 위젯 목록과 각 `api`를 받는다
   (`widgetApiWidgets/getWidgetsInCurrentWorkflow.ts`). 셸프 위젯과 다른 워크플로우의 위젯은 결과에서 빠진다.
 - 위젯 사이의 사용처: Web Query의 Webpages 모드가 Webpage 위젯의 `WebpageExposedApi { openUrl, getUrl }`을 쓴다 [upstream].
-- AI 작업도 `exposedApi`를 쓴다 (아래 "AI 작업") [fork #99].
-
-#### AI 작업 [fork #99]
-
-- 선언: `WidgetType.aiActions`의 각 `WidgetAiAction` (`name`, `kind`, `properties`, `parse`, `describe(input, widgetName, settings)`, `run({api, settings}, input)`)이
-  앱 작업 `<위젯 타입 id>.<name>`이 된다. 입력에 `widgetId`가 자동으로 붙는다 (`src/renderer/application/useCases/ai/actions/widgetTypeActions.ts`).
-- 실행 경로: 마운트된 위젯이 `exposeApi`로 내보낸 함수를 부른다. 위젯 자신의 메모리 상태와 저장 경로를 그대로 쓰므로 외부 저장소 쓰기와 경합이 없다.
-  `exposedApi`가 비어 있으면 (Memory Saver로 내린 워크플로우) `not_ready`를 돌려주고, 에이전트는 `workflow.switch`로 올린 뒤 다시 시도한다.
-- 내보내는 객체는 ref만 닫고, 언마운트 때 `exposeApi({})`로 비운다 (pitfalls.md "전역 상태에 보관한 위젯 API의 DOM 누수"). 버튼 하나와 같은 동작은
-  `useExposedAiFunction` (`src/renderer/widgets/aiTrigger.ts`)을 쓴다. 이 훅은 `exposeApi`를 통째로 바꾸므로 위젯 하나에 한 번만 쓴다.
-- 확인 문구는 실행될 내용을 그대로 보인다: 열 링크, 실행할 명령줄과 폴더 (`describe`가 위젯 설정을 받는다).
-
-| 위젯 | 작업 | 내보내는 API |
-|------|------|--------------|
-| To-Do List | `getItems`, `addItem`, `setDone`, `editItem`, `deleteItem` | `{ todo: { get, set } }` (scope store와 debounce 저장) |
-| Note | `getText`, `setText`, `appendText` | `{ note: { get, set } }`. 사용자가 입력 중이면 `set`이 false |
-| Webpage | `navigate` (http/https만) | 기존 `{ openUrl, getUrl }` |
-| Link Opener, File Opener, Commander | `openLinks`, `openFiles`, `runCommands` | 버튼과 같은 함수 |
-| Web Query | `query { text, entry? }` | `{ query(text, entryIndex) }`. 폼 제출과 같은 `runQuery`, 기록에도 남는다 |
-| Timer | `control { command: start, pause, resume, reset }` | `{ control }`. 화면에 없는 버튼은 false |
-
-AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget.updateSettings`로 설정만 바꾼다.
 
 #### minSize와 기본 크기
 
@@ -460,7 +437,7 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 - **placeholder**: 내장 엔진은 `placeholder` (설정의 Placeholder 칸, 칸의 안내 문구는 `Placeholder (default: <자동 문구>)`, 비면 `enginePlaceholder`의 "Search Google" 같은 자동 문구), Custom Engine과
   Webpages 모드는 `descr` (Description 칸) [fork #118]. 내장 엔진 항목에 남은 옛 `descr`는 `normalizeEntry`가 지운다. 그래서 `descr`를 재사용하지
   않고 필드를 나눴다. 내장 엔진에서 Custom이나 Webpages 모드로 바꾸면 `placeholder`가 `descr`로 옮겨 간다. `computeEntry`의 `label`은 사용자 placeholder 옆에 엔진 이름을 붙인 값으로,
-  검색창의 `aria-label`과 AI `query` 확인 문구가 쓴다.
+  검색창의 `aria-label`이 쓴다.
 - **치환**: 자리표시자는 `QUERY`. 입력어는 `encodeURIComponent` 후 엔진 URL에 들어간다. 항목의 `query` 템플릿에도 `QUERY`를 쓸 수 있다.
 - **모드별 동작**: Browser 모드는 `shell.openExternalUrl`. Webpages 모드는 현재 워크플로우의 Webpage 위젯마다 `getUrl()`(그 위젯의 시작 URL)에서
   `QUERY`를 치환하고, 결과가 달라진 위젯만 `openUrl`로 이동시킨다 [upstream].

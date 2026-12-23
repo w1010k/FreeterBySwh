@@ -217,17 +217,6 @@ describe('<ApplicationSettings />', () => {
       })
     })
 
-    it('turns "AI actions: always allow" on (off by default)', async () => {
-      const appConfig = fixtureAppConfig({});
-      const {updateApplicationSettingsUseCase} = await setup(fixtureAppState({
-        ui: { modalScreens: fixtureModalScreens({ data: fixtureModalScreensData({ applicationSettings: fixtureApplicationSettings({ appConfig }) }) }) }
-      }));
-      const select = screen.getByRole('combobox', {name: /^AI Actions: Always Allow$/i});
-      expect(select).toHaveValue('0');
-      await userEvent.selectOptions(select, 'On');
-      expect(updateApplicationSettingsUseCase).toHaveBeenCalledWith({...appConfig, aiAlwaysAllow: true});
-    })
-
     it('turns "Merge Top Bar" on for a top workflow bar (off by default)', async () => {
       const appConfig = fixtureAppConfig({workflowBarPos: 'top'});
       const {updateApplicationSettingsUseCase} = await setup(fixtureAppState({
@@ -244,7 +233,7 @@ describe('<ApplicationSettings />', () => {
       await setup(fixtureAppState({
         ui: { modalScreens: fixtureModalScreens({ data: fixtureModalScreensData({ applicationSettings: fixtureApplicationSettings({ appConfig }) }) }) }
       }));
-      expect(screen.getAllByRole('heading', {level: 3}).map(h => h.textContent)).toEqual(['Appearance', 'General', 'Privacy & AI']);
+      expect(screen.getAllByRole('heading', {level: 3}).map(h => h.textContent)).toEqual(['Appearance', 'General', 'Privacy']);
       expect(screen.getByRole('region', {name: 'General'})).toContainElement(screen.getByRole('combobox', {name: /^Hotkey Combination$/i}));
       expect(screen.getByRole('combobox', {name: /^Hotkey Combination$/i}))
         .toHaveAccessibleDescription('Hotkey enables you to bring AceDeck to the front of the screen by pressing the specified key combination.');

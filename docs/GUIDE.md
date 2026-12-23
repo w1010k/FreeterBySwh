@@ -212,19 +212,6 @@ Markdown Editor, Pomodoro, Stopwatch, AI Chat, Spreadsheet, File Explorer는 제
 - **To-Do List**는 설정 없이도 같은 프로젝트 안에서 자동으로 동기화됩니다.
 - **Webpage 번역**: 액션 바의 번역 버튼("文A" 아이콘, 또는 오른쪽 클릭 → **Translate to Korean**)을 누르면 페이지 글자가 그 자리에서 한국어로 바뀝니다. 크롬 번역처럼 Google 번역을 쓰고, 나중에 나타나는 글자도 번역합니다. 번역 중에는 버튼이 눌린 모양으로 보입니다. 버튼을 다시 누르거나 오른쪽 클릭 → **Show original**을 누르면 원문으로 돌아갑니다. 같은 주소(도메인) 안에서는 다른 페이지로 가도 번역이 이어지고, 다른 도메인으로 가면 꺼집니다. `www.`가 붙거나 하위 도메인이 바뀌어도 다른 도메인으로 봅니다. 번역하는 글자는 Google 서버로 가니, 사내 문서에서는 이 점을 알고 쓰세요.
 
-### AI 에이전트로 AceDeck 다루기
-
-PC에 설치한 Claude Code나 Codex 같은 AI 에이전트가 실행 중인 AceDeck의 프로젝트, 워크플로우, 위젯을 다룰 수 있습니다. AceDeck을 켜 둔 상태에서 씁니다.
-
-- **명령 위치**: `<설치 폴더>\resources\bin\acedeck.cmd` (Linux는 `resources/bin/acedeck`). 옛 이름 `freeter`도 같은 폴더에 있고 똑같이 동작합니다. 자주 쓰면 이 폴더를 PATH에 추가하세요.
-- **주요 명령**: `acedeck actions`는 할 수 있는 작업 목록, `acedeck run app.describe`는 현재 구조입니다. 입력이 필요한 작업은 JSON을 UTF-8 파일에 저장한 뒤 `acedeck run workflow.create --input-file input.json`처럼 실행합니다. PowerShell과 cmd는 명령줄 인자의 따옴표를 지우므로 `--input '<JSON>'`은 bash 같은 셸에서만 씁니다. 에이전트에게는 `acedeck guide`의 출력을 읽게 하면 됩니다.
-- **MCP 연결**: Claude Code는 MCP 설정에 `"command": "<경로>\\acedeck.cmd", "args": ["mcp"]`를 넣습니다. Codex는 `-c mcp_servers.acedeck.command=...`와 함께 `-c mcp_servers.acedeck.default_tools_approval_mode="approve"`가 필요합니다 (Codex는 기본으로 MCP 도구 호출을 막습니다).
-- **확인 상자**: 무언가를 바꾸는 작업은 AceDeck이 "An AI agent ... wants to: ..." 상자를 띄웁니다. **Allow**를 눌러야 실행되고, 2분 안에 답하지 않으면 거절됩니다.
-- **항상 허용**: 앱 설정의 **AI Actions: Always Allow**를 켜면 확인 상자 없이 실행됩니다. 단, PC에서 프로그램이나 명령을 실행할 수 있는 작업 (Commander, File Opener, Terminal, Link Opener, Web Query와 그 설정 변경·추가, 다운로드 폴더 변경, Webpage 이동과 주소·user agent·세션·스크립트·CSS 변경, 다른 컴퓨터를 가리키는 경로)은 계속 묻습니다. AI가 읽은 노트나 웹 페이지의 글이 AI를 엉뚱하게 움직일 수 있으니, 그 위험을 받아들일 때만 켜세요.
-- **보내는 데이터**: 에이전트가 읽은 내용 (프로젝트·워크플로우·위젯 이름, 그리고 에이전트가 읽은 Note 본문, To-Do 항목)은 그 에이전트의 회사 (Anthropic, OpenAI 등)로 전송됩니다.
-- **앱 안에서 쓰기**: **Terminal** 위젯 안에서는 (설치본에서) `acedeck` 명령이 PATH에 들어 있으므로, 그 안에서 실행한 Claude Code·Codex에게 `acedeck guide`를 읽게 하면 됩니다.
-- **확인이 거절되는 경우**: 설정 창이 열려 있을 때, 확인 상자에 다 보일 수 없을 만큼 긴 변경일 때, 확인을 기다리는 사이 실행될 내용이 바뀌었을 때는 쓰기가 실행되지 않습니다.
-
 ---
 
 ## 6. 데이터 보관·백업 / FAQ

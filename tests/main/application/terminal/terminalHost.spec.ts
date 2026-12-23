@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { createTerminalHost, prependPath, PtyProcess, TerminalMirror } from '@/application/terminal/terminalHost';
+import { createTerminalHost, PtyProcess, TerminalMirror } from '@/application/terminal/terminalHost';
 
 class FakePty implements PtyProcess {
   written: string[] = [];
@@ -80,7 +80,7 @@ function setup() {
     spawnPty,
     defaultShell,
     defaultCwd: 'C:/Users/me',
-    env: { PATH: 'P', FREETER_AI_ORIGIN: 'terminal' },
+    env: { PATH: 'P', OTHER: '1' },
     emitData: (id, d, seq) => {
       data.push([id, d]);
       seqs.push(seq);
@@ -113,7 +113,7 @@ describe('createTerminalHost', () => {
   it('starts the default shell with the given size, folder and env, then runs the start command', () => {
     const { host, ptys, spawnPty } = setup();
     expect(host.create({ cols: 100, rows: 30, cwd: 'C:/w', command: 'claude' })).toEqual({ ok: true, terminalId: 't1' });
-    expect(spawnPty).toHaveBeenCalledWith('powershell.exe', { cwd: 'C:/w', cols: 100, rows: 30, env: { PATH: 'P', FREETER_AI_ORIGIN: 'terminal' } });
+    expect(spawnPty).toHaveBeenCalledWith('powershell.exe', { cwd: 'C:/w', cols: 100, rows: 30, env: { PATH: 'P', OTHER: '1' } });
     expect(ptys[0].written).toEqual(['claude\r']);
   });
 
@@ -240,13 +240,5 @@ describe('createTerminalHost', () => {
     host.create({ cols: 80, rows: 24 });
     host.killAll();
     expect(ptys.map(p => p.killed)).toEqual([true, true]);
-  });
-});
-
-describe('prependPath', () => {
-  it('keeps one PATH entry whatever its case (Windows names it Path), with the folder first', () => {
-    expect(prependPath({ Path: 'C:\\w', Other: '1' }, 'C:\\bin', ';')).toEqual({ PATH: 'C:\\bin;C:\\w', Other: '1' });
-    expect(prependPath({ PATH: '/usr/bin' }, '/opt/bin', ':')).toEqual({ PATH: '/opt/bin:/usr/bin' });
-    expect(prependPath({}, '/opt/bin', ':')).toEqual({ PATH: '/opt/bin' });
   });
 });

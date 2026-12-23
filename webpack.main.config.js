@@ -18,7 +18,6 @@ module.exports = {
   devtool: isProd ? undefined : 'source-map',
   entry: {
     main: path.join(__dirname, 'src', 'main', 'index.ts'),
-    cli: path.join(__dirname, 'src', 'main', 'cli', 'index.ts'),
   },
   output: {
     path: path.join(__dirname, 'build'),

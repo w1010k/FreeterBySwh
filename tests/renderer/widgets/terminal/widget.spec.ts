@@ -11,7 +11,6 @@ import { setupWidgetSut } from '@tests/widgets/setupSut';
 import { ActionBarItems } from '@/widgets/appModules';
 import { WidgetHeaderTabs } from '@/base/widgetApi';
 import terminalType from '@/widgets/terminal';
-import { markRevealedByAi, resetAiActivity } from '@/base/ai/aiActivity';
 import { builtinActionsAfterCustom, builtinActionsBeforeCustom } from '@/widgets/terminal/actions';
 
 const terms: FakeTerminal[] = [];
@@ -144,7 +143,6 @@ beforeEach(() => {
   terms.length = 0;
   linkClicks.length = 0;
   resetTerminalSessions();
-  resetAiActivity();
 });
 
 describe('Terminal widget', () => {
@@ -309,52 +307,6 @@ describe('Terminal widget', () => {
     } finally {
       (globalThis as { ResizeObserver?: unknown }).ResizeObserver = original;
     }
-  });
-
-  it('does not start a shell by itself when an AI write without the confirm box showed it', async () => {
-    const { pty } = setupPty();
-    markRevealedByAi(['WIDGET-ID']);
-    let items: ActionBarItems = [];
-    setupWidgetSut(terminalType, settings({ startCommand: 'claude' }), { mockWidgetApi: { pty, updateActionBar: (i: ActionBarItems) => { items = i; } } });
-    await waitFor(() => expect(terms[0].written.join('')).toContain('Restart Shell'));
-    expect(pty.create).not.toHaveBeenCalled();
-    await waitFor(() => expect(items.find(i => i.id === 'RESTART')).toBeDefined());
-    await act(async () => { items.find(i => i.id === 'RESTART')?.doAction(); });
-    await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(pty.onData).toHaveBeenCalledWith('T1', expect.any(Function)));
-    expect(pty.kill).not.toHaveBeenCalledWith('T1');
-  });
-
-  it('keeps waiting through a second mount of the view (until the user starts the shell)', async () => {
-    const { pty } = setupPty();
-    markRevealedByAi(['W1']);
-    const first = setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
-    await waitFor(() => expect(terms[0].written.join('')).toContain('Restart Shell'));
-    first.comp.unmount();
-    setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
-    await waitFor(() => expect(terms[1].written.join('')).toContain('Restart Shell'));
-    expect(pty.create).not.toHaveBeenCalled();
-  });
-
-  it('starts its shell as usual when an AI write showed other widgets only', async () => {
-    const { pty } = setupPty();
-    markRevealedByAi(['SOME-OTHER-WIDGET']);
-    setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty } });
-    await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(1));
-  });
-
-  it('a mark on a Terminal whose shell runs is used up, so a later Restart Shell starts at once', async () => {
-    const { pty } = setupPty();
-    let items: ActionBarItems = [];
-    const first = setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
-    await waitFor(() => expect(pty.onData).toHaveBeenCalled());
-    first.comp.unmount();
-    markRevealedByAi(['W1']);
-    pty.buffer.mockResolvedValueOnce({ screen: 'earlier', seq: 0 });
-    setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty, updateActionBar: (i: ActionBarItems) => { items = i; } }, widgetId: 'W1' });
-    await waitFor(() => expect(items.find(i => i.id === 'RESTART')).toBeDefined());
-    await act(async () => { items.find(i => i.id === 'RESTART')?.doAction(); });
-    await waitFor(() => expect(pty.create).toHaveBeenCalledTimes(2));
   });
 
   it('shows the exit code when the shell ends', async () => {

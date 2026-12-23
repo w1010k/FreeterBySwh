@@ -9,7 +9,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
 import { fixtureEntry, fixtureSettings1 } from './fixtures';
 import { WebpageExposedApi } from '@/widgets/interfaces';
-import { WidgetApi, WidgetApiWidget, WidgetContextMenuFactory } from '@/widgets/appModules';
+import { WidgetApiWidget, WidgetContextMenuFactory } from '@/widgets/appModules';
 import { labelClearHistory } from '@/widgets/web-query/contextMenu';
 
 function setupSut(settings: Settings, optional?: SetupWidgetSutOptional) {
@@ -123,30 +123,6 @@ describe('Web Query Widget', () => {
       setupSut(fixtureSettings1(SettingsMode.Browser, { engine: 'goog', query: '' }));
 
       expect(screen.getByRole('combobox')).toHaveProperty('placeholder', 'Search Google');
-    })
-
-    it('exposes query(text, entryIndex) for AI actions, running the same query as the form', () => {
-      const exposeApi = jest.fn();
-      const openExternalUrl = jest.fn();
-      setupSut(fixtureSettings1(SettingsMode.Browser, { engine: 'goog', query: 'query QUERY' }), { mockWidgetApi: { exposeApi, shell: { openExternalUrl } } });
-      const api = exposeApi.mock.calls.at(-1)?.[0] as { query(text: string, entryIndex: number): string };
-      expect(api.query('some query', 0)).toBe('ok');
-      expect(openExternalUrl).toHaveBeenCalledWith('https://www.google.com/search?q=query%20some%20query');
-      expect(api.query('x', 5)).toBe('not_configured');
-    })
-
-    it('AI query in Webpages mode runs only when the widget is in the workflow on screen', () => {
-      const exposeApi = jest.fn();
-      const openUrl = jest.fn();
-      const getWidgetsInCurrentWorkflow = jest.fn((type: string) => (type === 'webpage'
-        ? [{ id: 'WP', name: '', api: { getUrl: () => 'https://s.test/?q=QUERY', openUrl } }]
-        : []));
-      setupSut(fixtureSettings1(SettingsMode.Webpages, { query: '' }), {
-        mockWidgetApi: { exposeApi, widgets: { getWidgetsInCurrentWorkflow: getWidgetsInCurrentWorkflow as unknown as WidgetApi['widgets']['getWidgetsInCurrentWorkflow'] } }
-      });
-      const api = exposeApi.mock.calls.at(-1)?.[0] as { query(text: string, entryIndex: number): string };
-      expect(api.query('cats', 0)).toBe('not_current');
-      expect(openUrl).not.toHaveBeenCalled();
     })
 
     it('should call openExternalUrl with right args on ENTER keypress in the text input', async () => {

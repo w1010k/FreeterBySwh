@@ -12,7 +12,6 @@ import { createContextMenuFactory, textAreaContextId } from '@/widgets/note/cont
 import { createActionBarItems } from '@/widgets/note/actionBar';
 import { Editor } from 'tiny-markdown-editor';
 import { useSharedDataChangedEffect } from '@/widgets/sharedDataSync';
-import { NoteAiApi } from '@/widgets/note/aiActions';
 
 const keyNote = 'note';
 const noteWidgetType = 'note';
@@ -50,7 +49,7 @@ function limitUndoHistory(editor: Editor, length: number) {
 }
 
 function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
-  const {updateActionBar, setContextMenuFactory, dataStorage, exposeApi} = widgetApi;
+  const {updateActionBar, setContextMenuFactory, dataStorage} = widgetApi;
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const loadedNote = useRef('');
   const loadVersion = useRef(0);
@@ -164,31 +163,6 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     },
     loadNote
   );
-
-  const aiSetRef = useRef<(text: string, allowedByUser?: boolean) => boolean>(() => false);
-  useEffect(() => {
-    aiSetRef.current = (text, allowedByUser) => {
-      if (isEditing() && document.hasFocus() && !allowedByUser) {
-        return false;
-      }
-      if (editorRef.current) {
-        editorRef.current.setContent(text);
-      } else if (textAreaRef.current) {
-        textAreaRef.current.value = text;
-      }
-      updNote(text);
-      saveNote.flush();
-      return true;
-    };
-  }, [isEditing, updNote, saveNote]);
-  useEffect(() => {
-    if (!isLoaded) {
-      return undefined;
-    }
-    const note: NoteAiApi = { get: () => loadedNote.current, set: (text, allowedByUser) => aiSetRef.current(text, allowedByUser) };
-    exposeApi({ note });
-    return () => exposeApi({});
-  }, [exposeApi, isLoaded]);
 
   useEffect(() => {
     const textarea = textAreaRef.current;

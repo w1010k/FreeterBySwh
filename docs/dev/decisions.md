@@ -453,7 +453,7 @@
 
 #### D86. 제품 이름은 AceDeck, 보이는 이름만 바꾸고 식별자와 데이터는 그대로
 
-- 상태: 유효
+- 상태: 유효 (CLI, MCP 서버, `FREETER_AI_*`, pipe에 관한 부분은 D92에서 없어짐)
 - 출처: `[fork #112]`
 - 결정: 제품 이름을 Freeter-SWH에서 AceDeck으로 바꾼다. 바꾸는 것은 화면 문구, productName, `package.json` `name`, 설치 파일과 실행 파일 이름, CLI 명령
   (`acedeck`), MCP 서버 이름 (`serverInfo.name`), 사용 기록 내보내기의 `manifest.app`과 파일 이름, 문서다. 그대로 두는 것은 `appId` (`io.freeter.app.swh`), 데이터 폴더 (`freeter-swh`, `freeter-data`), CSS 변수 `--freeter-*`, IPC
@@ -477,14 +477,14 @@
 
 #### D38. 격자 32×16과 무마이그레이션
 
-- 상태: 대체됨 (격자 칸 수와 `minSize`는 #121에서 16×8로 되돌림. 가로 클램프, 세로 무제한, 여백 4px은 유효)
+- 상태: 대체됨 (격자 칸 수와 `minSize`는 D91, #121에서 16×8로 되돌림. 가로 클램프, 세로 무제한, 여백 4px은 유효)
 - 출처: `[fork #34]`
 - 결정: 격자를 16×8에서 32×16으로 바꾸고 위젯 `minSize`를 2배로 맞춘다. 저장 좌표는 변환하지 않는다. 가로만 격자 안으로 클램프하고 세로는 무제한으로 둔다. 여백은 6px에서 4px로 줄인다.
 - 이유: 반 칸 단위의 정밀한 배치. 세로는 worktable 세로 스크롤과 collision-stacking에 의존한다.
 - 버린 대안: 기존 좌표에 2를 곱하는 무손실 마이그레이션 (사용자 요청으로 적용하지 않음, 기존 레이아웃은 수동 재조정 전제).
 - 근거: CHANGES #34, `src/renderer/base/widgetLayout.ts`
 
-#### D38-1. 격자를 원본 16×8로 되돌림
+#### D91. 격자를 원본 16×8로 되돌림
 
 - 상태: 유효
 - 출처: `[fork #121]`
@@ -596,7 +596,7 @@
 - 상태: 유효
 - 출처: `[fork #118]`
 - 결정: 내장 엔진 항목의 사용자 placeholder는 새 필드 `QueryEntry.placeholder`에 둔다. 비면 `enginePlaceholder`의 자동 문구를 쓴다. Custom Engine과 Webpages 모드는
-  계속 `descr`를 쓰고 `placeholder`는 빈 값이다. 내장 엔진에서 Custom이나 Webpages 모드로 바꾸면 `placeholder`를 `descr`로 옮긴다. AI `query`의 확인 문구와 검색창의 `aria-label`은 사용자
+  계속 `descr`를 쓰고 `placeholder`는 빈 값이다. 내장 엔진에서 Custom이나 Webpages 모드로 바꾸면 `placeholder`를 `descr`로 옮긴다. 검색창의 `aria-label`은 사용자
   placeholder 옆에 엔진 이름을 붙인다.
 - 이유: 저장된 내장 엔진 항목에 오래된 `descr`가 남아 있을 수 있다 (pitfalls: Web Query 내장 엔진의 오래된 descr). placeholder는 아무 글이나 될 수 있어, 확인 문구만으로는
   검색어가 어느 사이트로 가는지 알 수 없다.
@@ -757,6 +757,16 @@
 - 이유: 사용자 요청으로 기능을 제거한다 (2026-12-18). 쓰는 곳이 없는 IPC 채널을 남기지 않는다. 채널은 앱 내부 전용이라 두 단계 제거가 필요 없다.
 - 근거: CHANGES #120, `src/renderer/widgets/index.ts`, `src/main/controllers/fs.ts`
 
+#### D92. AI 제어 통로 제거
+
+- 상태: 유효
+- 출처: `[fork #122]`
+- 결정: 외부 에이전트용 통로 (제어 서버, `acedeck`·`freeter` CLI, MCP 서버, AI 작업, 확인 상자, "AI Actions: Always Allow" 설정)를 모두 제거한다. D70~D73, D77은 폐기한다. Terminal 위젯, Web Query의 AI 검색 엔진, 사용 기록 내보내기의 프롬프트 예시는 이 통로를 쓰지 않으므로 유지한다.
+- 이유: 사용자가 실제로 쓰지 않는다 (2026-12-23). 모든 버튼 위젯과 Note, To-Do List가 이 통로만을 위한 함수를 노출하고 있어 유지 비용이 있었다. 통로가 없으면 밖에서 앱을 조작할 길도 없다.
+- 버린 대안: 설정으로 끄기 (코드와 검사 대상이 그대로 남음).
+- 받아들인 것: 저장된 앱 설정의 `aiAlwaysAllow` 값과 데이터 폴더의 `ai` 폴더는 지우지 않는다. 읽는 코드가 없어 영향이 없다. CLI나 MCP를 등록해 둔 에이전트 설정은 사용자가 지운다.
+- 근거: CHANGES #122
+
 #### D69. 저장 실패 전파와 제한 재시도
 
 - 상태: 유효
@@ -769,16 +779,16 @@
 
 #### D70. AI 제어 통로: 로컬 pipe + CLI + MCP
 
-- 상태: 유효
+- 상태: 폐기 (2026-12-23, D92). 아래는 기록이다.
 - 출처: `[fork #99]`
 - 결정: 외부 에이전트는 실행 중인 앱의 로컬 pipe (Windows named pipe, Linux 소켓)로 Freeter를 다룬다. 통로는 `acedeck` CLI와 `acedeck mcp` (옛 이름 `freeter`도 동작, D86) 두 개이고 같은 작업 목록을 쓴다. CLI는 Freeter 실행 파일을 `ELECTRON_RUN_AS_NODE=1`로 띄워 실행하고, MCP는 SDK 없이 직접 구현한다. 접근 통제는 실행마다 바뀌는 토큰 (`ai/endpoint.json`)이다.
 - 이유: CLI는 셸 명령을 쓸 수 있는 모든 에이전트와 사람이 쓴다. MCP는 도구 목록이 정해져 있다. Claude Code의 MCP 서버는 턴마다 새 프로세스라 상태를 가질 수 없어 실행 중인 앱에 중계해야 한다. 새 런타임이나 의존성이 필요 없다.
 - 버린 대안: 루프백 HTTP 서버 (포트가 열리고 DNS rebinding 방어가 필요), `@modelcontextprotocol/sdk` (지금 쓰는 메서드 4개에 비해 큼), 에이전트별 권한 장치 (`--permission-prompt-tool`은 Claude 전용).
-- 근거: `docs/specs/2026-11-07-ai-infra-design.md`, `src/main/infra/aiControlServer/`, `src/main/cli/`
+- 근거: `src/main/infra/aiControlServer/`, `src/main/cli/`
 
 #### D71. AI 작업은 renderer에서 sub use case로 실행
 
-- 상태: 유효
+- 상태: 폐기 (2026-12-23, D92). 아래는 기록이다.
 - 출처: `[fork #99]`
 - 결정: main은 요청을 renderer로 넘기고, renderer의 `AiAction` 목록이 기존 sub use case를 조합해 실행한다. 기존 삭제 use case (`deleteWorkflow`, `deleteWidget`)는 쓰지 않는다.
 - 이유: 앱 상태 store와 use case가 renderer에 있다. main에 같은 로직을 두면 상태가 둘로 갈라진다. 기존 삭제 use case는 자체 확인 상자를 띄워 확인이 두 번 뜬다.
@@ -786,7 +796,7 @@
 
 #### D73. 위젯 AI 작업은 마운트된 위젯의 exposeApi로 실행
 
-- 상태: 유효
+- 상태: 폐기 (2026-12-23, D92). 아래는 기록이다.
 - 출처: `[fork #99]`
 - 결정: 위젯 내용·동작 작업은 `WidgetType.aiActions`로 선언하고, 마운트된 위젯이 `exposeApi`로 내보낸 함수를 통해 실행한다. 위젯이 내려가 있으면 `not_ready`.
 - 이유: To-Do List는 프로젝트 scope의 모듈 store와 debounce 저장을, Note는 캡처한 writer와 공유 키 동기화를 쓴다. 저장소에 직접 쓰면 위젯 메모리 상태가 덮어쓰거나 경합한다. 위젯 자신의 경로를 쓰면 화면, 저장, 실행 취소가 모두 사용자 편집과 같다.
@@ -826,7 +836,7 @@
 
 #### D77. "AI 작업 항상 허용"은 명령 실행 위젯을 빼고
 
-- 상태: 유효
+- 상태: 폐기 (2026-12-23, D92). 아래는 기록이다.
 - 출처: `[fork #100]`
 - 결정: 앱 설정 `aiAlwaysAllow` (기본 false)를 켜면 AI 쓰기 작업이 확인 없이 실행된다. `AiAction.alwaysConfirm`이 참인 작업은 계속 묻는다: `WidgetType.runsPrograms` 위젯 (Commander, File Opener, Terminal, 더블클릭으로 항목을 여는 File Explorer, 그리고 URL을 그대로 OS에 넘기는 Link Opener, Web Query)의 위젯 작업과 `widget.updateSettings`, 그리고 입력에 다른 컴퓨터를 가리키는 값 (UNC, `file:`; `runAiRequest`의 `pointsToAnotherComputer`)이 있는 모든 쓰기, 다운로드 폴더를 바꾸는 `app.updateSettings` (다운로드는 묻지 않고 그 폴더에 저장된다), `WidgetType.confirmSettings` (Webpage `injectedJS`, `injectedCSS`, `customActions`, `url`, `tabs`, `userAgent`, `sessionScope`, `sessionPersist`)를 바꾸는 `widget.updateSettings`, `runsPrograms` 위젯을 추가하는 `widget.add`. 확인 없이 실행된 쓰기가 새로 보이게 한 위젯은 (`runAiRequest`가 쓰기 전후로 화면의 위젯: 셸프와 활성 워크플로를 비교) 표시되고, 그중 Terminal은 처음에 셸을 스스로 시작하지 않는다 (`base/ai/aiActivity.ts`; Restart Shell로 시작). 작업마다 Terminal 확인을 넣던 방식은 새 작업마다 빠뜨릴 수 있어 버렸다. 확인 없이 실행하기 전에는 그 요청이 아직 유효한지 main에 묻는다 (`ai-alive`). 이 설정은 요청 출처 (Terminal, CLI, MCP)와 관계없이 같다.
 - 이유: 확인 상자의 반복이 큰 불편이었다. 반면 AI는 노트·페이지 글을 읽으므로 그 글이 AI를 조종할 수 있다 (프롬프트 인젝션). Freeter 안의 변경은 데이터 손실로 끝나지만, 명령 실행은 PC 전체가 피해를 입는다.
@@ -867,7 +877,7 @@
 
 #### D72. AI 쓰기 확인은 main의 OS 메시지 상자
 
-- 상태: 유효
+- 상태: 폐기 (2026-12-23, D92). 아래는 기록이다.
 - 출처: `[fork #99]`
 - 결정: 쓰기 작업 전 main이 `dialog.showMessageBox`에 `signal`을 넘겨 확인을 받는다. 확인 요청이 도착한 때부터 120초가 지나면 abort로 상자를 닫고 거절한다. 확인은 차례로 하나씩 띄우고, 앞 상자를 기다리는 동안 시간이 다 된 요청은 상자를 띄우지 않고 거절한다. 문구는 앱 UI와 같은 영어다.
 - 이유: 시간 제한 뒤 상자가 실제로 닫혀야 늦은 Allow가 실행되지 않는다. renderer에서 시간 제한을 걸면 상자가 화면에 남는다. 확인 위치가 Freeter 하나라 CLI, MCP, Claude, Codex가 모두 같은 확인을 거친다.

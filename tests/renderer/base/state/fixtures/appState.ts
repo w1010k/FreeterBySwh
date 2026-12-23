@@ -33,7 +33,6 @@ const appState: AppState = {
       workflowBarWidth: 200,
       mergeTopBar: false,
       mergedTopBarSide: 'right',
-      aiAlwaysAllow: false,
       telemetry: {
         enabled: false,
         idleTimeoutMs: 300000

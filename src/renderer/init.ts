@@ -173,18 +173,8 @@ import { createSetExposedApiUseCase } from '@/application/useCases/widget/setExp
 import { createSetWidgetDynamicTitleUseCase } from '@/application/useCases/widget/setWidgetDynamicTitle';
 import { electronIpcRenderer } from '@/infra/mainApi/mainApi';
 import {
-  ipcAiActionRequestChannel,
   ipcSwitchWorkflowByOffsetChannel
 } from '@common/ipc/channels';
-import { createAiControlProvider } from '@/infra/aiControlProvider/aiControlProvider';
-import { createRunAiRequestUseCase } from '@/application/useCases/ai/runAiRequest';
-import { AiAction } from '@/base/ai/aiAction';
-import { createAppAiActions } from '@/application/useCases/ai/actions/appActions';
-import { createWidgetAiActions } from '@/application/useCases/ai/actions/widgetActions';
-import { createProjectAiActions } from '@/application/useCases/ai/actions/projectActions';
-import { createSettingsAiActions } from '@/application/useCases/ai/actions/settingsActions';
-import { createWidgetTypeAiActions } from '@/application/useCases/ai/actions/widgetTypeActions';
-import { AiRpcRequest } from '@common/ai/protocol';
 import { startWidgetEventRelay } from '@/infra/widgetEventRelay/widgetEventRelay';
 import { startTelemetry } from '@/application/telemetry/startTelemetry';
 import { createTelemetryCollector } from '@/application/telemetry/telemetryCollector';
@@ -609,19 +599,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const setExposedApiUseCase = createSetExposedApiUseCase(deps);
   const setWidgetDynamicTitleUseCase = createSetWidgetDynamicTitleUseCase(deps);
 
-  const aiControlProvider = createAiControlProvider();
-  const aiActions: AiAction[] = [
-    ...createAppAiActions({ appStore: store.appStore, createWorkflowSubCase, deactivateWorkflowUseCase, renameWorkflowUseCase }),
-    ...createWidgetAiActions({ appStore: store.appStore, createWidgetSubCase, addItemToWidgetLayoutSubCase }),
-    ...createProjectAiActions({ appStore: store.appStore, idGenerator: uuidv4IdGenerator, createWorkflowSubCase, deactivateWorkflowUseCase }),
-    ...createSettingsAiActions({ appStore: store.appStore }),
-    ...createWidgetTypeAiActions({ appStore: store.appStore, widgetTypes: registry.getWidgetTypes() }),
-  ];
-  const runAiRequestUseCase = createRunAiRequestUseCase({ actions: aiActions, aiControl: aiControlProvider, appStore: store.appStore });
-
   return {
-    aiControlProvider,
-    runAiRequestUseCase,
     dragWidgetFromWorktableLayoutUseCase,
     dragOverWorktableLayoutUseCase,
     dropOnWorktableLayoutUseCase,
@@ -922,14 +900,6 @@ export async function init() {
   });
 
   startWidgetEventRelay();
-
-  const { runAiRequestUseCase, aiControlProvider } = useCases;
-  electronIpcRenderer.on(ipcAiActionRequestChannel, (reqId, req) => {
-    if (typeof reqId === 'number' && typeof req === 'object' && req !== null) {
-      runAiRequestUseCase(req as AiRpcRequest, reqId).then(res => aiControlProvider.respond(reqId, res)).catch(err => console.error('AI request failed', err));
-    }
-  });
-  aiControlProvider.ready().catch(err => console.error('AI control unavailable', err));
 
   const stateHooks = createUiHooks(store, useCases);
   const { App } = createUI(stateHooks, useCases);

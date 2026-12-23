@@ -14,7 +14,6 @@ import { addItem, deleteItem, editItem, markComplete, markIncomplete } from '@/w
 import { ActiveItemEditorState, ToDoListItem, ToDoListState, maxTextLength, sanitizeLoadedToDoListState } from '@/widgets/to-do-list/state';
 import { focusItemInput, scrollToItemInput, selectAllInItemInput } from '@/widgets/to-do-list/dom';
 import { getOrCreateTodoListSaver, getTodoListState, setTodoListState, useTodoListState } from '@/widgets/to-do-list/todoStore';
-import { ToDoListAiApi } from '@/widgets/to-do-list/aiActions';
 
 const dataKey = 'todo';
 
@@ -99,7 +98,7 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
   const addItemTopInputRef = useRef<HTMLInputElement>(null);
   const addItemBottomInputRef = useRef<HTMLInputElement>(null);
   const editItemInputRef = useRef<HTMLInputElement>(null);
-  const {updateActionBar, setContextMenuFactory, dataStorage, exposeApi, confirm} = widgetApi;
+  const {updateActionBar, setContextMenuFactory, dataStorage, confirm} = widgetApi;
   const { state: toDoList, setState: setStoreToDoList } = useTodoListState(scope);
   const [activeItemEditorState, setActiveItemEditorState] = useState<ActiveItemEditorState>(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -153,22 +152,6 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
       markIncomplete(itemId, getToDoList, setToDoListAndSave);
     }
   }, [scope, settings.doneToBottom, getToDoList, setToDoListAndSave, widgetApi]);
-
-  const setForAiRef = useRef(setToDoListAndSave);
-  const setDoneForAiRef = useRef(setItemDone);
-  useEffect(() => {
-    setForAiRef.current = setToDoListAndSave;
-    setDoneForAiRef.current = setItemDone;
-  }, [setToDoListAndSave, setItemDone]);
-  useEffect(() => {
-    const todo: ToDoListAiApi = {
-      get: () => getTodoListState(scope),
-      set: (s) => setForAiRef.current(s),
-      setDone: (itemId, done) => setDoneForAiRef.current(itemId, done),
-    };
-    exposeApi({ todo });
-    return () => exposeApi({});
-  }, [exposeApi, scope]);
 
   useEffect(() => {
     const flush = () => saveData.flush();

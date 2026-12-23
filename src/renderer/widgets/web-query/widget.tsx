@@ -11,8 +11,6 @@ import { querySvg } from '@/widgets/web-query/icons';
 import { sanitizeUrl } from '@common/helpers/sanitizeUrl';
 import { WebpageExposedApi } from '@/widgets/interfaces';
 import { createContextMenuFactory } from '@/widgets/web-query/contextMenu';
-import { useExposedAiFunction } from '@/widgets/aiTrigger';
-import { WebQueryAiResult } from '@/widgets/web-query/aiActions';
 
 const queryPlaceholder = 'QUERY';
 const historyKey = 'history';
@@ -22,11 +20,11 @@ const replaceQueryPlaceholder = (strWithQuery: string, queryVal: string) => strW
 
 type WidgetApi = WidgetReactComponentProps<Settings>['widgetApi'];
 
-export function computeEntry(entry: QueryEntry, mode: SettingsMode) {
+function computeEntry(entry: QueryEntry, mode: SettingsMode) {
   let descr = '';
   /**
    * `descr`, plus the built-in engine's name when `descr` is the user's placeholder: that can be any text ("Company
-   * wiki"), so the accessible name and the AI confirm text still say where the query goes.
+   * wiki"), so the accessible name still says where the query goes.
    */
   let label = '';
   let urlTpl = '';
@@ -62,7 +60,6 @@ export function computeEntry(entry: QueryEntry, mode: SettingsMode) {
   return { descr, label, urlTpl, queryTpl, notConfigNotes };
 }
 
-/** Runs one query: the form's submit and the AI action both use it. */
 function runQuery(typedQuery: string, urlTpl: string, queryTpl: string, mode: SettingsMode, widgetApi: WidgetApi) {
   const finalQuery = queryTpl === '' ? typedQuery : replaceQueryPlaceholder(queryTpl, typedQuery);
   const queryForUrl = encodeURIComponent(finalQuery);
@@ -129,7 +126,7 @@ function QueryRow({ entry, mode, widgetApi, historyListId, onSubmitted }: QueryR
   );
 }
 
-function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
+function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { dataStorage, setContextMenuFactory } = widgetApi;
   const [history, setHistory] = useState<string[]>([]);
   const historyRef = useRef<string[]>([]);
@@ -162,21 +159,6 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
     setHistory(next);
     dataStorage.setJson(historyKey, next);
   }, [dataStorage]);
-
-  const queryForAi = useCallback((text: string, entryIndex: number): WebQueryAiResult => {
-    const entry = settings.entries[entryIndex];
-    const computed = entry && computeEntry(entry, settings.mode);
-    if (!computed || computed.notConfigNotes.length > 0) {
-      return 'not_configured';
-    }
-    if (settings.mode === SettingsMode.Webpages && !widgetApi.widgets.getWidgetsInCurrentWorkflow('web-query').some(w => w.id === id)) {
-      return 'not_current';
-    }
-    addToHistory(text);
-    runQuery(text, computed.urlTpl, computed.queryTpl, settings.mode, widgetApi);
-    return 'ok';
-  }, [id, settings, addToHistory, widgetApi]);
-  useExposedAiFunction(widgetApi.exposeApi, 'query', queryForAi);
 
   const clearHistory = useCallback(() => {
     if (!historyLoaded.current) {

@@ -11,10 +11,6 @@ module.exports = {
     filter: ['package.json']
   }],
   npmRebuild: false,
-  extraResources: [{
-    from: 'resources/bin',
-    to: 'bin'
-  }],
   win: {
     target: [
       {

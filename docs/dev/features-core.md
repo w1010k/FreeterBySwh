@@ -89,7 +89,6 @@
 | 채널 상수 (`src/common/ipc/channels.ts`) | 받는 쪽                                                | 출처      |
 |------------------------------------------|--------------------------------------------------------|-----------|
 | `ipcSwitchWorkflowByOffsetChannel`       | `init.ts` → `switchWorkflowByOffsetUseCase`            | fork #6   |
-| `ipcAiActionRequestChannel`              | `init.ts` → `runAiRequestUseCase`                      | fork      |
 | `ipcZoomWebpageChannel`                  | `widgetEventRelay.ts` → `WEBPAGE_ZOOM_EVENT`           | fork #24  |
 | `ipcGoHomeWebpageChannel`                | `widgetEventRelay.ts` → `WEBPAGE_GO_HOME_EVENT`        | fork #27  |
 | `ipcWebpageWindowBlockedChannel`         | `widgetEventRelay.ts` → `WEBPAGE_WINDOW_BLOCKED_EVENT` | fork #109 |
@@ -571,7 +570,7 @@
 | `mergedTopBarSide`                               | `'left'`                     | `workflowSwitcherViewModel`   | fork #111, #114 기본값  |
 | `telemetry.enabled`, `telemetry.idleTimeoutMs`   | `false`, `300000`            | `telemetryCollector`          | fork #62                |
 
-- 화면 배치 [fork #113]: 최대 760px 가운데 열, 구역 3개 (Appearance, General, Privacy & AI). 한 설정은 `Row` (왼쪽 이름과 설명, 오른쪽 260px 컨트롤 칸)이고, 설명은 늘 보이며 `aria-describedby`로 컨트롤에 이어진다. `wide`는 경로 입력칸처럼 컨트롤을 행 전체 폭에, `sub`는 부모 설정의 옵션을 들여 쓴다. 공통 `SettingBlock`은 쓰지 않는다 (다른 설정 화면은 그대로).
+- 화면 배치 [fork #113]: 최대 760px 가운데 열, 구역 3개 (Appearance, General, Privacy). 한 설정은 `Row` (왼쪽 이름과 설명, 오른쪽 260px 컨트롤 칸)이고, 설명은 늘 보이며 `aria-describedby`로 컨트롤에 이어진다. `wide`는 경로 입력칸처럼 컨트롤을 행 전체 폭에, `sub`는 부모 설정의 옵션을 들여 쓴다. 공통 `SettingBlock`은 쓰지 않는다 (다른 설정 화면은 그대로).
 - 모달 안의 변경은 초안에만 들어가고, OK (`saveApplicationSettingsUseCase`)에서 `ui.appConfig`로 반영된다. Cancel은 초안을 버린다.
 - 사이드 바 너비를 바꾸는 경로: 모달 입력칸 (초안, OK 때 적용, 입력 중 문자열은 로컬 state로 들고 blur 때 클램프), 편집 모드 리사이저 드래그
   (`setWorkflowBarWidthUseCase`, `ui.appConfig`에 바로 반영).
@@ -753,18 +752,6 @@
     `ref.current`를 비교해 바뀌면 다시 observe한다 [fork #45 후속, 2026-10-05].
   - jsdom에는 `ResizeObserver`가 없어 `typeof` 가드가 있다. 테스트로는 observer 동작이 드러나지 않는다.
   - (pitfalls: useElementRect의 재측정 시점)
-
-### AI 제어 (외부 에이전트) [fork #99]
-
-- 흐름: `acedeck` CLI 또는 `acedeck mcp` (옛 이름 `freeter`도 같은 CLI를 부른다, [fork #112]) → main 제어 서버 (`src/main/infra/aiControlServer/`) → `ai-action-request` 알림 → `init()`의 리스너 → `runAiRequestUseCase` → 쓰기면 `ai-confirm`으로 main 확인 상자 → `AiAction.run` → `ai-action-response`.
-- 작업 목록: `createUseCases()` 안에서 네 파일의 작업을 합친다. 작업 정의는 `src/renderer/application/useCases/ai/actions/`, 공통 입력 검사는 `inputs.ts`.
-  - `appActions.ts`: `app.describe`, `project.switch`, `workflow.create/rename/delete/switch`
-  - `projectActions.ts`: `project.create/rename/delete`. 삭제는 Project Manager 저장과 같은 결과 (`deleteProjectsSubCase`, 현재 프로젝트 재설정, Memory Saver 비활성화). 마지막 프로젝트는 지우지 않는다
-  - `widgetActions.ts`: `widget.add/rename/delete/get/updateSettings/move`. 설정 검증은 위젯 타입의 `createSettingsState`에 맡긴다
-  - `settingsActions.ts`: `app.getSettings/updateSettings`. 키마다 검사 함수가 있고, `telemetry`, `mainHotkey`, `memSaver`는 뺐다
-- `AiAction` (`src/renderer/base/ai/aiAction.ts`): `parse`는 외부 입력의 타입 가드, `describe`는 확인 상자 문구 (영어), `run`은 상태를 다시 읽고 `AiRpcResult`를 돌려준다. 없는 대상은 `not_found`.
-- `runAiRequestUseCase`: `actions.list`는 로딩 중에도 답한다. `actions.run`은 로딩 중 `not_ready`, 없는 id는 `unknown_action`, 검증 실패는 `invalid_input` (확인 없이), 거절은 `denied`, 예외는 `failed`.
-- 새 작업 추가: 작업 파일에 `AiAction`을 더하고 테스트를 `tests/renderer/application/useCases/ai/actions/`에 둔다. 호출하는 use case가 자체 대화상자를 띄우지 않는지 확인한다 (pitfalls.md).
 
 ### 오류 로그와 시작 실패 화면 [fork #119]
 

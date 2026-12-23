@@ -18,7 +18,6 @@ import { bufferText, decodeInput, linkHrefFromOutput, labelCopyOutput, labelOpen
 import { applyActionBarLayout } from '@/widgets/actionLayout';
 import { customActionBarItems } from '@/widgets/customActions';
 import styles from './widget.module.scss';
-import { takeRevealedByAi } from '@/base/ai/aiActivity';
 import { ShellOption } from '@common/ipc/channels';
 
 /**
@@ -30,8 +29,6 @@ import { ShellOption } from '@common/ipc/channels';
 const sessionByWidget = new Map<string, string>();
 /** Tabs whose shell exited: a new view shows that and waits for Restart Shell (no surprise start command). */
 const exitedWidgets = new Set<string>();
-/** First tabs of widgets an AI write showed without the confirm box: their shell waits for the user, across remounts too. */
-const waitingForUser = new Set<string>();
 /** Tabs of deleted widgets: a shell that finishes starting after the delete ends at once. ponytail: ids are never reused, kept for the session. */
 const deletedWidgets = new Set<string>();
 /**
@@ -77,9 +74,7 @@ function endShell(key: string): void {
   const terminalId = sessionByWidget.get(key);
   sessionByWidget.delete(key);
   exitedWidgets.delete(key);
-  waitingForUser.delete(key);
   titleByKey.delete(key);
-  takeRevealedByAi(key);
   if (terminalId) {
     ptyOfSessions?.kill(terminalId);
   }
@@ -111,7 +106,6 @@ export function resetTerminalSessions(): void {
   shellsKnown = [];
   deletedWidgets.clear();
   exitedWidgets.clear();
-  waitingForUser.clear();
 }
 
 interface LiveTerminalProps {
@@ -325,13 +319,6 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
           setError(null);
           attachInput(terminalId);
         }
-        return;
-      }
-      if (sessionKey === widgetId && takeRevealedByAi(widgetId) && !terminalId) {
-        waitingForUser.add(sessionKey);
-      }
-      if (!terminalId && waitingForUser.has(sessionKey)) {
-        term.write('[This terminal was shown by an AI action. Restart Shell starts the shell.]\r\n');
         return;
       }
       if (!terminalId) {

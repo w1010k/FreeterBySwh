@@ -149,25 +149,20 @@ import {withJson} from '@common/infra/dataStorage/withJson';
 import {hostFreeterApp, schemeFreeterFile} from '@common/infra/network';
 import {ipcOsActivityEventChannel} from '@common/ipc/channels';
 import {channelPrefix} from '@common/ipc/ipc';
-import {app, BrowserWindow as ElectronBrowserWindow, dialog as electronDialog, net, Notification, powerMonitor} from 'electron';
-import {delimiter as pathDelimiter, join} from 'node:path';
+import {app, BrowserWindow as ElectronBrowserWindow, net, Notification, powerMonitor} from 'electron';
+import {join} from 'node:path';
 import type * as NodePty from 'node-pty';
-import {createTerminalHost, prependPath} from '@/application/terminal/terminalHost';
+import {createTerminalHost} from '@/application/terminal/terminalHost';
 import {createPtyControllers, createPtyInputListener} from '@/controllers/pty';
 import {createHeadlessMirror} from '@/infra/terminal/headlessMirror';
-import {randomBytes, randomUUID} from 'node:crypto';
+import {randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {homedir} from 'node:os';
 import {existsSync, readFileSync} from 'node:fs';
 import {detectShells} from '@/infra/terminal/detectShells';
 import {ShellOption} from '@common/ipc/channels';
 import {expandEnvVars, mergePath, parseRegPath} from '@/infra/env/windowsPath';
-import {closeAiWhenAppPageGoes, createAiActionBridge} from '@/application/ai/aiActionBridge';
-import {createConfirmAiActionUseCase} from '@/application/useCases/ai/confirmAiAction';
-import {createAiControllers} from '@/controllers/ai';
-import {createAiControlServer} from '@/infra/aiControlServer/aiControlServer';
-import {getAiPipePath, removeAiEndpointSync, writeAiEndpoint} from '@/infra/aiControlServer/endpoint';
-import {ipcAiActionRequestChannel, ipcPtyDataChannel, ipcPtyExitChannel, ipcPtyTitleChannel} from '@common/ipc/channels';
+import {ipcPtyDataChannel, ipcPtyExitChannel, ipcPtyTitleChannel} from '@common/ipc/channels';
 import {userDataDirName} from '@/base/userDataDir';
 
 let appWindow: BrowserWindow | null = null;
@@ -231,8 +226,6 @@ if (!app.requestSingleInstanceLock()) {
 
   let stopAnalyticsServer: (() => void) | undefined;
 
-  let stopAiControl: (() => void) | undefined;
-
   let stopTerminals: (() => void) | undefined;
 
   const processProvider = createProcessProvider();
@@ -256,7 +249,6 @@ if (!app.requestSingleInstanceLock()) {
     flushWindowStore?.();
     stopOsMonitor?.();
     stopAnalyticsServer?.();
-    stopAiControl?.();
     stopTerminals?.();
     globalShortcutProvider.destroy();
   })
@@ -352,47 +344,6 @@ if (!app.requestSingleInstanceLock()) {
     const openAnalyticsInBrowserUseCase = createOpenAnalyticsInBrowserUseCase({analyticsServer, shellProvider});
     stopAnalyticsServer = () => analyticsServer.stop();
 
-    const aiActionBridge = createAiActionBridge({
-      send: (reqId, req) => sendToAppWindow(ipcAiActionRequestChannel, reqId, req),
-      timeoutMs: 150000,
-    });
-    const confirmAiActionUseCase = createConfirmAiActionUseCase({
-      showWindow: () => {
-        if (appWindow && !appWindow.isVisible()) {
-          appWindow.show();
-        }
-        if (appWindow?.isMinimized()) {
-          appWindow.restore();
-        }
-        appWindow?.focus();
-      },
-      showConfirmBox: async (message, signal) => {
-        const win = ElectronBrowserWindow.getAllWindows().find(w => w === appWindow);
-        const opts: Electron.MessageBoxOptions = {
-          message, buttons: ['Allow', 'Deny'], defaultId: 1, cancelId: 1, type: 'question', signal
-        };
-        const {response} = win ? await electronDialog.showMessageBox(win, opts) : await electronDialog.showMessageBox(opts);
-        return response === 0;
-      },
-      timeoutMs: 120000,
-    });
-    const aiToken = randomBytes(32).toString('hex');
-    const aiPipePath = getAiPipePath(appDataDir, process.platform);
-    const aiControlServer = createAiControlServer({path: aiPipePath, token: aiToken, handle: aiActionBridge.request});
-    aiControlServer.start()
-      .then(() => writeAiEndpoint(appDataDir, {pipe: aiPipePath, token: aiToken, pid: process.pid}))
-      .then(() => {
-        stopAiControl = () => {
-          aiControlServer.stop();
-          removeAiEndpointSync(appDataDir);
-        };
-      })
-      .catch(err => {
-        console.error('AI control server failed to start', err);
-        aiControlServer.stop();
-      });
-
-    const aiDir = join(appDataDir, 'ai');
     /**
      * Windows: the PATH of the registry (system, then user) joins the app's own. Started by the installer (msiexec),
      * the app has no user PATH, so its terminals do not find programs such as claude (2026-11-09).
@@ -412,12 +363,7 @@ if (!app.requestSingleInstanceLock()) {
         .join(';');
       process.env.PATH = mergePath(process.env.PATH ?? '', fromRegistry);
     }
-    const baseEnv: Record<string, string> = {
-      ...Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => typeof e[1] === 'string')),
-      FREETER_AI_ENDPOINT: join(aiDir, 'endpoint.json'),
-      FREETER_AI_ORIGIN: 'terminal',
-    };
-    const ptyEnv = app.isPackaged ? prependPath(baseEnv, join(process.resourcesPath, 'bin'), pathDelimiter) : baseEnv;
+    const ptyEnv = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => typeof e[1] === 'string'));
     let nodePty: typeof NodePty | undefined;
     import('node-pty').then(m => {
       nodePty = m;
@@ -577,7 +523,6 @@ if (!app.requestSingleInstanceLock()) {
       }),
       ...createOsActivityControllers({setOsMonitoringUseCase}),
       ...createAnalyticsControllers({openAnalyticsInBrowserUseCase}),
-      ...createAiControllers({aiActionBridge, confirmAiActionUseCase}),
       ...createPtyControllers({terminalHost, shells}),
       ...createErrorLogControllers({logRendererErrorUseCase: createLogRendererErrorUseCase({errorLog})}),
     ], (channel, err) => errorLog.write('main', toErrorReport(`ipc ${channel}`, err)))
@@ -614,7 +559,6 @@ if (!app.requestSingleInstanceLock()) {
       )
       const appWebContents = ElectronBrowserWindow.getAllWindows().find(w => w === appWindow)?.webContents;
       if (appWebContents) {
-        closeAiWhenAppPageGoes(appWebContents, aiActionBridge);
         appWebContents.on('did-navigate', () => {
           stopTerminals?.();
         });

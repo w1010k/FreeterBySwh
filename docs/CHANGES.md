@@ -3702,6 +3702,8 @@ System Monitor 위젯이 CPU·RAM 외에 새 의존성 없이 얻을 수 있는 
 
 ## 99. AI 제어 통로: freeter CLI와 MCP *(2026-11-07)*
 
+> #122에서 제거했다. 아래는 기록이다.
+
 실행 중인 Freeter를 외부 AI 에이전트 (Claude Code, Codex 등)가 다룰 수 있게 했다. 에이전트는 `freeter` CLI를 셸 명령으로 실행하거나, `freeter mcp`를 MCP 서버로 연결한다. 쓰기 작업은 Freeter가 확인 상자로 허용을 받은 뒤에만 실행한다. AI 인프라 설계 (`docs/specs/2026-11-07-ai-infra-design.md`)의 단계 1이다. 채팅, 터미널 위젯 같은 화면은 아직 없다.
 
 ### 사용자 관점
@@ -4480,6 +4482,32 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 
 - **수정**: `src/renderer/base/widgetLayout.ts`, `src/renderer/base/state/app.ts`, `src/common/data/stateStorage.ts`, 위젯 9종과 템플릿의 `index.ts` (`minSize`)
 - **테스트**: `tests/renderer/base/widgetLayout.spec.ts`, `tests/renderer/base/state/ui.spec.ts`, `tests/common/data/stateStorage.spec.ts`, 격자 칸 수가 들어 있던 테스트 3개
+
+## 122. AI 제어 통로 제거 *(2026-12-23)*
+
+외부 AI 에이전트가 앱을 조작하던 통로 (#99)를 제거했다. 실제로 쓰지 않는 기능이라서다.
+
+- `acedeck` 명령과 옛 이름 `freeter`, MCP 서버 (`acedeck mcp`)가 없어졌다.
+- 앱 설정에서 **AI Actions: Always Allow**가 빠지고, 구역 이름이 "Privacy & AI"에서 **Privacy**로 바뀌었다.
+- Terminal 위젯은 그대로다. 그 안에서 Claude Code나 Codex를 실행할 수 있지만, 이제 그 에이전트가 AceDeck을 조작하지는 못한다.
+- Web Query의 AI 검색 엔진 (ChatGPT, Claude, Perplexity)과 사용 기록 내보내기도 그대로다.
+
+**구조**
+
+- main의 제어 서버와 endpoint 파일, 요청 중계, 확인 상자, CLI 번들 (`build/cli.js`), 설치본의 `resources/bin` 래퍼를 제거했다. 앱을 켜도 로컬 pipe를 열지 않고, Terminal 셸에 `FREETER_AI_*` 환경 변수와 bin 폴더 PATH를 넣지 않는다.
+- renderer의 AI 요청 실행기와 작업 정의, IPC 채널 5개를 제거했다. `WidgetType`에서 `aiActions`, `runsPrograms`, `confirmSettings`를 뺐다. 세 필드 모두 AI 쓰기 확인에만 쓰였다.
+- 버튼 위젯, Note, To-Do List, Timer, Web Query가 AI용으로 노출하던 함수를 뺐다. `exposeApi`는 Webpage가 Web Query에 `openUrl`과 `getUrl`을 주는 데 계속 쓴다.
+
+**까다로웠던 포인트**
+
+- 바깥 소비자는 에이전트 설정뿐이다. MCP나 CLI를 등록해 두었다면 그 설정을 직접 지워야 한다.
+- 시작할 때 레지스트리의 PATH를 합치는 코드는 AI 통로와 같은 곳에 있지만 Terminal과 Commander가 프로그램을 찾는 데 필요해서 남겼다.
+- 예전 데이터의 `aiAlwaysAllow` 값과 데이터 폴더의 `ai` 폴더는 지우지 않는다. 읽는 코드가 없다.
+
+**수정 파일**
+
+- **삭제**: `src/common/ai/`, `src/main/application/ai/`, `src/main/application/useCases/ai/`, `src/main/cli/`, `src/main/controllers/ai.ts`, `src/main/infra/aiControlServer/`, `src/renderer/application/interfaces/aiControlProvider.ts`, `src/renderer/application/useCases/ai/`, `src/renderer/base/ai/`, `src/renderer/infra/aiControlProvider/`, `src/renderer/widgets/aiTrigger.ts`, 위젯 8종의 `aiActions.ts`, `resources/bin/`, 그 래퍼의 줄바꿈만 정하던 `.gitattributes`, 관련 테스트, AI 설계·계획 문서 3개
+- **수정**: `src/main/index.ts`, `src/main/application/terminal/terminalHost.ts`, `src/common/ipc/channels.ts`, `src/renderer/init.ts`, `src/renderer/base/{appConfig,widgetType}.ts`, `src/renderer/base/state/ui.ts`, `src/renderer/ui/components/applicationSettings/applicationSettings.tsx`, 위젯의 `index.ts`와 `widget.tsx`, `webpack.main.config.js`, `electron-builder.config.js`
 
 ## 부록: 참고 문서
 

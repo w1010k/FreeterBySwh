@@ -343,7 +343,7 @@ export function createApplicationSettingsComponent({
                 </div>
               </Section>
 
-              <Section id='settings-section-privacy' title='Privacy & AI'>
+              <Section id='settings-section-privacy' title='Privacy'>
                 <Row
                   id='telemetry-enabled'
                   title='Usage Analytics (Local Only)'
@@ -362,26 +362,6 @@ export function createApplicationSettingsComponent({
                               ...appConfig.telemetry,
                               enabled: convertStrToBool(e.target.value)
                             }
-                          })}>
-                    <option value={convertBoolToStr(false)}>Off</option>
-                    <option value={convertBoolToStr(true)}>On</option>
-                  </select>
-                </Row>
-
-                <Row
-                  id='ai-always-allow'
-                  title='AI Actions: Always Allow'
-                  desc='When on, changes an AI agent makes in AceDeck (widgets, notes, to-dos, workflows, projects,
-                        app settings) run without the confirm box. Actions that can run programs or commands on this
-                        computer (Commander, File Opener, Terminal, Link Opener, Web Query: running them, changing
-                        their settings or adding them), changing the download folder, Webpage navigation, address, user agent, session and
-                        injected script/CSS, and paths to other computers still ask.
-                        Text the agent reads (a note, a page) can steer it, so turn this on only if you accept that. Off by default.'
-                >
-                  <select id="ai-always-allow" aria-describedby={descId('ai-always-allow')} value={convertBoolToStr(appConfig.aiAlwaysAllow)}
-                          onChange={e => updateSettings({
-                            ...appConfig,
-                            aiAlwaysAllow: convertStrToBool(e.target.value)
                           })}>
                     <option value={convertBoolToStr(false)}>Off</option>
                     <option value={convertBoolToStr(true)}>On</option>

@@ -9,7 +9,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { fixtureSettings } from '@tests/widgets/to-do-list/fixtures';
 import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
 import { ToDoListState } from '@/widgets/to-do-list/state';
-import { resetTodoListStore } from '@/widgets/to-do-list/todoStore';
+import { resetTodoListStore, setTodoListState } from '@/widgets/to-do-list/todoStore';
 import { WidgetEnv } from '@/widgets/appModules';
 
 jest.useFakeTimers();
@@ -24,38 +24,18 @@ function setupToDoListWidgetSut(settings: Settings, optional?: SetupWidgetSutOpt
 
 
 describe('To-Do List Widget', () => {
-  it('exposes an AI api that edits through the widget\'s own save path, and clears it on unmount', async () => {
-    const exposeApi = jest.fn();
-    const setJson = jest.fn();
-    const testState: ToDoListState = { items: [{ id: 1, isDone: false, text: 'Task 1' }], nextItemId: 2 };
-    const { comp } = setupToDoListWidgetSut(fixtureSettings({}), {
-      mockWidgetApi: { exposeApi, dataStorage: { getJson: jest.fn().mockResolvedValue(testState), setJson } }
-    });
-    await screen.findByText('Task 1');
-    const api = exposeApi.mock.calls.at(-1)?.[0] as { todo: { get(): ToDoListState; set(s: ToDoListState): void } };
-    expect(api.todo.get()).toEqual(testState);
-    act(() => api.todo.set({ items: [...testState.items, { id: 2, isDone: false, text: 'From AI' }], nextItemId: 3 }));
-    expect(await screen.findByText('From AI')).toBeInTheDocument();
-    act(() => jest.advanceTimersByTime(1000));
-    expect(setJson).toHaveBeenLastCalledWith('todo', expect.objectContaining({ nextItemId: 3 }));
-    comp.unmount();
-    expect(exposeApi).toHaveBeenLastCalledWith({});
-  });
-
   it('Delete Completed Items keeps an item added while the confirm dialog was open', async () => {
-    const exposeApi = jest.fn();
     const setContextMenuFactory = jest.fn();
-    const api: { current?: { todo: { set(s: ToDoListState): void } } } = {};
     const confirm = jest.fn(async () => {
-      act(() => api.current!.todo.set({ items: [{ id: 1, isDone: true, text: 'Done' }, { id: 2, isDone: false, text: 'Added' }], nextItemId: 3 }));
+      act(() => setTodoListState('P', { items: [{ id: 1, isDone: true, text: 'Done' }, { id: 2, isDone: false, text: 'Added' }], nextItemId: 3 }));
       return true;
     });
     const testState: ToDoListState = { items: [{ id: 1, isDone: true, text: 'Done' }], nextItemId: 2 };
     setupToDoListWidgetSut(fixtureSettings({}), {
-      mockWidgetApi: { exposeApi, setContextMenuFactory, confirm, dataStorage: { getJson: jest.fn().mockResolvedValue(testState), setJson: jest.fn() } }
+      env: { area: 'workflow', projectId: 'P', workflowId: 'W' },
+      mockWidgetApi: { setContextMenuFactory, confirm, dataStorage: { getJson: jest.fn().mockResolvedValue(testState), setJson: jest.fn() } }
     });
     await screen.findByText('Done');
-    api.current = exposeApi.mock.calls.at(-1)?.[0];
     const items = setContextMenuFactory.mock.calls.at(-1)?.[0]('', {}) as { label?: string; doAction?: () => Promise<void> }[];
 
     await act(async () => { await items.find(item => item.label === 'Delete Completed Items')!.doAction!(); });
@@ -64,45 +44,16 @@ describe('To-Do List Widget', () => {
     expect(screen.getByText('Added')).toBeInTheDocument();
   });
 
-  it('AI setDone does what the checkbox does, usage log included', async () => {
-    const exposeApi = jest.fn();
+  it('checking an item moves it to the bottom when doneToBottom is on, and records it in the usage log', async () => {
     const logActivity = jest.fn();
-    const testState: ToDoListState = { items: [{ id: 1, isDone: false, text: 'Task 1' }], nextItemId: 2 };
-    setupToDoListWidgetSut(fixtureSettings({}), {
-      mockWidgetApi: { exposeApi, logActivity, dataStorage: { getJson: jest.fn().mockResolvedValue(testState), setJson: jest.fn() } }
-    });
-    await screen.findByText('Task 1');
-    const api = exposeApi.mock.calls.at(-1)?.[0] as { todo: { setDone(id: number, done: boolean): void } };
-    act(() => api.todo.setDone(1, true));
-    expect(screen.getByRole('checkbox')).toBeChecked();
-    expect(logActivity).toHaveBeenCalledWith('todo_done', { text: 'Task 1' });
-  });
-
-  it('AI setDone moves the item to the bottom when doneToBottom is on', async () => {
-    const exposeApi = jest.fn();
     const testState: ToDoListState = { items: [{ id: 1, isDone: false, text: 'Task 1' }, { id: 2, isDone: false, text: 'Task 2' }], nextItemId: 3 };
     setupToDoListWidgetSut(fixtureSettings({ doneToBottom: true }), {
-      mockWidgetApi: { exposeApi, dataStorage: { getJson: jest.fn().mockResolvedValue(testState), setJson: jest.fn() } }
+      mockWidgetApi: { logActivity, dataStorage: { getJson: jest.fn().mockResolvedValue(testState), setJson: jest.fn() } }
     });
     await screen.findByText('Task 1');
-    const api = exposeApi.mock.calls.at(-1)?.[0] as { todo: { setDone(id: number, done: boolean): void } };
-    act(() => api.todo.setDone(1, true));
+    fireEvent.click(screen.getAllByRole('checkbox')[0]);
+    expect(logActivity).toHaveBeenCalledWith('todo_done', { text: 'Task 1' });
     expect(screen.getAllByRole('listitem').map(li => li.textContent)).toEqual([expect.stringContaining('Task 2'), expect.stringContaining('Task 1')]);
-  });
-
-  it('AI setDone on an item already in that state changes nothing and logs nothing', async () => {
-    const exposeApi = jest.fn();
-    const logActivity = jest.fn();
-    const setJson = jest.fn();
-    const testState: ToDoListState = { items: [{ id: 1, isDone: true, text: 'Task 1' }], nextItemId: 2 };
-    setupToDoListWidgetSut(fixtureSettings({}), {
-      mockWidgetApi: { exposeApi, logActivity, dataStorage: { getJson: jest.fn().mockResolvedValue(testState), setJson } }
-    });
-    await screen.findByText('Task 1');
-    const api = exposeApi.mock.calls.at(-1)?.[0] as { todo: { setDone(id: number, done: boolean): void } };
-    act(() => api.todo.setDone(1, true));
-    expect(logActivity).not.toHaveBeenCalled();
-    expect(setJson).not.toHaveBeenCalled();
   });
 
   it('keeps unread data protected after a storage read failure', async () => {
