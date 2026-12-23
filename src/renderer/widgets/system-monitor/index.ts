@@ -13,8 +13,8 @@ const widgetType: WidgetType<Settings> = {
   icon: widgetSvg,
   name: 'System Monitor',
   minSize: {
-    w: 3,
-    h: 3
+    w: 2,
+    h: 2
   },
   description: 'The System Monitor widget shows live CPU (overall and per core), RAM, system drive, AceDeck\'s own usage, battery and uptime of your computer.',
   createSettingsState,

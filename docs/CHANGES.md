@@ -584,6 +584,8 @@ OAuth / 로그인 플로우는 `window.opener.postMessage({token: ...})`로 원�
 
 ## 17. 위젯 최소 크기 일괄 축소 — 세로 1칸 허용 *(2026-04-18)*
 
+> #121에서 원본의 최소 크기로 되돌렸다.
+
 좁은 공간에 위젯을 납작하게 두고 싶은 경우가 많은데 기본 `minSize`의 세로가 대부분 2칸이라 불필요하게 자리 차지. 세로 최소값을 **전부 1로 내림**. 가로 (`w`)는 위젯 내부 UI
 (체크박스+텍스트, 검색창 등)가 들어갈 최소 폭이라 그대로 유지.
 
@@ -1457,6 +1459,8 @@ shallow**인데, `createSharedState`는 호출할 때마다 `{ apps: { appIds, a
 ---
 
 ## 34. 워크플로우 그리드 2배 촘촘하게 (16×8 → 32×16) *(2026-06-06)*
+
+> 격자 칸 수와 최소 크기는 #121에서 원본으로 되돌렸다. 여백 4px과 가로 상한은 그대로다.
 
 위젯을 배치하는 작업판 (worktable) 격자를 **가로 16칸×세로 8칸 → 32×16** 으로 잘게 쪼갰다. 각 칸이 절반 크기가 되어 위젯을 **더 정밀하게 (반칸 단위로) 배치·리사이즈**할 수 있다.
 
@@ -4443,6 +4447,39 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - **삭제**: `src/renderer/widgets/file-explorer/` 전체, `src/main/application/useCases/fs/{readDir,searchFiles}.ts`, `src/common/base/fs.ts`
 - **수정**: `src/renderer/widgets/index.ts`, `src/renderer/base/state/ui.ts`, `src/renderer/base/widgetApi.ts`, `src/renderer/base/widgetType.ts`, `src/renderer/application/interfaces/fsProvider.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/infra/fsProvider/fsProvider.ts`, `src/renderer/ui/components/applicationSettings/applicationSettings.tsx`, `src/common/ipc/channels.ts`, `src/common/base/telemetry.ts`, `src/main/application/interfaces/fsProvider.ts`, `src/main/controllers/fs.ts`, `src/main/infra/fsProvider/fsProvider.ts`, `src/main/index.ts`
 - **테스트**: `tests/renderer/widgets/file-explorer/`, `tests/main/application/useCases/fs/{readDir,searchFiles}.spec.ts` (삭제), `tests/main/controllers/fs.spec.ts`, `tests/main/infra/fsProvider/fsProvider.spec.ts`, `tests/renderer/infra/fsProvider/fsProvider.spec.ts`, `tests/renderer/application/useCases/widget/getWidgetApi.spec.ts`, `tests/renderer/widgets/registry.spec.ts`, `tests/renderer/widgets/setupSut.tsx`, `tests/{main,renderer}/infra/mocks/fsProvider.ts` (수정)
+
+## 121. 격자를 원본 16×8로 되돌림 *(2026-12-23)*
+
+작업판 격자를 32×16 (#34)에서 원본의 **16×8**로 되돌렸다. 칸이 커져서 위젯을 나란히 맞추기 쉽다. 저장된 배치는 업데이트 뒤 첫 실행 때 자동으로 변환하므로 위젯의 위치와 크기가 그대로 보인다. 홀수 좌표에 있던 위젯만 반 칸 움직인다. 칸 사이 여백은 4px을 유지한다.
+
+최소 크기 (새 위젯의 기본 크기이기도 하다)는 아래와 같다. 원본에 있던 위젯은 원본 값이고, 포크에서 만든 위젯은 이전 값의 절반 (홀수는 올림)이다.
+
+| 구분 | 위젯 | 최소 크기 |
+| --- | --- | --- |
+| 원본 위젯 | Commander, File Opener, Link Opener | 1×1 |
+| 원본 위젯 | Timer | 1×2 |
+| 원본 위젯 | Web Query | 2×1 |
+| 원본 위젯 | Note, To-Do List, Webpage | 2×2 |
+| 포크 위젯 | Clock, D-Day | 2×1 |
+| 포크 위젯 | System Monitor, Terminal | 2×2 |
+| 포크 위젯 | Calculator | 2×3 |
+
+이미 배치한 위젯이 최소 크기보다 작아도 그대로 두고, 다음에 크기를 바꿀 때 최소 크기를 적용한다.
+
+**구조**
+
+- 앱 상태 버전을 4로 올렸다. `migrateAppState`가 버전 2와 3의 레이아웃 좌표를 `halveLayoutUnits`로 절반으로 바꾼다.
+- 변환 전 원문은 데이터 폴더에 `app-old-v3`으로 남긴다. 이전 버전 앱으로 돌아가려면 앱을 끄고 이 파일을 `app`으로 바꾼다.
+
+**까다로웠던 포인트**
+
+- 위치와 크기를 따로 반올림하면 붙어 있던 위젯이 겹친다. 양쪽 가장자리를 반올림하고 그 차이를 크기로 삼으면 겹치지 않는다. 한 칸짜리 위젯만 크기가 0이 될 수 있어서 1칸으로 올리고, 겹치면 아래로 민다.
+- 버전 1 데이터는 격자가 16×8이던 때의 형식이라 변환하지 않는다. #34 전에 저장한 버전 2 데이터는 32×16 데이터와 구분할 수 없어 함께 절반이 된다.
+
+**수정 파일**
+
+- **수정**: `src/renderer/base/widgetLayout.ts`, `src/renderer/base/state/app.ts`, `src/common/data/stateStorage.ts`, 위젯 9종과 템플릿의 `index.ts` (`minSize`)
+- **테스트**: `tests/renderer/base/widgetLayout.spec.ts`, `tests/renderer/base/state/ui.spec.ts`, `tests/common/data/stateStorage.spec.ts`, 격자 칸 수가 들어 있던 테스트 3개
 
 ## 부록: 참고 문서
 

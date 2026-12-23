@@ -67,12 +67,12 @@ describe('nudgeLayoutItemUseCase.canNudge()', () => {
 
   it('grows a widget at the right edge of the grid to the left', async () => {
     const { rect, nudge } = await setup();
-    nudge('WF', 'W', { x: 26 });
+    nudge('WF', 'W', { x: 10 });
 
     nudge('WF', 'W', { w: 1 });
-    expect(rect()).toEqual({ x: 27, y: 2, w: 5, h: 3 });
+    expect(rect()).toEqual({ x: 11, y: 2, w: 5, h: 3 });
 
     nudge('WF', 'W', { w: -1 });
-    expect(rect()).toEqual({ x: 28, y: 2, w: 4, h: 3 });
+    expect(rect()).toEqual({ x: 12, y: 2, w: 4, h: 3 });
   });
 });

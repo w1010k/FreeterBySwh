@@ -37,6 +37,39 @@ describe('createUiState()', () => {
   });
 });
 
+describe('migrateAppState() to version 4 (the 16x8 grid)', () => {
+  const rect = { x: 8, y: 4, w: 4, h: 2 };
+  const migrate = (ver: number, workflows: unknown) => migrateAppState(
+    { entities: { projects: {}, workflows }, ui: { appConfig: createUiState().appConfig } }, ver
+  ).entities.workflows as Record<string, unknown>;
+  const saved = () => ({ W: { id: 'W', settings: { name: 'Work' }, layout: [{ id: 'L', widgetId: 'WGT', rect }] } });
+
+  it('is the current version', () => {
+    expect(currentAppStateVersion).toBe(4);
+  });
+
+  it.each([2, 3])('halves the layouts of version %i data, saved on the 32x16 grid', ver => {
+    expect(migrate(ver, saved())).toEqual({
+      W: { id: 'W', settings: { name: 'Work' }, layout: [{ id: 'L', widgetId: 'WGT', rect: { x: 4, y: 2, w: 2, h: 1 } }] }
+    });
+  });
+
+  it('leaves version 1 data alone, which was saved on the 16x8 grid', () => {
+    expect(migrate(1, saved())).toMatchObject({ W: { layout: [{ rect }] } });
+  });
+
+  it('keeps damaged workflows and drops layout items without a usable rect', () => {
+    const layout = [null, { id: 'X', widgetId: 'X' }, { id: 'Y', widgetId: 'Y', rect: { ...rect, w: null } }, ...saved().W.layout];
+    expect(migrate(3, { N: null, M: { id: 'M' }, W: { id: 'W', layout } })).toEqual({
+      N: null, M: { id: 'M' }, W: { id: 'W', layout: [{ id: 'L', widgetId: 'WGT', rect: { x: 4, y: 2, w: 2, h: 1 } }] }
+    });
+  });
+
+  it('does not throw when the workflows are missing', () => {
+    expect(() => migrate(3, undefined)).not.toThrow();
+  });
+});
+
 describe('migrateAppState() to version 3 (the new layout defaults)', () => {
   const load = (savedUi: object, ver = 2) => {
     const saved = { entities: {}, ui: savedUi } as unknown as PersistentAppState;
@@ -46,10 +79,6 @@ describe('migrateAppState() to version 3 (the new layout defaults)', () => {
     const { mergeTopBar: _m, mergedTopBarSide: _s, ...rest } = createUiState().appConfig;
     return rest;
   };
-
-  it('is the current version', () => {
-    expect(currentAppStateVersion).toBe(3);
-  });
 
   it('keeps the side of a merge turned on in 2.8.0-swh.32 to .34 (saved without mergedTopBarSide) on the right', () => {
     const ui = load({ topBar: true, appConfig: { ...savedAppConfig(), workflowBarPos: 'top', mergeTopBar: true } });

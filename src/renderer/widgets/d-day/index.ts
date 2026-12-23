@@ -13,8 +13,8 @@ const widgetType: WidgetType<Settings> = {
   icon: widgetSvg,
   name: 'D-Day',
   minSize: {
-    w: 3,
-    h: 2
+    w: 2,
+    h: 1
   },
   description: 'The D-Day widget counts the days until (or since) one or more target dates — D-30, D-DAY, D+15.',
   createSettingsState,

@@ -13,8 +13,8 @@ const widgetType: WidgetType<Settings> = {
   icon: widgetSvg,
   name: 'Calculator',
   minSize: {
-    w: 3,
-    h: 5
+    w: 2,
+    h: 3
   },
   description: 'The Calculator widget is a simple 4-function calculator with button and keyboard input.',
   createSettingsState,

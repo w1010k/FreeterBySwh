@@ -37,8 +37,8 @@ Original Freeter: [**Home**][home] | [**Download**][download] | [**Community**][
   browser. Nothing leaves your computer.
 - **Themes**: 10 themes, a System option that follows the OS light/dark mode, and `Ctrl`+`Shift`+`L` to switch between
   light and dark. On Windows and Linux the title bar takes the theme colors too.
-- **Workflow area**: a finer 32×16 grid, a custom background color or image, and a widget that fails shows its error in
-  its own place instead of taking the whole workflow down.
+- **Workflow area**: a custom background color or image, and a widget that fails shows its error in its own place
+  instead of taking the whole workflow down.
 - **Your data**: Back Up Data and Restore Data in the File menu, atomic saves, and recovery from a damaged state file.
 - **Update notice**: checks GitHub Releases at start and once a day, and tells you when a new version is out.
 - **Accessibility**: screen reader names, visible focus, 4.5:1 text contrast, and menu or button alternatives to

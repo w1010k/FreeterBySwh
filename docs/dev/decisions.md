@@ -82,7 +82,7 @@
 
 - 상태: 유효
 - 출처: `[upstream]`
-- 결정: 영속 상태를 버전 래퍼 (`createVersionedObject`)로 저장하고 로드 때 `migrate`로 올린다. 앱 상태 현재 버전은 2다.
+- 결정: 영속 상태를 버전 래퍼 (`createVersionedObject`)로 저장하고 로드 때 `migrate`로 올린다. 앱 상태 현재 버전은 4다.
 - 이유: (기록 없음)
 - 근거: `src/common/data/stateStorage.ts`, `src/renderer/base/state/app.ts` `migrateAppState`, `currentAppStateVersion`
 
@@ -477,12 +477,21 @@
 
 #### D38. 격자 32×16과 무마이그레이션
 
-- 상태: 유효
+- 상태: 대체됨 (격자 칸 수와 `minSize`는 #121에서 16×8로 되돌림. 가로 클램프, 세로 무제한, 여백 4px은 유효)
 - 출처: `[fork #34]`
 - 결정: 격자를 16×8에서 32×16으로 바꾸고 위젯 `minSize`를 2배로 맞춘다. 저장 좌표는 변환하지 않는다. 가로만 격자 안으로 클램프하고 세로는 무제한으로 둔다. 여백은 6px에서 4px로 줄인다.
 - 이유: 반 칸 단위의 정밀한 배치. 세로는 worktable 세로 스크롤과 collision-stacking에 의존한다.
 - 버린 대안: 기존 좌표에 2를 곱하는 무손실 마이그레이션 (사용자 요청으로 적용하지 않음, 기존 레이아웃은 수동 재조정 전제).
 - 근거: CHANGES #34, `src/renderer/base/widgetLayout.ts`
+
+#### D38-1. 격자를 원본 16×8로 되돌림
+
+- 상태: 유효
+- 출처: `[fork #121]`
+- 결정: 격자를 16×8로 되돌린다. upstream 위젯의 `minSize`는 upstream 값으로, 포크 위젯은 32×16 때 값의 절반 (홀수는 올림)으로 둔다. 저장 좌표는 앱 상태 버전 4에서 절반으로 변환하고 원문을 `app-old-v3`에 보관한다. 여백은 4px을 유지한다.
+- 이유: 사용자가 원본 격자가 더 맞다고 판단했다. 실제 배치 41개 중 36개가 이미 짝수 좌표였다.
+- 버린 대안: 변환 없이 상수만 바꾸기 (모든 위젯이 2배로 커지고 18개가 오른쪽 끝을 벗어남).
+- 근거: CHANGES #121, `src/renderer/base/widgetLayout.ts` `halveLayoutUnits`, `src/renderer/base/state/app.ts` `migrateAppState`
 
 #### D39. 워크플로우 배경 커스텀
 

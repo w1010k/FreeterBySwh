@@ -13,8 +13,8 @@ const widgetType: WidgetType<Settings> = {
   icon: widgetSvg,
   name: 'Clock',
   minSize: {
-    w: 3,
-    h: 2
+    w: 2,
+    h: 1
   },
   description: 'The Clock widget shows the current time, with optional 12/24-hour, seconds and date — add multiple time zones for a world clock.',
   createSettingsState,

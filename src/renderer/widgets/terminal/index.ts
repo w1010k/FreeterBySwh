@@ -13,8 +13,8 @@ const widgetType: WidgetType<Settings> = {
   icon: widgetSvg,
   name: 'Terminal',
   minSize: {
-    w: 4,
-    h: 3
+    w: 2,
+    h: 2
   },
   description: 'The Terminal widget runs a shell (PowerShell, cmd, bash...) inside AceDeck. Run Claude Code or Codex in it.',
   createSettingsState,

@@ -100,6 +100,8 @@ export function createStateStorage<TState extends object, TPersistentState exten
       if (typeof gotData === 'object' && gotData !== null && isVersionedObject(gotData)) {
         if (gotData.ver > version) {
           await dataStorage.setText(`${stateDataStoragKey}-newer-v${gotData.ver}-${Date.now()}`, text);
+        } else if (gotData.ver < version) {
+          await dataStorage.setText(`${stateDataStoragKey}-old-v${gotData.ver}`, text);
         }
         const state = unwrapVersionedObject(gotData, version, migrate);
         if (!validatePersistentState || validatePersistentState(state)) {

@@ -329,6 +329,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 
 - `{ver, obj}` 래퍼 (`src/common/base/versionedObject.ts`)로 저장한다. 버전이 다르면 `migrate`를 거친다 [upstream]
 - 저장된 버전이 지금보다 새로우면 (다운그레이드) 원문을 `<키>-newer-v<버전>-<밀리초 시각>` 키로 먼저 보관한다. 옛 버전이 저장하면서 새 필드를 잃기 때문이다 [2026-12-21]
+- 저장된 버전이 지금보다 옛 버전이면 마이그레이션 전에 원문을 `<키>-old-v<버전>` 키로 보관한다 [fork #121]
 - 저장은 첫 변경 5000ms 뒤에 한 번 쓴다. 그 사이 변경은 예약을 미루지 않고, 쓸 때 최신 상태를 한 번 직렬화한다. 앱 상태와 창 상태가 같다 (`createAppStateStorage`, `createWindowStateStorage`) [upstream, fork #30 변경, 2026-12-21 debounce에서 바꿈]
 - `flush()`: main은 `will-quit`에서 창 상태를, renderer는 `beforeunload`에서 앱 상태를 즉시 저장한다. 디스크 쓰기는 await하지 않는
   best-effort다 [fork #30]
@@ -344,7 +345,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 
 `src/renderer/base/state/app.ts`:
 
-- `currentAppStateVersion = 3`. `migrateAppState`는 버전 1 데이터에 memSaver 설정을 추가한다 [upstream]. 버전 2 이하 데이터에서 빠진 배치 값 (`topBar`, `workflowBarPos`, `mergeTopBar`, `mergedTopBarSide`)은 옛 기본값으로 채운다 [fork #114]
+- `currentAppStateVersion = 4`. `migrateAppState`는 버전 1 데이터에 memSaver 설정을 추가한다 [upstream]. 버전 2 이하 데이터에서 빠진 배치 값 (`topBar`, `workflowBarPos`, `mergeTopBar`, `mergedTopBarSide`)은 옛 기본값으로 채운다 [fork #114]. 버전 2와 3의 레이아웃 좌표는 절반으로 바꾼다 (격자 32×16 → 16×8) [fork #121]
 - `createPersistentAppState`가 저장에서 빼는 것: `ui`의 `copy`, `dragDrop`, `editMode`, `palette`, `memSaver`, `modalScreens`,
   `worktable`, `entities.widgetTypes`, 위젯의 `exposedApi` [upstream]. `ui.widgetDynamicTitles` (위젯 동적 제목) [fork #11],
   `ui.systemThemeKind` (OS 밝음/어두움), `ui.appMenuLabels` (메뉴 바 이름) [fork #110]

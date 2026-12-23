@@ -13,8 +13,8 @@ const widgetType: WidgetType<Settings> = {
   icon: widgetSvg,
   name: 'Widget Name',
   minSize: {
-    w: 2,
-    h: 2
+    w: 1,
+    h: 1
   },
   description: 'Widget description',
   createSettingsState,

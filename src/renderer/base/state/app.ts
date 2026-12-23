@@ -6,10 +6,11 @@
 import { mapEntityCollection } from '@/base/entityCollection';
 import { createEntitiesState, EntitiesState } from '@/base/state/entities';
 import { createUiState, UiState } from '@/base/state/ui';
+import { halveLayoutUnits, WidgetLayoutItem } from '@/base/widgetLayout';
 import { MigrateVersionedObject } from '@common/base/versionedObject';
 import { shallow } from 'zustand/vanilla/shallow';
 
-export const currentAppStateVersion = 3;
+export const currentAppStateVersion = 4;
 
 export interface AppState {
   entities: EntitiesState;
@@ -188,6 +189,23 @@ export function mergeAppStateWithPersistentAppState(
   }
 }
 
+function isLayoutItem(val: unknown): val is WidgetLayoutItem {
+  if (!isPlainObject(val) || !('id' in val) || !('rect' in val) || !isPlainObject(val.rect)) {
+    return false;
+  }
+  const { x, y, w, h } = val.rect as Record<string, unknown>;
+  return [x, y, w, h].every(Number.isFinite);
+}
+
+function halveWorkflowLayouts(workflows: EntitiesState['workflows']): EntitiesState['workflows'] {
+  return Object.fromEntries(Object.entries(workflows).map(([id, wfl]) => [
+    id,
+    isPlainObject(wfl) && Array.isArray(wfl.layout)
+      ? { ...wfl, layout: halveLayoutUnits(wfl.layout.filter(isLayoutItem)) }
+      : wfl
+  ]));
+}
+
 export const migrateAppState: MigrateVersionedObject<object, PersistentAppState> = (fromData, fromVer) => {
   let toData = {
     ...fromData
@@ -238,6 +256,15 @@ export const migrateAppState: MigrateVersionedObject<object, PersistentAppState>
           mergeTopBar: appConfig.mergeTopBar ?? false,
           mergedTopBarSide: appConfig.mergedTopBarSide ?? 'right',
         }
+      }
+    }
+  }
+  if (fromVer >= 2 && fromVer < 4 && isPlainObject(toData.entities?.workflows)) {
+    toData = {
+      ...toData,
+      entities: {
+        ...toData.entities,
+        workflows: halveWorkflowLayouts(toData.entities.workflows)
       }
     }
   }

@@ -12,9 +12,8 @@ import {
   updateEntityOnList
 } from '@/base/entityList';
 
-export const widgetLayoutVisibleCols = 32;
-export const widgetLayoutVisibleRows = 16;
-
+export const widgetLayoutVisibleCols = 16;
+export const widgetLayoutVisibleRows = 8;
 
 export interface WidgetLayoutItemXY {
   readonly x: number;
@@ -196,6 +195,33 @@ export function createLayoutItemAtFreeArea(
       }
     }
   }
+}
+
+/**
+ * Converts a layout saved on the 32x16 grid to the 16x8 grid. It rounds the edges, not the sizes, so widgets that touched
+ * still touch and none overlap. Only a one-unit side can round to nothing; it becomes one unit, and a widget that then
+ * collides moves down. The numbers are fixed: they describe stored data, not the current grid.
+ */
+export function halveLayoutUnits(layout: WidgetLayout): WidgetLayout {
+  const cols = 16;
+  const halveSide = (start: number, size: number): [start: number, size: number] => {
+    const from = Math.round(start / 2);
+    return [from, Math.max(1, Math.round((start + size) / 2) - from)];
+  };
+  const halved = layout.map(item => {
+    const [left, width] = halveSide(item.rect.x, item.rect.w);
+    const [y, h] = halveSide(item.rect.y, item.rect.h);
+    const w = Math.min(width, cols);
+    return { ...item, rect: { x: Math.min(left, cols - w), y, w, h } };
+  });
+  const placed: WidgetLayoutItem[] = [];
+  for (let item of [...halved].sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x)) {
+    for (let hits = _getCollisions(placed, item); hits.length > 0; hits = _getCollisions(placed, item)) {
+      item = { ...item, rect: { ...item.rect, y: Math.max(...hits.map(({ rect }) => rect.y + rect.h)) } };
+    }
+    placed.push(item);
+  }
+  return layout.map(({ id }) => findEntityOnList(placed, id)!);
 }
 
 export function moveLayoutItem(

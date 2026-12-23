@@ -103,7 +103,7 @@ describe('<WidgetLayout />', () => {
 
     it('shows while widgets sit below the visible area, until scrolled to their end', async () => {
       const { comp } = await setup({
-        layoutItems: [fixtureWidgetLayoutItemA({ rect: { x: 0, y: 14, w: 4, h: 4 } })],
+        layoutItems: [fixtureWidgetLayoutItemA({ rect: { x: 0, y: 7, w: 2, h: 2 } })],
       })
       expect(comp.container.querySelector('.more-below')).toBeInTheDocument();
 
@@ -119,7 +119,7 @@ describe('<WidgetLayout />', () => {
 
     it('does not show when every widget fits the visible rows', async () => {
       const { comp } = await setup({
-        layoutItems: [fixtureWidgetLayoutItemA({ rect: { x: 0, y: 12, w: 4, h: 4 } })],
+        layoutItems: [fixtureWidgetLayoutItemA({ rect: { x: 0, y: 6, w: 2, h: 2 } })],
       })
       expect(comp.container.querySelector('.more-below')).not.toBeInTheDocument();
     });

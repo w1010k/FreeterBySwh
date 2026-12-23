@@ -27,6 +27,15 @@ describe('StateStorage', () => {
       expect(await dataStorage.getText(backupKey!)).toBe(stored);
     })
 
+    it('should keep a copy of data saved by an older version before migrating it', async () => {
+      const stored = JSON.stringify(createVersionedObject({ state: 'from v1' }, 1));
+      const dataStorage = withJson(createInMemoryDataStorage({ [stateKeyInDataStorage]: stored }));
+      const stateStorage = createStateStorage(dataStorage, stateKeyInDataStorage, 2, 5000, () => ({ state: 'migrated' }), s => s);
+
+      expect(await stateStorage.loadState()).toEqual({ state: 'migrated' });
+      expect(await dataStorage.getText(`${stateKeyInDataStorage}-old-v1`)).toBe(stored);
+    })
+
     it('should return state from DataStorage as-is without calling the migrate function, when the stored version equals to the current one', async () => {
       const state = { state: 'test' };
       const migrate: MigrateVersionedObject<object, typeof state> = jest.fn(() => ({ state: 'migrate to state' }));

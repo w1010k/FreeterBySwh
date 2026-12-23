@@ -10,12 +10,12 @@
 
 #### 격자 상수와 저장 좌표
 
-- 출처: `[fork #34]`
+- 출처: `[fork #34 #121]`
 - 증상: 격자를 16×8에서 32×16으로 바꾼 뒤 기존 위젯이 1/4 크기로 좌상단에 몰려 보였다.
-- 원인: 저장된 레이아웃은 격자 단위 정수를 그대로 들고 있고, 칸 픽셀 크기는 `뷰포트 ÷ 칸 수`로 매번 다시 계산한다. 상수를 바꾸면 저장 좌표의 의미가 바뀐다. 이 변경은 마이그레이션 없이 들어갔다 (사용자
-  요청).
+- 원인: 저장된 레이아웃은 격자 단위 정수를 그대로 들고 있고, 칸 픽셀 크기는 `뷰포트 ÷ 칸 수`로 매번 다시 계산한다. 상수를 바꾸면 저장 좌표의 의미가 바뀐다. #34는 마이그레이션 없이 들어갔다 (사용자
+  요청). #121은 16×8로 되돌리면서 좌표를 절반으로 변환했다.
 - 규칙: `widgetLayoutVisibleCols`/`widgetLayoutVisibleRows`를 바꾸기 전에 저장 좌표 마이그레이션 여부를 먼저 정한다. 마이그레이션은 `migrateAppState`와
-  `currentAppStateVersion`(현재 3)으로 한다.
+  `currentAppStateVersion`(현재 4)으로 한다. 변환은 크기가 아니라 가장자리를 반올림해야 붙은 위젯이 겹치거나 벌어지지 않는다 (`halveLayoutUnits`).
 - 근거: CHANGES #34, `src/renderer/base/widgetLayout.ts` `widgetLayoutVisibleCols`,
   `src/renderer/ui/components/worktable/widgetLayout/calcs.ts`
 

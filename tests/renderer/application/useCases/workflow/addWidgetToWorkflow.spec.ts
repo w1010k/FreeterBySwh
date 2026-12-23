@@ -88,7 +88,7 @@ describe('addWidgetToWorkflowUseCase()', () => {
             ...initState.entities.workflows[workflowId]!,
             layout: expect.arrayContaining([...initState.entities.workflows[workflowId]!.layout, {
               id: newLayoutItemId,
-              rect: { x: 16, y: 0, w: 3, h: 3 },
+              rect: { x: 4, y: 3, w: 3, h: 3 },
               widgetId: newWidgetId
             }])
           }

@@ -6,6 +6,7 @@
 import {
   createLayoutItem,
   createLayoutItemAtFreeArea,
+  halveLayoutUnits,
   moveLayoutItem,
   removeLayoutItem,
   resizeLayoutItemByEdges,
@@ -22,6 +23,59 @@ import {
 } from '@tests/base/fixtures/widgetLayout';
 
 describe('WidgetLayout', () => {
+  describe('halveLayoutUnits()', () => {
+    const halve = (...rects: WidgetLayoutItemRect[]) => halveLayoutUnits(
+      rects.map((rect, i) => ({id: `L${i}`, widgetId: `W${i}`, rect}))
+    ).map(item => item.rect);
+    const overlaps = (a: WidgetLayoutItemRect, b: WidgetLayoutItemRect) =>
+      a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+    it('halves even rects exactly, up to the right edge, and keeps ids and order', () => {
+      const layout: WidgetLayout = [
+        {id: 'B', widgetId: 'WB', rect: {x: 16, y: 20, w: 16, h: 6}},
+        {id: 'A', widgetId: 'WA', rect: {x: 0, y: 0, w: 32, h: 16}}
+      ];
+      expect(halveLayoutUnits(layout)).toEqual([
+        {id: 'B', widgetId: 'WB', rect: {x: 8, y: 10, w: 8, h: 3}},
+        {id: 'A', widgetId: 'WA', rect: {x: 0, y: 0, w: 16, h: 8}}
+      ]);
+    });
+
+    it('keeps widgets with an odd shared edge touching', () => {
+      expect(halve({x: 0, y: 0, w: 5, h: 3}, {x: 5, y: 0, w: 5, h: 3}, {x: 0, y: 3, w: 10, h: 3})).toEqual([
+        {x: 0, y: 0, w: 3, h: 2}, {x: 3, y: 0, w: 2, h: 2}, {x: 0, y: 2, w: 5, h: 1}
+      ]);
+    });
+
+    it('keeps one-unit widgets at one unit and moves a colliding one down', () => {
+      expect(halve({x: 0, y: 0, w: 1, h: 1}, {x: 1, y: 0, w: 1, h: 1}, {x: 2, y: 0, w: 1, h: 1})).toEqual([
+        {x: 0, y: 0, w: 1, h: 1}, {x: 1, y: 0, w: 1, h: 1}, {x: 1, y: 1, w: 1, h: 1}
+      ]);
+    });
+
+    it('keeps every widget inside the 16 columns without overlaps, for a full grid of any small size', () => {
+      for (const w of [1, 2, 3, 5, 7]) {
+        for (const h of [1, 2, 3]) {
+          const rects: WidgetLayoutItemRect[] = [];
+          for (let y = 0; y + h <= 16; y += h) {
+            for (let x = 0; x + w <= 32; x += w) {
+              rects.push({x, y, w, h});
+            }
+          }
+          const halved = halve(...rects);
+          expect(halved.every(r => r.w >= 1 && r.h >= 1 && r.x >= 0 && r.x + r.w <= 16)).toBe(true);
+          expect(halved.some((a, i) => halved.slice(i + 1).some(b => overlaps(a, b)))).toBe(false);
+        }
+      }
+    });
+
+    it('pulls a widget saved past the right edge back inside', () => {
+      expect(halve({x: 31, y: 0, w: 4, h: 2}, {x: 0, y: 4, w: 40, h: 2})).toEqual([
+        {x: 14, y: 0, w: 2, h: 1}, {x: 0, y: 2, w: 16, h: 1}
+      ]);
+    });
+  });
+
   describe('createLayoutItem()', () => {
     it('should return a new layout containing the created item', () => {
       const id = 'TEST-ID'
@@ -174,7 +228,7 @@ describe('WidgetLayout', () => {
 
     it('should set x,y to the closest free area based on the provided w,h size', () => {
       const size = {w: 3, h: 3};
-      const expectRect = {x: 16, y: 0, ...size};
+      const expectRect = {x: 4, y: 3, ...size};
       const layout: WidgetLayout = [
         fixtureWidgetLayoutItemA({rect: {x: 2, y: 2, w: 2, h: 2}}),
         fixtureWidgetLayoutItemB({rect: {x: 6, y: 0, w: 10, h: 3}}),

@@ -72,7 +72,7 @@
   병합한다.
 - 결과: `appConfig.memSaver`, `appConfig.telemetry` 같은 중첩 객체는 저장된 값이 기본값을 통째로 덮는다. 중첩 객체에 새 필드를 추가하면 기존 설치에서 그 필드는
   `undefined`다 (추정, 병합 코드에서 도출). (pitfalls: 영속 상태 병합의 깊이)
-- 상태 버전: `currentAppStateVersion = 3`, 마이그레이션 `migrateAppState` (v2: memSaver, v3: 빠진 배치 값을 옛 기본값으로 [fork #114]). 손상 상태 검증 `isPersistentAppState` [fork #49].
+- 상태 버전: `currentAppStateVersion = 4`, 마이그레이션 `migrateAppState` (v2: memSaver, v3: 빠진 배치 값을 옛 기본값으로 [fork #114], v4: 레이아웃 좌표를 절반으로 [fork #121]). 손상 상태 검증 `isPersistentAppState` [fork #49].
 - 앱은 항상 편집 모드가 꺼진 상태로 시작한다 (`editMode` 비저장). 위젯·워크플로우 복사 목록도 재시작하면 비워진다.
 
 #### 구독형 초기화
@@ -271,7 +271,7 @@
 
 #### 격자와 픽셀 변환
 
-- 격자: `widgetLayoutVisibleCols = 32`, `widgetLayoutVisibleRows = 16` [fork #34, 원래 16×8].
+- 격자: `widgetLayoutVisibleCols = 16`, `widgetLayoutVisibleRows = 8` [upstream. fork #34에서 32×16으로 바꿨다가 #121에서 되돌림].
 - 칸 크기는 worktable 실측 크기에서 간격과 여백을 빼고 칸 수로 나눈다 (`calcGridColWidth`, `calcGridRowHeight`). 칸 간격 `itemMargin` 4px, 바깥 여백
   `layoutPadding` 4px [fork #34, 원래 6px].
 - `layoutPadding`과 `.layout-item:after` spacer (`widgetLayout.module.scss`)는 같은 값을 유지한다 (두 파일에 서로 참조하는 주석, CHANGES #34
@@ -331,7 +331,7 @@
 주의점:
 
 - `minSize`는 추가 시 기본 크기를 겸한다. minSize를 바꾸면 새 위젯의 크기도 바뀐다 (CHANGES #34). (pitfalls: minSize의 이중 역할)
-- #34의 격자 변경에는 마이그레이션이 없다. 16×8 좌표로 저장된 위젯은 1/4 크기로 보인다. (pitfalls: 격자 상수와 저장 좌표)
+- 저장 좌표는 격자 단위다. #121은 버전 2, 3의 좌표를 `halveLayoutUnits`로 절반으로 바꾼다. (pitfalls: 격자 상수와 저장 좌표)
 - `useElementRect`는 위치만 바뀌는 경우를 감지하지 못한다. 공용 hook 섹션 참고. (pitfalls: useElementRect의 재측정 시점)
 
 ### 위젯 생애주기

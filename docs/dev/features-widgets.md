@@ -248,12 +248,13 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 
 #### minSize와 기본 크기
 
-- 격자는 가로 32칸 × 세로 16칸이다 (`src/renderer/base/widgetLayout.ts`의 `widgetLayoutVisibleCols`,
-  `widgetLayoutVisibleRows`) [fork #34]. upstream은 16×8이다.
+- 격자는 가로 16칸 × 세로 8칸이다 (`src/renderer/base/widgetLayout.ts`의 `widgetLayoutVisibleCols`,
+  `widgetLayoutVisibleRows`) [upstream. fork #34에서 32×16으로 바꿨다가 #121에서 되돌림].
 - `minSize`는 리사이즈 하한이면서, `addWidgetToWorkflow`, `pasteWidgetToWorkflow`, `dropOnWorktableLayout`에서 새 레이아웃 항목의 기본 크기로
   쓰인다.
 - 값의 이력: 세로 최소를 1칸으로 낮춤 [fork #17] → 격자 2배에 맞춰 ×2 [fork #34] → 버튼형 4종 (link-opener, file-opener, commander, timer)은 1×1로
-  되돌림 [fork #34 후속] → #34 이후 추가된 6종을 실제 화면 기준으로 상향 [fork #34 후속, 2026-10-05].
+  되돌림 [fork #34 후속] → #34 이후 추가된 6종을 실제 화면 기준으로 상향 [fork #34 후속, 2026-10-05] → 격자를 16×8로
+  되돌리며 upstream 위젯은 upstream 값, 포크 위젯은 절반 (홀수는 올림)으로 [fork #121].
 - minSize를 올려도 이미 배치된 위젯 크기는 바뀌지 않고, 다음 리사이즈부터 새 하한이 적용된다.
 
 #### 동적 아이콘과 동적 타이틀
@@ -298,22 +299,22 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 
 | id               | 이름           | minSize | requiresApi                            | requiresState  | 저장 키 (dataStorage)                                                  | 출처                                         |
 |------------------|----------------|---------|----------------------------------------|----------------|------------------------------------------------------------------------|----------------------------------------------|
-| `calculator`     | Calculator     | 3×5     | clipboard                              |                | 없음                                                                   | [fork #57 #77]                               |
-| `clock`          | Clock          | 3×2     | 없음                                   |                | 없음                                                                   | [fork #56]                                   |
+| `calculator`     | Calculator     | 2×3     | clipboard                              |                | 없음                                                                   | [fork #57 #77]                               |
+| `clock`          | Clock          | 2×1     | 없음                                   |                | 없음                                                                   | [fork #56]                                   |
 | `commander`      | Commander      | 1×1     | terminal                               |                | 없음                                                                   | [upstream, fork #75 변경]                    |
-| `d-day`          | D-Day          | 3×2     | 없음                                   |                | 없음                                                                   | [fork #51]                                   |
+| `d-day`          | D-Day          | 2×1     | 없음                                   |                | 없음                                                                   | [fork #51]                                   |
 | `file-opener`    | File Opener    | 1×1     | shell, icon                            | apps           | 없음                                                                   | [upstream, fork #21 #22 #63 #75 변경]        |
 | `link-opener`    | Link Opener    | 1×1     | shell, icon                            |                | 없음                                                                   | [upstream, fork #21 #22 #72 #75 변경]        |
 | `note`           | Note           | 2×2     | clipboard, dataStorage                 | sharedDataKeys | `note`                                                                 | [upstream, fork #8 #10 #39 #40 #50 #72 변경] |
-| `system-monitor` | System Monitor | 3×3     | systemStats                            |                | 없음                                                                   | [fork #60 #98]                               |
-| `terminal`       | Terminal       | 4×3     | pty, shell                             |                | 없음                                                                   | [fork #100 #102]                             |
-| `timer`          | Timer          | 1×1     | dataStorage                            |                | `state`                                                                | [upstream, fork #54 #72 #73 변경]            |
-| `to-do-list`     | To-Do List     | 4×2     | dataStorage                            |                | `todo` (프로젝트 공유)                                                 | [upstream, fork #9 #18 #26 #40 #50 #63 변경] |
-| `web-query`      | Web Query      | 4×2     | shell, widgets, dataStorage            |                | `history`                                                              | [upstream, fork #46 #47 #59 #66 변경]        |
-| `webpage`        | Webpage        | 4×2     | clipboard, shell, process, dataStorage, translate |                | `activeTab` (멀티탭일 때)                                              | [upstream, fork 다수 변경]                   |
+| `system-monitor` | System Monitor | 2×2     | systemStats                            |                | 없음                                                                   | [fork #60 #98]                               |
+| `terminal`       | Terminal       | 2×2     | pty, shell                             |                | 없음                                                                   | [fork #100 #102]                             |
+| `timer`          | Timer          | 1×2     | dataStorage                            |                | `state`                                                                | [upstream, fork #54 #72 #73 변경]            |
+| `to-do-list`     | To-Do List     | 2×2     | dataStorage                            |                | `todo` (프로젝트 공유)                                                 | [upstream, fork #9 #18 #26 #40 #50 #63 변경] |
+| `web-query`      | Web Query      | 2×1     | shell, widgets, dataStorage            |                | `history`                                                              | [upstream, fork #46 #47 #59 #66 변경]        |
+| `webpage`        | Webpage        | 2×2     | clipboard, shell, process, dataStorage, translate |                | `activeTab` (멀티탭일 때)                                              | [upstream, fork 다수 변경]                   |
 
 - 모든 위젯 폴더에는 `index.ts`, `settings.tsx`, `widget.tsx`, `icons/`가 있다.
-- upstream 위젯 8종의 upstream 시점 minSize (16×8 격자): Commander·File Opener·Link Opener 1×1, Timer 1×2, Web Query 2×1,
+- upstream 위젯 8종의 minSize는 upstream과 같다 [fork #121]: Commander·File Opener·Link Opener 1×1, Timer 1×2, Web Query 2×1,
   Note·To-Do List·Webpage 2×2.
 
 ### 위젯별 상세
@@ -591,9 +592,8 @@ AI 작업이 없는 위젯 (Clock, Calculator, D-Day, System Monitor)은 `widget
 #### 템플릿 (`_template`)
 
 - **역할**: 새 위젯 스캐폴드. `widgets/index.ts`에 등록되지 않는다.
-- **파일**: `index.ts`(`id: 'widget-id'`, `minSize: 2×2`, `requiresApi: []`), `settings.tsx`(`text` 설정 하나와 `SettingBlock` 편집기 [fork #94]),
+- **파일**: `index.ts`(`id: 'widget-id'`, `minSize: 1×1`, `requiresApi: []`), `settings.tsx`(`text` 설정 하나와 `SettingBlock` 편집기 [fork #94]),
   `widget.tsx`(설정 텍스트 표시), `icons/`.
-- **포크 변경**: 템플릿 `minSize`를 1×1에서 2×2로 바꿨다. 격자 2배 커밋 (e5fee45)에 포함된 변경이다 [fork #34].
 
 ### 저장 실패와 위젯 생애주기 보완 [fork #97]
 
