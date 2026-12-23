@@ -34,7 +34,8 @@ function nudgedLayout(state: AppState, workflowId: EntityId, widgetId: EntityId,
   }
   if (nudge.w || nudge.h) {
     const widget = entityStateActions.widgets.getOne(state, widgetId);
-    const minSize = (widget && entityStateActions.widgetTypes.getOne(state, widget.type)?.minSize) || { w: 1, h: 1 };
+    const typeMinSize = (widget && entityStateActions.widgetTypes.getOne(state, widget.type)?.minSize) || { w: 1, h: 1 };
+    const minSize = { w: Math.min(typeMinSize.w, item.rect.w), h: Math.min(typeMinSize.h, item.rect.h) };
     const atRightEdge = item.rect.x + item.rect.w >= widgetLayoutVisibleCols;
     const delta = nudge.w && atRightEdge ? { left: nudge.w, bottom: nudge.h } : { right: nudge.w, bottom: nudge.h };
     layout = resizeLayoutItemByEdges(layout, item.id, delta, minSize);

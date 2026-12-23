@@ -12,7 +12,8 @@ const localhostWithPortRe = /^localhost:\d{1,5}(?:[/?#]|$)/i;
 export function sanitizeUrl(url: string, defPrefix: string = 'https://'): string {
   url = url.trim();
   if (localhostWithPortRe.test(url)) {
-    return 'http://' + url;
+    const localUrl = 'http://' + url;
+    return URL.canParse(localUrl) ? localUrl : '';
   }
   try {
     new URL(url);

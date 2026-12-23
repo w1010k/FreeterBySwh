@@ -16,7 +16,7 @@
 |-----------------------|--------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------|----------------------------------------------------------|
 | 위젯 타입 계약        | `src/renderer/base/widgetType.ts` `WidgetType`                                                                                             | 위젯 타입가 갖춰야 할 필드                                  | [upstream]                                               |
 | 위젯 인스턴스         | `src/renderer/base/widget.ts` `Widget`, `WidgetEnv`, `createWidget`, `getWidgetDisplayName`, `resolveWidgetSharedKeyId`                    | 엔티티, 배치 환경, 헬퍼                                     | [upstream, fork #8 변경]                                 |
-| 위젯 목록             | `src/renderer/widgets/index.ts` 기본 export 배열                                                                                           | 등록된 위젯 타입 14개                                       | [upstream, fork 신규 위젯 추가]                          |
+| 위젯 목록             | `src/renderer/widgets/index.ts` 기본 export 배열                                                                                           | 등록된 위젯 타입 13개                                       | [upstream, fork 신규 위젯 추가]                          |
 | 레지스트리            | `src/renderer/registry/registry.ts` `registry.getWidgetTypes`                                                                              | 위 배열을 그대로 반환                                       | [upstream]                                               |
 | 팔레트 목록           | `src/renderer/base/state/ui.ts` `palette.widgetTypeIds`                                                                                    | "Add Widget"에 보이는 위젯 타입 목록. 하드코딩 배열, 비영속 | [upstream, fork 위젯마다 추가]                           |
 | 위젯 API 정의         | `src/renderer/base/widgetApi.ts` `WidgetApi`, `WidgetSettingsApi`, `WidgetHeaderTabs`, `createWidgetApiFactory`                            | 위젯이 받는 API의 타입과 조립 함수                          | [upstream, fork #8 #11 #21 #31 #32 #60 #63 #67 #69 변경] |
@@ -212,7 +212,7 @@
 | To-Do (프로젝트 공유) | renderer 모듈 스코프 store(`todoStore.ts`)의 구독자에게 동기 통지. 디스크 쓰기만 IPC                                                                                                                                                                                      | [fork #26]        |
 
 - `useSharedDataChangedEffect(widgetType, scope, shouldSkip, reload)`: `scope`가 nullish면 구독하지 않는다. `shouldSkip`·`reload`
-  는 ref로 보관해 호출부가 memoize하지 않아도 된다.
+  는 `useEffectEvent`로 불러 호출부가 memoize하지 않아도 된다.
 - 같은 창의 위젯끼리는 sender로 자기 쓰기를 구분할 수 없다. Note는 포커스 중 도착한 변경을 보류했다가 blur 때 반영한다 (CHANGES #8, #39).
 - To-Do가 브로드캐스트 경로를 버린 이유: 7~8단계 체인 어딘가에서 알림이 조용히 유실되는 사례가 있었다 (상세: CHANGES #26).
 
@@ -491,7 +491,7 @@
   `term.options.theme`에 넣고, 테마가 바뀌면 바로 바꾼다. `minimumContrastRatio: 4.5`로 프로그램이 정한 배경 위의 글자도 읽힌다. 팔레트의 글자색도 기본 배경 대비 4.5:1 이상이다 (`tests/renderer/widgets/terminal/theme.spec.ts`) [fork #103].
 - **역할**: 위젯 안의 셸 [fork #100]. xterm.js로 그리고 (화면이 열린 다음 프레임에 `@xterm/addon-webgl`; 실패하거나 WebGL 컨텍스트를 잃으면 DOM 렌더러. 뷰가 닫힐 때 `WEBGL_lose_context`로 컨텍스트를 돌려준다: 애드온은 돌려주지 않고, Chromium은 몇 개만 두고 가장 오래된 것을 잃게 한다) main의 node-pty 셸과 `pty` 모듈로 주고받는다. 키 입력은 `pty.write`가 응답 없는 `send`로 보낸다.
 - **설정**: `shell` (빈 값은 플랫폼 기본: Windows는 PowerShell 7이 있으면 pwsh, 없으면 Windows PowerShell), `cwd` (빈 값은 사용자 홈, main `terminalHost`의 `defaultCwd`), `startCommand` (셸 시작 뒤 입력), `fontSize` (기본 13, 6~48, `clampFontSize`), `theme` (아래 **색**), `customActions: {id, name, input}[]`, `actionBar: {hidden, order}` [fork #116]. `fontSize`, `theme`, 액션은 바로 적용되고, 나머지는 Restart Shell 뒤 적용된다.
-- **탭**: 헤더 탭으로 셸을 여러 개 연다 (+로 추가, x로 닫기; 마지막 탭에는 x가 없다). 모듈 수준 `tabsByWidget`이 위젯별 탭 (세션 키: 첫 탭은 위젯 id, 나머지는 `<위젯 id>#<n>`)과 선택한 탭을 가져, 다시 마운트해도 탭이 그대로다. 화면은 선택한 탭만 그리고 (`LiveTerminal`을 세션 키로 다시 마운트), 다른 탭의 셸은 main에서 계속 돈다. 탭 이름은 셸이 정한 제목 (main의 화면 사본이 받는 OSC 제목, `pty.onTitle`; 보이지 않는 탭도 바뀐다), 없으면 `Shell <n>`. 탭 x는 보조 기술에서 숨긴 마우스용이고, 탭 자체가 Delete로 닫힌다 (탭 목록에는 탭만 둔다). 위젯 삭제는 모든 탭의 셸을 끝낸다. "항상 허용" 작업이 띄운 Terminal의 대기는 첫 탭에만 적용한다. 탭 목록은 앱을 다시 시작하면 하나로 돌아간다.
+- **탭**: 헤더 탭으로 셸을 여러 개 연다 (+로 추가, x로 닫기; 마지막 탭에는 x가 없다). 모듈 수준 `tabsByWidget`이 위젯별 탭 (세션 키: 첫 탭은 위젯 id, 나머지는 `<위젯 id>#<n>`)과 선택한 탭을 가져, 다시 마운트해도 탭이 그대로다. 화면은 선택한 탭만 그리고 (`LiveTerminal`을 세션 키로 다시 마운트), 다른 탭의 셸은 main에서 계속 돈다. 탭 이름은 셸이 정한 제목 (main의 화면 사본이 받는 OSC 제목, `pty.onTitle`; 보이지 않는 탭도 바뀐다), 없으면 `Shell <n>`. 탭 x는 보조 기술에서 숨긴 마우스용이고, 탭 자체가 Delete로 닫힌다 (탭 목록에는 탭만 둔다). 위젯 삭제는 모든 탭의 셸을 끝낸다. 탭 목록은 앱을 다시 시작하면 하나로 돌아간다.
 - **셸 선택**: + 옆 ▾ 메뉴는 `pty.shells()` (main이 처음 필요할 때 한 번 찾은 목록: PowerShell 7, Windows PowerShell, 명령 프롬프트, Git Bash, 배포판이 있을 때의 WSL; 그 밖의 OS는 `$SHELL`과 `/etc/shells`를 이름마다 하나, 셸 아닌 항목 제외)를 보여 주고 (renderer는 모듈 수준 `shellsAsked`로 한 번만 묻는다), 고른 셸로 탭을 연다. 모듈 수준 `shellByKey`가 그 탭의 셸을 기억해 Restart Shell도 같은 셸로 시작한다. +와 메뉴 밖의 탭은 설정의 `shell`을 쓴다. Git Bash는 인자 없이 띄운다 (로그인 셸 아님) [fork #102].
 - **링크**: `@xterm/addon-web-links`. 출력의 URL은 Ctrl+클릭 (Mac은 Cmd+클릭)일 때만 `shell.openExternalUrl`로 연다. 그냥 클릭은 글 선택이다 (Windows Terminal과 같다) [fork #102]. 프로그램이 이스케이프 시퀀스로 붙인 OSC 8 링크 (Claude Code 등)는 xterm의 `linkHandler` 옵션이 맡는다. 일반 URL처럼 Ctrl+클릭 (Mac은 Cmd+클릭)에만 반응하고, 보이는 글과 주소가 다를 수 있어 `widgetApi.confirm` (Open Link, Cancel이 기본)으로 물은 뒤 `shell.openExternalUrl`로 연다. 확인 상자와 열기에는 `new URL(uri).href` (punycode 도메인, 방향·폭 없는 문자 퍼센트 인코딩)를 써서 주소를 다른 사이트처럼 위장하지 못하게 한다. 옵션이 없으면 xterm 기본 처리가 그냥 클릭에 `window.confirm` (창 전체를 멈추고 OK가 기본)을 띄운 뒤 `window.open`을 부르는데, 메인 창의 `setWindowOpenHandler`가 거부해 열리지 않는다. xterm은 http(s) 링크만 넘긴다 (`allowNonHttpProtocols` 기본 false).
 - **확대·축소**: Ctrl+= / Ctrl++ / Ctrl+- / Ctrl+휠 (휠 거리 `WHEEL_STEP` 100px마다 한 단계, 가로 휠 무시), Ctrl+0은 `fontSize`로 복귀. 한 단계는 지금 보이는 크기에서 움직인다. `^_`는 Ctrl+Shift+-로 셸에 간다. 위젯을 지우면 `zoomByWidget` 항목도 지운다. 위젯은 자기 설정을 바꾸지 못하므로 확대 정도는 모듈 수준 `zoomByWidget` (설정 크기와의 차이)에 앱 세션 동안만 둔다. 모든 탭에 적용되고, 다시 마운트해도 유지된다. 휠은 화면 상자의 capture 리스너가 xterm 스크롤과 페이지 확대보다 먼저 막는다. 크기가 바뀌면 `term.options.fontSize`를 바꾸고 `fit` 뒤 셸에 크기를 보낸다 [fork #102].
@@ -519,8 +519,9 @@
 - **동작**: 일시정지/재개 [fork #54], 실행·일시정지 중 헤더에 `mm:ss` 동적 타이틀 [fork #54], 종료 시 사운드와 `new Notification` [fork #72].
 - **주의점**: `useAudioFile`이 돌려주는 객체는 `useMemo`로 고정된다. Timer의 1초 interval은 이 객체를 deps로 쓰므로, 고정되지 않으면 렌더마다 interval이 다시 시작된다.
 - **주의점**: 앱이 켜진 채 위젯이 언마운트되면 (기본 Memory Saver에서 프로젝트 전환) 종료를 `backgroundEnd.ts`의 모듈 수준 timeout에 맡긴다. 종료 시각에 소리·알림을
-  내고 대기 상태를 저장한다. 다시 마운트되면 되찾고, 위젯을 지우면 (`onDeleted`) 취소한다. 종료는 1초 interval 외에 종료 시각의 단발 timeout으로도 잡는다. 숨은 창에서
+  내고 대기 상태를 저장한다. 다시 마운트되면 저장된 상태를 읽은 뒤 되찾고, 위젯을 지우면 (`onDeleted`) 취소한다. 종료는 1초 interval 외에 종료 시각의 단발 timeout으로도 잡는다. 숨은 창에서
   반복 타이머가 늦춰져도 제때 울리게 하기 위해서다. 지연은 setTimeout 상한 (2^31-1ms)으로 자르고, 일찍 깨면 다시 건다.
+- **미리보기**: 설정 화면의 Timer는 남은 시간만 보여 준다. 소리·알림을 내지 않고, 상태를 저장하지 않고, 종료를 맡기지도 않는다 (같은 위젯 id의 실제 위젯이 맡는다).
 - **설정 검증**: `mins`는 0 초과 하루 이하, `endSoundVol`은 0~100으로 자른다. 범위 밖의 볼륨은 Audio에서 예외를 던져 위젯과 설정 화면을 내린다.
 
 #### Pomodoro (`pomodoro`)

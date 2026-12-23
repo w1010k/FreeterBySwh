@@ -270,11 +270,63 @@ describe('Timer Widget', () => {
       expect(notification).toHaveBeenCalledTimes(1);
     });
 
+    it('still ends on time when the widget mounts and unmounts again before its stored state is read', async () => {
+      const { notification } = await startAndUnmount('T-BG-4');
+      const { comp } = setupTimerWidgetSut(fixtureSettings({ mins: 1, endDesktop: true }), {
+        widgetId: 'T-BG-4',
+        mockWidgetApi: { dataStorage: { getJson: jest.fn(() => new Promise(() => undefined)), setJson: jest.fn() } }
+      });
+      comp.unmount();
+
+      act(() => jest.advanceTimersByTime(61000));
+
+      expect(notification).toHaveBeenCalledTimes(1);
+    });
+
     it('does nothing for a deleted widget', async () => {
       const { notification, setJson } = await startAndUnmount('T-BG-3');
 
       widgetType.onDeleted?.('T-BG-3');
       act(() => jest.advanceTimersByTime(61000));
+
+      expect(notification).not.toHaveBeenCalled();
+      expect(setJson).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('in the Widget Settings preview', () => {
+    const setupPreview = async (widgetId: string) => {
+      const notification = jest.fn();
+      (window as unknown as { Notification: jest.Mock }).Notification = notification;
+      const setJson = jest.fn();
+      const sut = setupTimerWidgetSut(fixtureSettings({ mins: 1, endDesktop: true }), {
+        widgetId,
+        env: { area: 'shelf', isPreview: true },
+        mockWidgetApi: { dataStorage: { getJson: jest.fn(async () => ({ endMsecs: Date.now() + 30000, pausedLeft: null })), setJson } }
+      });
+      await act(async () => undefined);
+      return { ...sut, notification, setJson };
+    };
+    afterEach(() => {
+      delete (window as unknown as { Notification?: jest.Mock }).Notification;
+    });
+
+    it('does not ring at the end, since the widget itself rings', async () => {
+      const { notification, setJson } = await setupPreview('T-PRE-1');
+      expect(screen.getByText('00:30')).toBeInTheDocument();
+
+      act(() => jest.advanceTimersByTime(31000));
+
+      expect(screen.getByRole('button', { name: /start/i })).toBeInTheDocument();
+      expect(notification).not.toHaveBeenCalled();
+      expect(setJson).not.toHaveBeenCalled();
+    });
+
+    it('leaves no background end and no stored state behind when the dialog closes', async () => {
+      const { comp, notification, setJson } = await setupPreview('T-PRE-2');
+
+      comp.unmount();
+      act(() => jest.advanceTimersByTime(31000));
 
       expect(notification).not.toHaveBeenCalled();
       expect(setJson).not.toHaveBeenCalled();

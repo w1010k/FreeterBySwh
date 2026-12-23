@@ -65,6 +65,20 @@ describe('nudgeLayoutItemUseCase.canNudge()', () => {
     expect(nudge.canNudge('WF', 'NO-SUCH-ID', { x: 1 })).toBe(false);
   });
 
+  it('never grows a widget already smaller than the type minimum when asked to shrink it', async () => {
+    const { appStore, rect, nudge } = await setup({ w: 6, h: 5 });
+    const state = appStore.get();
+
+    expect(nudge.canNudge('WF', 'W', { w: -1 })).toBe(false);
+    expect(nudge.canNudge('WF', 'W', { h: -1 })).toBe(false);
+    nudge('WF', 'W', { w: -1 });
+    nudge('WF', 'W', { h: -1 });
+    expect(appStore.get()).toBe(state);
+
+    nudge('WF', 'W', { w: 1 });
+    expect(rect()).toEqual({ x: 2, y: 2, w: 5, h: 3 });
+  });
+
   it('grows a widget at the right edge of the grid to the left', async () => {
     const { rect, nudge } = await setup();
     nudge('WF', 'W', { x: 10 });

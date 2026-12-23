@@ -470,7 +470,7 @@
   이름을 대소문자 그대로 기록한다). Linux는 쿠키 암호화 키의 키링 항목 이름이 앱 이름을 따르므로 Webpage 로그인 세션이 끊길 수 있다 (추정, 확인하지 못함. Windows는 키가 `userData`
   안에 있어 영향이 없다).
 - 남은 것: GPL-3.0과 원저작자 (Alex Kaul) 저작권 표기는 유지한다. 미국에 ACEDECK 상표 출원 (9류, 심사 중, 2025-09 출원)이 있다. 상업 배포 전에 확인한다.
-- 근거: `src/main/base/userDataDir.ts`, `src/main/index.ts`, `electron-builder.config.js`, `resources/bin/`,
+- 근거: `src/main/base/userDataDir.ts`, `src/main/index.ts`, `electron-builder.config.js`,
   `src/main/infra/appDataBackup/appDataBackup.ts`, CHANGES #112
 
 ### 레이아웃과 화면
@@ -602,7 +602,7 @@
   검색어가 어느 사이트로 가는지 알 수 없다.
 - 버린 대안: 내장 엔진에서도 `descr`를 보존해 placeholder로 쓰기 (기존 위젯의 placeholder가 예전 Custom 설명으로 바뀐다). Custom에서 내장 엔진으로 돌아올 때 `descr`를
   `placeholder`로 되돌리기 (사용자가 쓴 값과 엔진 문구를 옮긴 값을 구분할 수 없다. 돌아오면 사용자가 다시 입력한다).
-- 근거: CHANGES #118, `src/renderer/widgets/web-query/{settings.tsx,widget.tsx,aiActions.ts}`
+- 근거: CHANGES #118, `src/renderer/widgets/web-query/{settings.tsx,widget.tsx}`
 
 #### D89. 오류 로그는 데이터 폴더 옆 파일, IPC 인자는 기록하지 않음
 

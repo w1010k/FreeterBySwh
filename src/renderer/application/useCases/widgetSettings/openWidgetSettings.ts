@@ -19,7 +19,7 @@ export function createOpenWidgetSettingsUseCase({
     let state = appStore.get();
     const widget = entityStateActions.widgets.getOne(state, widgetId);
 
-    if (widget) {
+    if (widget && entityStateActions.widgetTypes.getOne(state, widget.type)) {
       state = modalScreensStateActions.openModalScreen(state, 'widgetSettings', {
         widgetInEnv: {
           widget,

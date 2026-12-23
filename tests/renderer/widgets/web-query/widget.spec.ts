@@ -244,6 +244,18 @@ describe('Web Query Widget', () => {
       expect(openExternalUrl).toHaveBeenCalledWith('https://freeter.io/query%20some%20query');
     })
 
+    it('should keep "$" sequences of the typed query as typed', async () => {
+      const openExternalUrl = jest.fn();
+      const { userEvent } = setupSut(
+        fixtureSettings1(SettingsMode.Browser, { engine: '', query: 'price QUERY', url: 'freeter.io/QUERY' }),
+        { mockWidgetApi: { shell: { openExternalUrl } } }
+      );
+
+      await userEvent.type(screen.getByRole('combobox'), '$$5 $&[enter]');
+
+      expect(openExternalUrl).toHaveBeenCalledWith(`https://freeter.io/${encodeURIComponent('price $$5 $&')}`);
+    })
+
     it('should build a right url, when engine!=custom', async () => {
       const someQuery = 'some query';
       const openExternalUrl = jest.fn();

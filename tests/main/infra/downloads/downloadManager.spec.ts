@@ -18,6 +18,7 @@ import { EventEmitter } from 'node:events';
 
 const sep = process.platform === 'win32' ? '\\' : '/';
 const p = (...parts: string[]) => parts.join(sep);
+const root = process.platform === 'win32' ? 'C:' : '';
 
 describe('DownloadManager', () => {
   beforeEach(() => {
@@ -42,7 +43,7 @@ describe('DownloadManager', () => {
 
   it('should reserve distinct paths for simultaneous downloads across sessions', () => {
     const manager = createDownloadManager();
-    manager.setDownloadDir(p('C:', 'dl'));
+    manager.setDownloadDir(p(root, 'dl'));
     const otherSession = new EventEmitter();
     app.emit('session-created', otherSession);
     const first = download();
@@ -51,13 +52,13 @@ describe('DownloadManager', () => {
     session.defaultSession.emit('will-download', {}, first);
     otherSession.emit('will-download', {}, second);
 
-    expect(first.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', 'a.txt'));
-    expect(second.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', 'a (1).txt'));
+    expect(first.setSavePath).toHaveBeenCalledWith(p(root, 'dl', 'a.txt'));
+    expect(second.setSavePath).toHaveBeenCalledWith(p(root, 'dl', 'a (1).txt'));
   });
 
   it.each(['completed', 'cancelled', 'interrupted'])('should release a reservation when a download is %s', state => {
     const manager = createDownloadManager();
-    manager.setDownloadDir(p('C:', 'dl'));
+    manager.setDownloadDir(p(root, 'dl'));
     const first = download();
     const second = download();
     session.defaultSession.emit('will-download', {}, first);
@@ -66,49 +67,49 @@ describe('DownloadManager', () => {
     const third = download();
     session.defaultSession.emit('will-download', {}, third);
 
-    expect(second.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', 'a (1).txt'));
-    expect(third.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', 'a.txt'));
+    expect(second.setSavePath).toHaveBeenCalledWith(p(root, 'dl', 'a (1).txt'));
+    expect(third.setSavePath).toHaveBeenCalledWith(p(root, 'dl', 'a.txt'));
   });
 
   it('should release the path if setting it fails', () => {
-    createDownloadManager().setDownloadDir(p('C:', 'dl'));
+    createDownloadManager().setDownloadDir(p(root, 'dl'));
     const first = download();
     first.setSavePath.mockImplementation(() => { throw new Error('refused'); });
     session.defaultSession.emit('will-download', {}, first);
     const second = download();
     session.defaultSession.emit('will-download', {}, second);
 
-    expect(second.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', 'a.txt'));
+    expect(second.setSavePath).toHaveBeenCalledWith(p(root, 'dl', 'a.txt'));
   });
 
   it('should treat differently cased Windows paths as one reservation', () => {
-    createDownloadManager().setDownloadDir(p('C:', 'dl'));
+    createDownloadManager().setDownloadDir(p(root, 'dl'));
     const first = download('a.txt');
     const second = download('A.txt');
     session.defaultSession.emit('will-download', {}, first);
     session.defaultSession.emit('will-download', {}, second);
 
-    expect(second.setSavePath).toHaveBeenCalledWith(p('C:', 'dl', process.platform === 'win32' ? 'A (1).txt' : 'A.txt'));
+    expect(second.setSavePath).toHaveBeenCalledWith(p(root, 'dl', process.platform === 'win32' ? 'A (1).txt' : 'A.txt'));
   });
 });
 
 describe('resolveUniqueSavePath()', () => {
   it('should use the plain path when nothing collides', () => {
-    expect(resolveUniqueSavePath(p('C:', 'dl'), 'a.txt', () => false)).toBe(p('C:', 'dl', 'a.txt'));
+    expect(resolveUniqueSavePath(p(root, 'dl'), 'a.txt', () => false)).toBe(p(root, 'dl', 'a.txt'));
   });
 
   it('should append " (n)" before the extension on collision, picking the first free n', () => {
-    const taken = new Set([p('C:', 'dl', 'a.txt'), p('C:', 'dl', 'a (1).txt')]);
-    expect(resolveUniqueSavePath(p('C:', 'dl'), 'a.txt', path => taken.has(path))).toBe(p('C:', 'dl', 'a (2).txt'));
+    const taken = new Set([p(root, 'dl', 'a.txt'), p(root, 'dl', 'a (1).txt')]);
+    expect(resolveUniqueSavePath(p(root, 'dl'), 'a.txt', path => taken.has(path))).toBe(p(root, 'dl', 'a (2).txt'));
   });
 
   it('should handle filenames without an extension', () => {
-    const taken = new Set([p('C:', 'dl', 'README')]);
-    expect(resolveUniqueSavePath(p('C:', 'dl'), 'README', path => taken.has(path))).toBe(p('C:', 'dl', 'README (1)'));
+    const taken = new Set([p(root, 'dl', 'README')]);
+    expect(resolveUniqueSavePath(p(root, 'dl'), 'README', path => taken.has(path))).toBe(p(root, 'dl', 'README (1)'));
   });
 
   it('should only suffix the base name, keeping multi-dot extensions intact', () => {
-    const taken = new Set([p('C:', 'dl', 'archive.tar.gz')]);
-    expect(resolveUniqueSavePath(p('C:', 'dl'), 'archive.tar.gz', path => taken.has(path))).toBe(p('C:', 'dl', 'archive.tar (1).gz'));
+    const taken = new Set([p(root, 'dl', 'archive.tar.gz')]);
+    expect(resolveUniqueSavePath(p(root, 'dl'), 'archive.tar.gz', path => taken.has(path))).toBe(p(root, 'dl', 'archive.tar (1).gz'));
   });
 });

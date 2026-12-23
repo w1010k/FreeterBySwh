@@ -120,6 +120,7 @@ async function fetchBytes(
   try {
     const res = await fetchFn(url, {
       redirect: 'follow',
+      cache: 'no-store',
       signal: controller.signal,
       headers: {
         'Accept': accept,
@@ -141,6 +142,7 @@ async function fetchBytes(
     return null;
   } finally {
     clearTimeout(timer);
+    controller.abort();
   }
 }
 

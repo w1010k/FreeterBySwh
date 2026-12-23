@@ -37,6 +37,21 @@ describe('getFavicon response cleanup', () => {
   });
 });
 
+describe('getFavicon requests', () => {
+  it('bypasses the HTTP cache and closes every request, also one whose body was read only up to the cap', async () => {
+    const inits: RequestInit[] = [];
+    const fetchFn = jest.fn(async (url: string, init: RequestInit) => {
+      inits.push(init);
+      return url.endsWith('/favicon.ico') ? new Response('', { status: 404 }) : new Response('x'.repeat(200 * 1024));
+    });
+
+    await createIconProvider(fetchFn).getFavicon('https://example.com/');
+
+    expect(inits).toHaveLength(2);
+    expect(inits.map(init => [init.cache, init.signal?.aborted])).toEqual([['no-store', true], ['no-store', true]]);
+  });
+});
+
 describe('getFavicon HTML fallback', () => {
   afterEach(() => jest.restoreAllMocks());
 

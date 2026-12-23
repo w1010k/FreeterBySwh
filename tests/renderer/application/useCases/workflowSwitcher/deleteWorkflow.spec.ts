@@ -260,4 +260,26 @@ describe('deleteWorkflowUseCase()', () => {
 
     expect(appStore.get()).toEqual(expectState);
   })
+
+  it('should keep changes made while the message box is open', async () => {
+    const initState = fixtureAppState({
+      entities: {
+        projects: fixtureProjectAInColl({ id: 'P', workflowIds: ['WF1', 'WF2'], currentWorkflowId: 'WF2' }),
+        workflows: { ...fixtureWorkflowAInColl({ id: 'WF1' }), ...fixtureWorkflowBInColl({ id: 'WF2' }) }
+      },
+      ui: { projectSwitcher: fixtureProjectSwitcher({ currentProjectId: 'P' }) }
+    });
+    const { appStore, deleteWorkflowUseCase, dialogProviderMock } = await setup(initState);
+    jest.mocked(dialogProviderMock.showMessageBox).mockImplementation(async () => {
+      const state = appStore.get();
+      appStore.set({ ...state, entities: { ...state.entities, widgets: fixtureWidgetAInColl({ id: 'ADDED-MEANWHILE' }) } });
+      return { response: 0 } as MessageBoxResult;
+    });
+
+    await deleteWorkflowUseCase('WF1');
+
+    const { entities } = appStore.get();
+    expect(Object.keys(entities.workflows)).toEqual(['WF2']);
+    expect(Object.keys(entities.widgets)).toEqual(['ADDED-MEANWHILE']);
+  })
 })

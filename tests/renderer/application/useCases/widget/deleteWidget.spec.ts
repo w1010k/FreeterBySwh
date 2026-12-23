@@ -193,4 +193,24 @@ describe('deleteWidgetUseCase()', () => {
 
     expect(appStore.get()).toEqual(expectState);
   })
+
+  it('should keep changes made while the message box is open', async () => {
+    const initState = fixtureAppState({
+      entities: { widgets: { ...fixtureWidgetAInColl({ id: 'W1' }), ...fixtureWidgetBInColl({ id: 'W2' }) } },
+      ui: { shelf: fixtureShelf({ widgetList: [fixtureWidgetListItemA({ widgetId: 'W1' }), fixtureWidgetListItemB({ widgetId: 'W2' })] }) }
+    });
+    const { appStore, deleteWidgetUseCase, dialogProviderMock } = await setup(initState);
+    jest.mocked(dialogProviderMock.showMessageBox).mockImplementation(async () => {
+      const state = appStore.get();
+      appStore.set({ ...state, ui: { ...state.ui, widgetDynamicTitles: { W1: '00:10', W2: '00:20' }, topBar: !initState.ui.topBar } });
+      return { response: 0 } as MessageBoxResult;
+    });
+
+    await deleteWidgetUseCase('W1', fixtureWidgetEnvAreaShelf());
+
+    const { entities, ui } = appStore.get();
+    expect(Object.keys(entities.widgets)).toEqual(['W2']);
+    expect(ui.widgetDynamicTitles).toEqual({ W2: '00:20' });
+    expect(ui.topBar).toBe(!initState.ui.topBar);
+  })
 })

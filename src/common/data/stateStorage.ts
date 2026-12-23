@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { createVersionedObject, isVersionedObject, MigrateVersionedObject, unwrapVersionedObject } from '@common/base/versionedObject';
+import { createVersionedObject, isVersionedObject, MigrateVersionedObject, unwrapVersionedObject, VersionedObject } from '@common/base/versionedObject';
 import { DataStorage } from '@common/application/interfaces/dataStorage';
 import { withWriteRetry } from '@common/infra/dataStorage/withWriteRetry';
 
@@ -39,7 +39,12 @@ export function createStateStorage<TState extends object, TPersistentState exten
    * falls back to defaults instead of hydrating from a broken object.
    */
   validatePersistentState?: (state: TPersistentState) => boolean,
-  onError?: StateStorageErrorHandler
+  onError?: StateStorageErrorHandler,
+  /**
+   * Whether using the loaded state leaves out a part of it (damaged fields fall back to defaults). When it returns true
+   * the stored text is copied aside like unloadable text, because the next save overwrites the part left out.
+   */
+  leavesOutData?: (state: TPersistentState) => boolean
 ): StateStorage<TState, TPersistentState> {
   let lastJson: string | undefined;
   let lastPersistentState: TPersistentState | undefined;
@@ -90,30 +95,48 @@ export function createStateStorage<TState extends object, TPersistentState exten
     }
   }
 
+  const parseVersionedObject = (text: string): VersionedObject<object> | null => {
+    try {
+      const data: unknown = JSON.parse(text);
+      if (typeof data === 'object' && data !== null && isVersionedObject(data)) {
+        return data;
+      }
+      console.warn(`Persisted state "${stateDataStoragKey}" is not a versioned object; falling back to defaults.`);
+    } catch (err) {
+      console.warn(`Persisted state "${stateDataStoragKey}" is not JSON; falling back to defaults.`, err);
+    }
+    return null;
+  }
+
+  const toPersistentState = (stored: VersionedObject<object>): TPersistentState | null => {
+    try {
+      const state = unwrapVersionedObject(stored, version, migrate);
+      if (!validatePersistentState || validatePersistentState(state)) {
+        return state;
+      }
+      console.warn(`Persisted state "${stateDataStoragKey}" failed validation; falling back to defaults.`);
+    } catch (err) {
+      console.warn(`Could not migrate persisted state "${stateDataStoragKey}"; falling back to defaults.`, err);
+    }
+    return null;
+  }
+
   const loadState = async () => {
     const text = await dataStorage.getText(stateDataStoragKey);
     if (text === undefined) {
       return null;
     }
-    try {
-      const gotData: unknown = JSON.parse(text);
-      if (typeof gotData === 'object' && gotData !== null && isVersionedObject(gotData)) {
-        if (gotData.ver > version) {
-          await dataStorage.setText(`${stateDataStoragKey}-newer-v${gotData.ver}-${Date.now()}`, text);
-        } else if (gotData.ver < version) {
-          await dataStorage.setText(`${stateDataStoragKey}-old-v${gotData.ver}`, text);
-        }
-        const state = unwrapVersionedObject(gotData, version, migrate);
-        if (!validatePersistentState || validatePersistentState(state)) {
-          return state;
-        }
-      }
-      console.warn(`Persisted state "${stateDataStoragKey}" is not a versioned object or failed validation; falling back to defaults.`);
-    } catch (err) {
-      console.warn(`Could not load persisted state "${stateDataStoragKey}"; falling back to defaults.`, err);
+    const stored = parseVersionedObject(text);
+    if (stored && stored.ver > version) {
+      await dataStorage.setText(`${stateDataStoragKey}-newer-v${stored.ver}-${Date.now()}`, text);
+    } else if (stored && stored.ver < version) {
+      await dataStorage.setText(`${stateDataStoragKey}-old-v${stored.ver}`, text);
     }
-    await backUpUnloadableText(text);
-    return null;
+    const state = stored && toPersistentState(stored);
+    if (!state || leavesOutData?.(state)) {
+      await backUpUnloadableText(text);
+    }
+    return state;
   };
   return {
     async loadState() {

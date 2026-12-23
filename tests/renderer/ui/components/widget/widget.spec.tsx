@@ -1064,6 +1064,20 @@ describe('<Widget />', () => {
     expect(labels).toEqual(expect.arrayContaining(['Widget Settings', 'Copy Widget', 'Delete Widget']));
   })
 
+  it('should disable Widget Settings but keep Delete Widget, if the widget has an unexisting type', async () => {
+    const { showContextMenuUseCase } = await setup({
+      appState: fixtureAppState({ entities: { widgetTypes: {} }, ui: { editMode: true } }),
+      widget: fixtureWidgetA({ id: widgetId, type: 'NO-SUCH-TYPE' }),
+      env: fixtureWidgetEnvAreaShelf()
+    });
+
+    expect(screen.getByRole('button', { name: /widget settings/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /delete widget/i })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: /more actions/i }));
+    const items = showContextMenuUseCase.mock.calls[0][0] as Array<{ label?: string; enabled?: boolean }>;
+    expect(items.find(i => i.label === 'Widget Settings')?.enabled).toBe(false);
+  })
+
   it('should display a warning and nothing else, if the widget has an unexisting type', async () => {
     await setup({
       appState: fixtureAppState({

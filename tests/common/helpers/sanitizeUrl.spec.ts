@@ -34,6 +34,7 @@ describe('sanitizeUrl', () => {
   it.each([
     ['localhost:3000', 'http://localhost:3000'],
     ['localhost:5173/app?x=1', 'http://localhost:5173/app?x=1'],
+    ['localhost:80800', ''],
     ['tel:123456', 'tel:123456'],
     ['mailto:me@example.com', 'mailto:me@example.com'],
     ['127.0.0.1:8080', 'https://127.0.0.1:8080'],

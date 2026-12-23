@@ -7,6 +7,7 @@ import { createOpenWidgetSettingsUseCase } from '@/application/useCases/widgetSe
 import { AppState } from '@/base/state/app';
 import { fixtureWidgetA, fixtureWidgetEnvAreaShelf } from '@tests/base/fixtures/widget';
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
+import { fixtureWidgetTypeAInColl } from '@tests/base/state/fixtures/entitiesState';
 import { fixtureModalScreens, fixtureModalScreensData } from '@tests/base/state/fixtures/modalScreens';
 import { fixtureWidgetSettings } from '@tests/base/state/fixtures/widgetSettings';
 import { fixtureAppStore } from '@tests/data/fixtures/appStore';
@@ -32,7 +33,8 @@ describe('openWidgetSettingsUseCase()', () => {
       entities: {
         widgets: {
           [widgetId]: widget
-        }
+        },
+        widgetTypes: fixtureWidgetTypeAInColl({ id: widget.type })
       },
       ui: {
         modalScreens: fixtureModalScreens({
@@ -86,7 +88,8 @@ describe('openWidgetSettingsUseCase()', () => {
       entities: {
         widgets: {
           [widgetId]: widget
-        }
+        },
+        widgetTypes: fixtureWidgetTypeAInColl({ id: widget.type })
       },
       ui: {
         modalScreens: fixtureModalScreens({
@@ -140,7 +143,8 @@ describe('openWidgetSettingsUseCase()', () => {
       entities: {
         widgets: {
           [widgetId]: widget
-        }
+        },
+        widgetTypes: fixtureWidgetTypeAInColl({ id: widget.type })
       },
       ui: {
         modalScreens: fixtureModalScreens({
@@ -160,6 +164,17 @@ describe('openWidgetSettingsUseCase()', () => {
     const expectState = appStore.get();
 
     openWidgetSettingsUseCase('NO-SUCH-ID', env);
+
+    expect(appStore.get()).toBe(expectState);
+  })
+
+  it('should do nothing, if the widget type is not registered (a widget whose type was removed from the app)', async () => {
+    const { appStore, openWidgetSettingsUseCase } = await setup(fixtureAppState({
+      entities: { widgets: { [widgetId]: fixtureWidgetA({ id: widgetId, type: 'NO-SUCH-TYPE' }) }, widgetTypes: {} }
+    }));
+    const expectState = appStore.get();
+
+    openWidgetSettingsUseCase(widgetId, fixtureWidgetEnvAreaShelf());
 
     expect(appStore.get()).toBe(expectState);
   })

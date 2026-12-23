@@ -16,7 +16,7 @@ const queryPlaceholder = 'QUERY';
 const historyKey = 'history';
 const maxHistory = 15;
 
-const replaceQueryPlaceholder = (strWithQuery: string, queryVal: string) => strWithQuery.replaceAll(queryPlaceholder, queryVal);
+const replaceQueryPlaceholder = (strWithQuery: string, queryVal: string) => strWithQuery.replaceAll(queryPlaceholder, () => queryVal);
 
 type WidgetApi = WidgetReactComponentProps<Settings>['widgetApi'];
 

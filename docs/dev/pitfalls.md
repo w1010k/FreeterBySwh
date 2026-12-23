@@ -107,7 +107,7 @@
 - 출처: `[fork #26]`
 - 증상: To-Do 위젯의 `updateActionBar`/`setContextMenuFactory` 등록 effect가 매 렌더 다시 실행됐다.
 - 원인: hook이 매 렌더 새 `setState` 함수를 돌려줬고, 그 함수에 의존하는 콜백과 effect가 연쇄로 새로 만들어졌다. `updateActionBar`는 위젯 셸의 view-model 상태
-  (`setActionBarItemsViewMode`)를 갱신하므로 재등록마다 셸 리렌더가 따라온다.
+  (`setWidgetActionBarItems`)를 갱신하므로 재등록마다 셸 리렌더가 따라온다.
 - 규칙: 위젯 API 등록 effect의 deps에 들어가는 함수는 `useCallback`으로 안정화한다. 외부 store 구독은 `useSyncExternalStore`를 쓴다.
 - 근거: CHANGES #26, `src/renderer/widgets/to-do-list/todoStore.ts` `useTodoListState`,
   `src/renderer/ui/components/widget/widgetViewModel.ts`
@@ -208,11 +208,11 @@
 
 - 출처: `[upstream, fork #11]`
 - 증상: (회피) 런타임 전용 값이 디스크에 저장되면 삭제된 위젯의 키가 계속 쌓인다.
-- 원인: 영속 상태는 `createPersistentAppState`가 런타임 상태에서 필드를 destructure로 빼서 만든다. 빼지 않은 `ui` 필드는 모두 저장된다.
-- 규칙: 런타임 전용 `ui` 필드를 추가하면 `createPersistentAppState`의 제외 목록에 넣고, `createUiState`와 테스트 fixture
+- 원인: 영속 상태의 `ui`는 `pickPersistentUi`가 런타임 상태에서 필드를 destructure로 빼서 만든다. 빼지 않은 `ui` 필드는 모두 저장된다.
+- 규칙: 런타임 전용 `ui` 필드를 추가하면 `pickPersistentUi`의 제외 목록에 넣고, `createUiState`와 테스트 fixture
   (`tests/renderer/base/state/fixtures/appState.ts`)에 기본값을 넣는다. 현재 제외 목록: `copy`, `dragDrop`, `editMode`, `palette`,
   `memSaver`, `modalScreens`, `worktable`, `widgetDynamicTitles`, `systemThemeKind`, `appMenuLabels`, 위젯의 `exposedApi`.
-- 근거: CHANGES #11, `src/renderer/base/state/app.ts` `createPersistentAppState`
+- 근거: CHANGES #11, `src/renderer/base/state/app.ts` `pickPersistentUi`, `createPersistentAppState`
 
 #### 영속 상태 병합의 깊이
 
@@ -237,6 +237,7 @@
 - 규칙: 검증기는 형태만 느슨하게 본다 (`isPersistentAppState`는 `entities`, `ui`가 plain object인지만 본다). 창 상태 형태를 바꾸면
   `isPersistentWindowState`(숫자 4개 + 불리언 3개)를 함께 고친다. 읽기 오류 (파일 잠금 등)는 `fileDataStorage.getText`가 `undefined`로 바꾸므로 "파일 없음"과 구분되지
   않고 백업도 생기지 않는다.
+- 규칙: 버전 사본 (`-newer-`, `-old-`)의 쓰기는 손상 데이터를 처리하는 try 안에 넣지 않는다. 넣으면 쓰기가 한 번 실패했을 때 멀쩡한 데이터가 손상된 것으로 처리되어 빈 상태가 원본을 덮는다.
 - 근거: CHANGES #49, `src/common/data/stateStorage.ts` `createStateStorage`, `src/main/base/state/window.ts`
   `isPersistentWindowState`
 
@@ -264,7 +265,7 @@
 
 - 출처: `[fork #30 #40]`
 - 증상: 변경 직후 앱을 닫거나 워크플로우를 바꾸면 마지막 변경이 사라졌다.
-- 원인: 앱 상태는 5초, Note는 800ms, To-Do는 500ms 디바운스로 저장한다. 위젯별 디바운스는 앱 상태 flush와 별개다. 확인된 손실 경로는 앱 종료다:
+- 원인: 앱 상태는 첫 변경 5초 뒤에, Note는 800ms, To-Do는 500ms 디바운스로 저장한다. 위젯별 디바운스는 앱 상태 flush와 별개다. 확인된 손실 경로는 앱 종료다:
   `beforeunload` 때 대기 중인 저장이 실행되지 않으면, renderer가 닫히면서 타이머도 사라진다 (추정). 언마운트만으로는 대기 중인 저장이 사라지지 않았다 (지금은 없는 Spreadsheet로
   확인, 타이머가 언마운트 뒤에도 실행됨). 언마운트 flush 직후 위젯이 바로 다시 마운트되어도 새 내용을 읽는다. 파일 저장소가 같은 파일의 작업을 순서대로 실행하기
   때문이다 ("같은 파일의 읽기와 쓰기 순서").
@@ -340,14 +341,13 @@
 #### await 뒤의 낡은 state
 
 - 출처: `[upstream]`
-- 증상: (잠재) 확인 대화상자가 떠 있는 동안 다른 경로가 바꾼 상태가 대화상자를 닫은 뒤 되돌아간다.
-- 원인: 여러 비동기 use case가 `await` 전에 `appStore.get()`으로 읽은 `state`로 `await` 뒤에 새 상태를 계산해 `set`한다. 대상은
-  `createDeleteWidgetUseCase`, `createDeleteWorkflowUseCase` (확인 대화상자 뒤), `createPasteWorkflowUseCase`,
-  `createPasteWidgetToWorkflowUseCase`, `createPasteWidgetToShelfUseCase`, `createDropOnWorktableLayoutUseCase`와
-  `createDropOnTopBarListUseCase`의 붙여넣기 분기, `createSaveChangesInProjectManagerUseCase`의 복제 분기다. 그 사이의 변경 (동적 제목 갱신,
-  Memory Saver 타이머 등)은 덮어써진다 (추정: 발생 기록 없음).
-- 규칙: `await` 뒤에 상태를 쓰는 use case는 `appStore.get()`을 다시 호출해 최신 상태 위에서 계산한다. 선례는 `createDeleteSharedDataKeyUseCase`다.
-- 근거: `src/renderer/application/useCases/widget/deleteWidget.ts` `createDeleteWidgetUseCase`,
+- 증상: (2026-12-23 이전) 확인 대화상자가 떠 있는 동안이나 위젯 데이터를 복사하는 동안 다른 경로가 바꾼 상태가, 작업이 끝나면 되돌아갔다. 예: 삭제 확인 창이 떠 있는
+  동안 끝난 Timer의 헤더가 `00:02`로 굳었고, 프로젝트를 복제하는 동안 바꾼 현재 워크플로우가 원래대로 돌아갔다.
+- 원인: 비동기 use case가 `await` 전에 `appStore.get()`으로 읽은 `state`로 `await` 뒤에 새 상태를 계산해 `set`했다.
+- 규칙: `await` 뒤에 상태를 쓰는 use case는 `appStore.get()`을 다시 호출해 최신 상태 위에서 계산한다. 지금은 모든 use case가 이 규칙을 따른다. 여러 번 `await`하며 결과를
+  모으는 경우의 선례는 `saveChangesInProjectManager.ts`의 `applySavedDraft`다.
+- 근거: `src/renderer/application/useCases/widget/deleteWidget.ts`, `src/renderer/application/useCases/workflowSwitcher/deleteWorkflow.ts`,
+  `src/renderer/application/useCases/projectManager/saveChangesInProjectManager.ts`,
   `src/renderer/application/useCases/workflow/pasteWidgetToWorkflow.ts`,
   `src/renderer/application/useCases/sharedDataKey/deleteSharedDataKey.ts`
 
@@ -507,10 +507,11 @@
   SVG 판정을 유지한다. 서드파티 favicon 서비스는 쓰지 않는다 (프라이버시).
 - 규칙: 상한은 본문을 읽는 동안 검사한다 (`readBodyCapped`). chunked 응답에는 `content-length`가 없다. 2026-10-05 이전에는 `arrayBuffer()`로 본문을 모두
   받은 뒤에 검사해서, 타임아웃 4초 동안 받은 만큼 main 메모리에 쌓였다. 로컬 파일도 같다. `getImageDataUrl`은 읽기 전에 `stat`으로 크기를 검사한다.
-- 규칙: HTTP 오류 또는 `content-length` 초과로 본문을 읽기 전에 반환할 때도 `res.body.cancel()`로 응답을 닫는다. 반환만 하면 `finally`가 타임아웃을 해제하여
-  불필요한 다운로드와 연결이 계속 남는다. `getFavicon`의 오류·대용량 응답에서 취소 후 HTML fallback으로 넘어가는지 테스트한다.
+- 규칙: HTTP 오류 또는 `content-length` 초과로 본문을 읽기 전에 반환할 때도 `res.body.cancel()`로 응답을 닫고, `finally`에서 늘 `controller.abort()`를 부른다. `net.fetch`에서는
+  본문 취소만으로 요청이 끊기지 않아 (Electron 45.8.1에서 확인) 불필요한 다운로드와 연결이 앱을 끌 때까지 남는다. `getFavicon`의 오류·대용량 응답에서 취소 후 HTML fallback으로 넘어가는지 테스트한다.
 - 규칙: HTML 단계는 상한에 닿으면 버리지 않고 앞부분만 쓴다 (`readBodyCapped(..., true)`). 2026-12-21 이전에는 64KB를 넘는 첫 페이지(github.com, naver.com 등)에서
   HTML 단계가 늘 실패했다. 요청은 `net.fetch`로 한다. Node `fetch`는 시스템 프록시와 OS 인증서 저장소를 쓰지 않는다.
+- 규칙: `net.fetch` 요청에는 `cache: 'no-store'`를 넣는다. `net.fetch`는 디스크에 남는 HTTP 캐시를 거치므로, 캐시된 404가 다시 시도를 헛되게 한다.
 - 근거: CHANGES #21, `src/main/infra/iconProvider/iconProvider.ts` `readBodyCapped`, `src/main/infra/fsProvider/fsProvider.ts` `getImageDataUrl`
 
 #### 동시 다운로드의 파일 이름 충돌
@@ -1033,10 +1034,10 @@
 #### 숨김 파일 판정
 
 - 출처: `[fork #32]`
-- 증상: Windows에서 숨김 속성만 걸린 파일이 계속 보인다.
-- 원인: 판정 기준이 "이름이 `.`로 시작"뿐이다. 숨김 속성을 읽으려면 네이티브 바인딩이 필요해 의도적으로 뺐다.
-- 규칙: 이 한계를 바꾸려면 의존성 추가 결정이 먼저다.
-- 근거: CHANGES #32, `src/main/infra/fsProvider/fsProvider.ts`
+- 증상: (File Explorer 위젯, #120에서 제거됨) Windows에서 숨김 속성만 걸린 파일이 계속 보였다.
+- 원인: 판정 기준이 "이름이 `.`로 시작"뿐이었다. 숨김 속성을 읽으려면 네이티브 바인딩이 필요해 의도적으로 뺐다.
+- 규칙: 폴더 목록 기능을 다시 만들며 이 한계를 바꾸려면 의존성 추가 결정이 먼저다.
+- 근거: CHANGES #32, #120
 
 #### 크로스플랫폼 스크립트
 
@@ -1077,7 +1078,7 @@
 - 원인: 읽기 단계 (`loadState`)의 실패만 저장을 막았다. 그 뒤의 병합과 준비 단계 예외는 store가 잡아 기본값으로 시작했지만 저장은 열려 있었다. 병합은 저장값을 검사
   없이 기본값 위에 덮었다.
 - 규칙: 병합이나 준비 단계가 실패하면 store가 `blockSaves`를 부른다. 병합은 기본값과 종류가 다른 필드를 버린다 (`fieldsOfDefaultKind`). 위젯 준비는 깨진 위젯만 버린다
-  (`initAppStateWidgets`). 저장 데이터에 새 필드를 더할 때는 기본값을 `createUiState`나 `createEntitiesState`에 꼭 둔다. 기본값이 없으면 종류 검사가 걸리지 않는다.
+  (`initAppStateWidgets`). 버리는 것이 있으면 (`leavesOutStoredData`) 저장소가 원문을 `<키>-corrupt-<밀리초 시각>`으로 먼저 남긴다. 저장 데이터에 새 필드를 더할 때는 기본값을 `createUiState`나 `createEntitiesState`에 꼭 둔다. 기본값이 없으면 종류 검사가 걸리지 않는다.
 - 근거: `src/common/data/store.ts`, `src/common/data/stateStorage.ts`, `src/renderer/base/state/app.ts`
 
 #### 엔티티 모음의 키와 await 뒤 덮어쓰기

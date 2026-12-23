@@ -93,10 +93,11 @@ export function createWidgetViewModelHook({
   function showMoreActions(
     id: EntityId,
     env: WidgetEnv,
+    hasSettings: boolean,
   ) {
     showContextMenuUseCase([
       {
-        enabled: true,
+        enabled: hasSettings,
         label: 'Widget Settings',
         doAction: async () => {
           openWidgetSettingsUseCase(id, env);
@@ -122,8 +123,8 @@ export function createWidgetViewModelHook({
       }
     ])
   }
-  const createActionBarItemsEditMode: (id: EntityId, env: WidgetEnv) => ActionBarItems = (id, env) => [{
-    enabled: true,
+  const createActionBarItemsEditMode: (id: EntityId, env: WidgetEnv, hasSettings: boolean) => ActionBarItems = (id, env, hasSettings) => [{
+    enabled: hasSettings,
     icon: settings14Svg,
     id: 'WIDGET-SETTINGS',
     title: 'Widget Settings',
@@ -144,7 +145,7 @@ export function createWidgetViewModelHook({
     id: 'MORE-ACTIONS',
     title: 'More Actions',
     doAction: async () => {
-      showMoreActions(id, env);
+      showMoreActions(id, env, hasSettings);
     }
   }]
 
@@ -162,8 +163,10 @@ export function createWidgetViewModelHook({
       return res;
     }
 
-  const createContextMenuFactoryEditMode: (id: EntityId, env: WidgetEnv) => WidgetContextMenuFactory = (id, env) => () => [{
-    enabled: true,
+  const createContextMenuFactoryEditMode: (
+    id: EntityId, env: WidgetEnv, hasSettings: boolean
+  ) => WidgetContextMenuFactory = (id, env, hasSettings) => () => [{
+    enabled: hasSettings,
     label: 'Widget Settings',
     doAction: async () => {
       openWidgetSettingsUseCase(id, env);
@@ -200,6 +203,7 @@ export function createWidgetViewModelHook({
     const [contextMenuFactoryViewMode, setContextMenuFactoryViewMode] = useState<WidgetContextMenuFactory | undefined>(undefined);
 
     const widgetType = useAppState.useWithStrictEq(state => entityStateActions.widgetTypes.getOne(state, widget.type));
+    const hasSettings = !!widgetType;
     const sharedState = useAppState.useWithCustomEq(state => createSharedState(state, widgetType?.requiresState || []), sharedStateEquals);
     const dynamicTitle = useAppState(state => state.ui.widgetDynamicTitles[widget.id]);
     const WidgetComp = useWidgetTypeComp(widgetType, 'widgetComp');
@@ -229,20 +233,20 @@ export function createWidgetViewModelHook({
 
     const actionBarItems: ActionBarItems = useMemo(
       () => editMode
-        ? createActionBarItemsEditMode(widget.id, env)
+        ? createActionBarItemsEditMode(widget.id, env, hasSettings)
         : actionBarItemsViewMode,
-      [actionBarItemsViewMode, editMode, env, widget.id]
+      [actionBarItemsViewMode, editMode, env, hasSettings, widget.id]
     );
 
     const onContextMenuHandler = useCallback((event: ReactContextMenuEvent) => {
       const contextMenuFactory = editMode
-        ? createContextMenuFactoryEditMode(widget.id, env)
+        ? createContextMenuFactoryEditMode(widget.id, env, hasSettings)
         : contextMenuFactoryViewMode;
       if (contextMenuFactory) {
         event.stopPropagation();
       }
       showWidgetContextMenuUseCase(widget.id, contextMenuFactory, getContextId(<HTMLElement>event.target), event.nativeEvent.contextData);
-    }, [contextMenuFactoryViewMode, editMode, env, widget.id]);
+    }, [contextMenuFactoryViewMode, editMode, env, hasSettings, widget.id]);
 
     const addMenu = headerTabs?.addMenu;
     const onAddMenuClick = useCallback(() => {

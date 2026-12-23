@@ -139,6 +139,55 @@ describe('saveChangesInProjectManagerUseCase()', () => {
     expect(appStore.get().entities.projects[copy.id]?.workflowIds).toHaveLength(1);
   });
 
+  it('keeps changes made while a duplicate project is being copied', async () => {
+    const widget = fixtureWidgetA();
+    const workflow = fixtureWorkflowA({ layout: [fixtureWidgetLayoutItemA({ widgetId: widget.id })] });
+    const source = fixtureProjectA({ workflowIds: [workflow.id], currentWorkflowId: workflow.id });
+    const copy = fixtureProjectB({ workflowIds: [], currentWorkflowId: '' });
+    const { appStore, saveChangesInProjectManagerUseCase } = await setup(fixtureAppState({
+      entities: { widgets: { [widget.id]: widget }, workflows: { [workflow.id]: workflow }, projects: { [source.id]: source } },
+      ui: {
+        projectSwitcher: fixtureProjectSwitcher({ projectIds: [source.id], currentProjectId: source.id }),
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({
+            projectManager: fixtureProjectManager({
+              projects: { [source.id]: source, [copy.id]: copy },
+              currentProjectId: copy.id,
+              projectIds: [source.id, copy.id],
+              deleteProjectIds: {},
+              duplicateProjectIds: { [copy.id]: source.id }
+            })
+          }),
+          order: ['projectManager']
+        })
+      }
+    }));
+    const addedWorkflow = fixtureWorkflowB();
+    const addedWidget = fixtureWidgetB();
+
+    const saving = saveChangesInProjectManagerUseCase();
+    const state = appStore.get();
+    appStore.set({
+      ...state,
+      entities: {
+        ...state.entities,
+        widgets: { ...state.entities.widgets, [addedWidget.id]: addedWidget },
+        workflows: { ...state.entities.workflows, [addedWorkflow.id]: addedWorkflow },
+        projects: { [source.id]: { ...source, workflowIds: [workflow.id, addedWorkflow.id], currentWorkflowId: addedWorkflow.id } }
+      }
+    });
+    await saving;
+
+    const { entities, ui } = appStore.get();
+    expect(entities.widgets[addedWidget.id]).toBe(addedWidget);
+    expect(entities.workflows[addedWorkflow.id]).toBe(addedWorkflow);
+    expect(entities.projects[source.id]).toMatchObject({ workflowIds: [workflow.id, addedWorkflow.id], currentWorkflowId: addedWorkflow.id });
+    expect(entities.projects[copy.id]?.workflowIds).toHaveLength(1);
+    expect(Object.keys(entities.widgets)).toHaveLength(3);
+    expect(ui.projectSwitcher.projectIds).toEqual([source.id, copy.id]);
+    expect(ui.modalScreens.order).toEqual([]);
+  });
+
   it('should do nothing, if projects is null', async () => {
     const initState = fixtureAppState({
       ui: {

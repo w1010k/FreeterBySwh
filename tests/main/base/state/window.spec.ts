@@ -77,6 +77,7 @@ describe('WindowState', () => {
       ['on a second screen that is still attached', { x: -1500, y: 50, w: 1200 }, [primary, left], true],
       ['on a second screen that was detached', { x: -1500, y: 50, w: 1200 }, [primary], false],
       ['with only a sliver of the top strip on screen', { x: -1150, y: 50, w: 1200 }, [primary], false],
+      ['maximized on a second screen, its frame above the screen top', { x: -1928, y: -8, w: 1936 }, [primary, left], true],
       ['with the top strip above the screen', { x: 100, y: -200, w: 1200 }, [primary], false],
       ['with the top strip below the screen bottom', { x: 100, y: 1020, w: 1200 }, [primary], false],
       ['with no screens', { x: 100, y: 100, w: 1200 }, [], false],

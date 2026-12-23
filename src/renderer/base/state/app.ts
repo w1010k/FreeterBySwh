@@ -6,6 +6,7 @@
 import { mapEntityCollection } from '@/base/entityCollection';
 import { createEntitiesState, EntitiesState } from '@/base/state/entities';
 import { createUiState, UiState } from '@/base/state/ui';
+import { Widget } from '@/base/widget';
 import { halveLayoutUnits, WidgetLayoutItem } from '@/base/widgetLayout';
 import { MigrateVersionedObject } from '@common/base/versionedObject';
 import { shallow } from 'zustand/vanilla/shallow';
@@ -28,6 +29,10 @@ function isPlainObject(val: unknown): val is object {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
 }
 
+function isUsableWidget(widget: unknown): widget is Widget {
+  return isPlainObject(widget) && 'id' in widget && typeof widget.id === 'string' && 'type' in widget && typeof widget.type === 'string';
+}
+
 /**
  * Fills each widget's settings through its type's `createSettingsState`. A stored widget that is not an object with an
  * id and a type (damaged data) is dropped, and missing settings count as empty, so one broken widget does not stop the load.
@@ -36,7 +41,7 @@ export function initAppStateWidgets(appState: AppState): AppState {
   const { widgets, widgetTypes } = appState.entities;
   const updWidgets: EntitiesState['widgets'] = {};
   for (const [id, widget] of Object.entries(isPlainObject(widgets) ? widgets : {})) {
-    if (!isPlainObject(widget) || typeof widget.id !== 'string' || typeof widget.type !== 'string') {
+    if (!isUsableWidget(widget)) {
       continue;
     }
     const type = widgetTypes[widget.type];
@@ -153,6 +158,24 @@ function fieldsOfDefaultKind<T extends object>(defaults: T, stored: unknown): Pa
     }
   }
   return out as Partial<T>;
+}
+
+/**
+ * Whether the app would start without a part of the stored state: `mergeAppStateWithPersistentAppState` leaves out fields
+ * of a wrong kind, and `initAppStateWidgets` leaves out widgets without an id or a type.
+ */
+export function leavesOutStoredData({ entities, ui }: PersistentAppState): boolean {
+  const defaults = createAppState();
+  const pairs: [defaults: object, stored: unknown][] = [
+    [defaults.entities, entities],
+    [defaults.ui, ui],
+    [defaults.ui.appConfig, ui.appConfig],
+    [defaults.ui.apps, ui.apps],
+    [defaults.ui.projectSwitcher, ui.projectSwitcher],
+    [defaults.ui.shelf, ui.shelf],
+  ];
+  return pairs.some(([def, stored]) => isPlainObject(stored) && Object.keys(fieldsOfDefaultKind(def, stored)).length < Object.keys(stored).length)
+    || (isPlainObject(entities.widgets) && !Object.values(entities.widgets).every(isUsableWidget));
 }
 
 export function mergeAppStateWithPersistentAppState(

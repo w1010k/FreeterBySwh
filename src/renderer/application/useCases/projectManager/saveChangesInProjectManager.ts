@@ -12,14 +12,51 @@ import { setCurrentWorkflowSubCase } from '@/application/useCases/project/subs/s
 import { setCurrentProjectSubCase } from '@/application/useCases/projectSwitcher/subs/setCurrentProject';
 import { CloneWorkflowSubCase } from '@/application/useCases/workflow/subs/cloneWorkflow';
 import { CreateWorkflowSubCase } from '@/application/useCases/workflow/subs/createWorkflow';
-import { EntityId } from '@/base/entity';
+import { Entity, EntityId } from '@/base/entity';
 import {
-  addManyToEntityCollection, addOneToEntityCollection, getOneFromEntityCollection, mapEntityCollection, removeManyFromEntityCollection,
+  EntityCollection, addManyToEntityCollection, addOneToEntityCollection, getOneFromEntityCollection, mapEntityCollection, removeManyFromEntityCollection,
   updateOneInEntityCollection
 } from '@/base/entityCollection';
-import { findIdIndexOnList } from '@/base/entityList';
+import { EntityIdList, findIdIndexOnList } from '@/base/entityList';
+import { Project } from '@/base/project';
 import { entityStateActions, modalScreensStateActions } from '@/base/state/actions';
+import { AppState } from '@/base/state/app';
 import { generateWorkflowName } from '@/base/workflow';
+
+function withLiveWorkflows(draftProjects: EntityCollection<Project>, liveProjects: EntityCollection<Project>): EntityCollection<Project> {
+  return mapEntityCollection(draftProjects, draft => {
+    const live = liveProjects[draft.id];
+    return live ? { ...draft, workflowIds: live.workflowIds, currentWorkflowId: live.currentWorkflowId } : draft;
+  });
+}
+
+/**
+ * The saved draft on top of the live state. Copying widget data takes time, and changes made meanwhile (a widget added or
+ * renamed, another current workflow) must stay: only the drafted projects and the workflows and widgets this save made go
+ * on top.
+ */
+function applySavedDraft(live: AppState, before: AppState, draft: AppState, projectIds: EntityIdList): AppState {
+  const addedTo = <T extends Entity>(liveColl: EntityCollection<T>, beforeColl: EntityCollection<T>, draftColl: EntityCollection<T>): EntityCollection<T> => ({
+    ...liveColl,
+    ...Object.fromEntries(Object.entries(draftColl).filter(([id]) => !(id in beforeColl)))
+  });
+  return modalScreensStateActions.closeModalScreen({
+    ...live,
+    entities: {
+      ...live.entities,
+      projects: withLiveWorkflows(draft.entities.projects, live.entities.projects),
+      workflows: addedTo(live.entities.workflows, before.entities.workflows, draft.entities.workflows),
+      widgets: addedTo(live.entities.widgets, before.entities.widgets, draft.entities.widgets)
+    },
+    ui: {
+      ...live.ui,
+      projectSwitcher: {
+        ...live.ui.projectSwitcher,
+        projectIds
+      },
+    }
+  }, 'projectManager');
+}
 
 type Deps = {
   appStore: AppStore;
@@ -35,30 +72,19 @@ export function createSaveChangesInProjectManagerUseCase({
 }: Deps) {
   let saving = false;
   const save = async () => {
-    let state = appStore.get();
+    const stateBeforeCopy = appStore.get();
+    let state = stateBeforeCopy;
     const prevProjects = state.entities.projects;
     const { deleteProjectIds, projectIds, projects: draftProjects, duplicateProjectIds } = state.ui.modalScreens.data.projectManager;
 
     if (draftProjects !== null && projectIds !== null && deleteProjectIds !== null && duplicateProjectIds !== null) {
-      const projects = mapEntityCollection(draftProjects, draft => {
-        const live = prevProjects[draft.id];
-        return live ? { ...draft, workflowIds: live.workflowIds, currentWorkflowId: live.currentWorkflowId } : draft;
-      });
       state = {
         ...state,
         entities: {
           ...state.entities,
-          projects
-        },
-        ui: {
-          ...state.ui,
-          projectSwitcher: {
-            ...state.ui.projectSwitcher,
-            projectIds
-          },
+          projects: withLiveWorkflows(draftProjects, prevProjects)
         }
       };
-      state = modalScreensStateActions.closeModalScreen(state, 'projectManager');
 
       for (const prjId of projectIds) {
         if (!getOneFromEntityCollection(prevProjects, prjId) && !duplicateProjectIds[prjId]) {
@@ -121,6 +147,8 @@ export function createSaveChangesInProjectManagerUseCase({
           }
         }
       }
+
+      state = applySavedDraft(appStore.get(), stateBeforeCopy, state, projectIds);
 
       const projectIdsToDel = Object.entries(deleteProjectIds).filter(item => item[1]).map(item => item[0]);
       if (projectIdsToDel.length > 0) {

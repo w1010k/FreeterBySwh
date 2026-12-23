@@ -43,15 +43,16 @@ export function createDeleteWidgetUseCase({
   dialog,
 }: Deps) {
   const useCase = async (widgetId: EntityId, env: WidgetEnv) => {
-    const state = appStore.get();
-    const widget = getOneFromEntityCollection(state.entities.widgets, widgetId);
+    const stateBeforeConfirm = appStore.get();
+    const widget = getOneFromEntityCollection(stateBeforeConfirm.entities.widgets, widgetId);
     if (!widget) {
       return;
     }
 
-    const widgetType = getOneFromEntityCollection(state.entities.widgetTypes, widget.type);
+    const widgetType = getOneFromEntityCollection(stateBeforeConfirm.entities.widgetTypes, widget.type);
     const name = getWidgetDisplayName(widget, widgetType);
     if (await confirmDialog(dialog, `Delete the "${name}" widget?`, 'Delete Widget')) {
+      const state = appStore.get();
       switch (env.area) {
         case 'shelf': {
           const [newList, delIds] = deleteWidgetsFromWidgetListSubCase([widgetId], state.ui.shelf.widgetList);

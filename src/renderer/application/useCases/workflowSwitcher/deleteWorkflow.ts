@@ -22,15 +22,14 @@ export function createDeleteWorkflowUseCase({
   deactivateWorkflowUseCase,
 }: Deps) {
   const useCase = async (workflowId: EntityId) => {
-    let state = appStore.get();
+    const state = appStore.get();
     const workflow = getOneFromEntityCollection(state.entities.workflows, workflowId);
     if (workflow) {
       const { currentProjectId } = state.ui.projectSwitcher;
       const currentProject = getOneFromEntityCollection(state.entities.projects, currentProjectId);
       if (currentProject) {
         if (await confirmDialog(dialog, `Delete the "${workflow.settings.name}" workflow and all its widgets?`, 'Delete Workflow')) {
-          state = deleteWorkflowsSubCase([workflowId], currentProjectId, state, deactivateWorkflowUseCase)
-          appStore.set(state);
+          appStore.set(deleteWorkflowsSubCase([workflowId], currentProjectId, appStore.get(), deactivateWorkflowUseCase));
         }
       }
     }

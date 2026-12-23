@@ -123,7 +123,7 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
 | `ipc/`                    | `ipc.ts` (접두사 `freeter:`, `makeIpcChannelName`), `channels.ts` (모든 채널과 인자, 반환 타입)                                                                                                                   |
 | `data/`                   | `store.ts` (`createStore`), `stateStorage.ts` (`createStateStorage`)                                                                                                                                              |
 | `application/interfaces/` | `DataStorage`, `DataStorageJson`, `Store`                                                                                                                                                                         |
-| `base/`                   | IPC로 오가는 공용 타입 (menu, dialog, fs, process, systemStats, telemetry), 번역 입력 상한 (`translate.ts`), `objectManager.ts`, `versionedObject.ts`, `sharedStorageId.ts`. `userAgent.ts`의 `createUserAgent`는 src에서 참조처가 없다 [upstream] |
+| `base/`                   | IPC로 오가는 공용 타입 (menu, dialog, process, systemStats, telemetry), 번역 입력 상한 (`translate.ts`), `objectManager.ts`, `versionedObject.ts`, `sharedStorageId.ts`. `userAgent.ts`의 `createUserAgent`는 src에서 참조처가 없다 [upstream] |
 | `infra/`                  | `network.ts` (스킴 `freeter-file`, 호스트 `freeter-app`), `dataStorage/` 래퍼 (`withJson`, `setTextOnlyIfChanged`, `createInMemoryDataStorage`)                                                                   |
 | `helpers/`                | `debounce` (`flush`, `cancel` 포함), `deepFreeze`, `sanitizeUrl`, `isAllowedExternalUrl` [fork #88]                                                                                                               |
 
@@ -193,7 +193,7 @@ renderer 기능을 추가할 때: use case 파일 작성 → `createUseCases`에
 - 로드 URL: `freeter-file://freeter-app/index.html` [upstream]
 - 닫기 버튼은 창을 숨긴다. `before-quit` 이후에만 실제로 닫힌다 [upstream]
 - `will-navigate`를 막아 앱 페이지를 벗어나지 않게 한다 (이미지 드래그 등) [upstream]
-- 창 이동, 크기, 상태 변경마다 `setWindowStateUseCase` 호출 (5초 debounce 저장) [upstream]
+- 창 이동, 크기, 상태 변경마다 `setWindowStateUseCase` 호출 (첫 변경 5초 뒤에 한 번 저장) [upstream]
 - `focus`, `blur` 때 `app-focus-changed` 전송 [fork #62]
 - 저장소 실행에서는 `page-title-updated`를 막아 제목 `AceDeck (dev)`를 고정 [fork #80]
 - 개발 빌드 (`isDevMode`)면 DevTools를 연다 [upstream]
@@ -316,7 +316,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
   `mergeState(initialState, loaded)` → `prepareState` → `isLoading` 없는 상태로 교체 → `onStoreReady` [upstream]
 - 로드가 reject되면 기본 상태로 시작한다 [fork #30]
 - 로드 완료 전 `set`은 무시된다 (`isLoaded` 가드) [upstream]
-- `set` 전후 상태가 shallow 비교로 같으면 저장 (debounce 타이머 재설정 포함)을 건너뛴다 [fork #30]
+- `set` 전후 상태가 shallow 비교로 같으면 저장을 건너뛴다 [fork #30]
 - renderer UI 훅 `createAppStateHook` (`src/renderer/ui/hooks/appState.ts`): 기본은 shallow 비교, `useWithStrictEq`,
   `useWithCustomEq`, `useEntityList` 변형이 있다 [upstream]
 
@@ -326,12 +326,12 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 
 - `{ver, obj}` 래퍼 (`src/common/base/versionedObject.ts`)로 저장한다. 버전이 다르면 `migrate`를 거친다 [upstream]
 - 저장된 버전이 지금보다 새로우면 (다운그레이드) 원문을 `<키>-newer-v<버전>-<밀리초 시각>` 키로 먼저 보관한다. 옛 버전이 저장하면서 새 필드를 잃기 때문이다 [2026-12-21]
-- 저장된 버전이 지금보다 옛 버전이면 마이그레이션 전에 원문을 `<키>-old-v<버전>` 키로 보관한다 [fork #121]
+- 저장된 버전이 지금보다 옛 버전이면 마이그레이션 전에 원문을 `<키>-old-v<버전>` 키로 보관한다 [fork #121]. 이 두 사본을 쓰지 못하면 로드 실패로 보고 저장을 막는다
 - 저장은 첫 변경 5000ms 뒤에 한 번 쓴다. 그 사이 변경은 예약을 미루지 않고, 쓸 때 최신 상태를 한 번 직렬화한다. 앱 상태와 창 상태가 같다 (`createAppStateStorage`, `createWindowStateStorage`) [upstream, fork #30 변경, 2026-12-21 debounce에서 바꿈]
 - `flush()`: main은 `will-quit`에서 창 상태를, renderer는 `beforeunload`에서 앱 상태를 즉시 저장한다. 디스크 쓰기는 await하지 않는
   best-effort다 [fork #30]
 - 로드 검증: 래퍼가 아니면 `null`, migrate나 unwrap이 throw하면 `null`, 검증기 (`isPersistentAppState`, `isPersistentWindowState`)가 거부하면
-  `null` → store는 기본값으로 시작 [fork #49]. 이때 비어 있지 않은 원본 텍스트를 `<키>-corrupt-<밀리초 시각>` 키로 먼저 저장한다 [fork #30 후속]
+  `null` → store는 기본값으로 시작 [fork #49]. 이때 비어 있지 않은 원본 텍스트를 `<키>-corrupt-<밀리초 시각>` 키로 먼저 저장한다 [fork #30 후속]. 앱 상태는 종류가 틀린 필드나 깨진 위젯만 빠지는 경우 (`leavesOutStoredData`)에도 같은 사본을 남긴다
 - 저장 생략: 저장 형태 factory (`createMemoizedPersistentAppStateFactory`)가 저장 대상 slice의 참조가 그대로면 (위젯은 `exposedApi` 말고 그대로면) 같은 객체를
   돌려주고, `saveState`는 아무것도 하지 않는다 (2026-12-18, `exposedApi`는 2026-12-21). 쓸 때 만든 JSON이 마지막으로 쓴 JSON과 같으면 쓰지 않는다 [fork #30 후속].
 
@@ -428,7 +428,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 | process              | OS, Chrome 버전, `isDevMode` 정보                                                                                                                                           | `infra/processProvider/processProvider.ts`                                                                                                     | [upstream]                      |
 | shell                | 외부 URL, 경로, 앱 실행 [upstream]. 데이터 폴더 열기 [fork #5]                                                                                                              | `useCases/shell/`                                                                                                                              | [upstream, fork #5 변경]        |
 | terminal             | OS 기본 터미널에서 명령 실행 (Commander 위젯)                                                                                                                               | `useCases/terminal/execCmdLinesInTerminal.ts`, `base/apps/terminal.ts`, `infra/appsProvider/detectDefaultTerminal.ts`                          | [upstream]                      |
-| fs                   | 폴더 읽기, 홈 경로 [fork #31 #32], 이미지 data URL (20MB 이하) [fork #42]                                                                                                   | `useCases/fs/`, `infra/fsProvider/fsProvider.ts`                                                                                               | [fork #31 #32 #42]              |
+| fs                   | 홈 경로 [fork #31 #32], 이미지 data URL (20MB 이하) [fork #42]                                                                                                   | `useCases/fs/`, `infra/fsProvider/fsProvider.ts`                                                                                               | [fork #31 #32 #42]              |
 | icon                 | 파일 아이콘, 파비콘 (MIME 바이트 검사, 진행 중 요청 공유, `net.fetch`, HTML은 앞 64KB만 읽음)                                                                               | `useCases/icon/`, `infra/iconProvider/iconProvider.ts`                                                                                         | [fork #21]                      |
 | systemStats          | CPU 사용률 (직전 호출 대비, 전체·코어별), 메모리, 시스템 드라이브 사용량, 가동 시간, Freeter 프로세스 합계 CPU·메모리 [fork #98]                                           | `infra/systemStatsProvider/systemStatsProvider.ts`                                                                                             | [fork #60]                      |
 | translate            | Webpage 번역: 글자 목록을 Google 무료 엔드포인트 (`translate_a/t`)로 보내 한국어로 받는다. `net.fetch` (시스템 프록시), 100문장 또는 본문 40KB씩 동시에, 요청마다 15초 제한, 문장별 결과 5000개 메모리 캐시 [fork #104] | `infra/translateProvider/translateProvider.ts` | [fork #104] |
@@ -436,7 +436,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 | appDataBackup        | 데이터 백업 (`app`, `shared`, `widgets`, `window` 복사 + 마지막에 `freeter-backup.json`)과 복원 (재시작 후 데이터를 읽기 전에 적용, 현재 데이터는 `freeter-data-before-restore <시각>`으로, 실패하면 되돌림)| `infra/appDataBackup/`, `useCases/appDataBackup/`, `controllers/appDataBackup.ts`| [fork #108]|
 | errorLog             | 오류 로그 파일 (`logs/error.log`). main은 IPC handler 오류를 `registerControllers`의 `onError`로, renderer는 `log-error` 채널로 보낸다 (형식 검사, 길이 제한). 쓰기는 순서대로, 실패해도 reject하지 않는다 | `infra/errorLog/errorLog.ts`, `useCases/errorLog/logRendererError.ts`, `controllers/errorLog.ts` | [fork #119] |
 | download             | 모든 session의 다운로드를 지정 폴더로 저장, 이름 충돌 시 ` (n)`                                                                                                             | `infra/downloads/downloadManager.ts` (`resolveUniqueSavePath`)                                                                                 | [fork #41]                      |
-| terminal (pty)       | 앱 안 터미널: node-pty로 셸 실행, 출력 16ms 묶음 전송 (조용하던 뒤 첫 조각은 바로), 터미널마다 화면 사본 (`@xterm/headless` + `addon-serialize`, 스크롤백 1000줄, 다시 붙을 때 그리기용; `infra/terminal/headlessMirror.ts`; 직렬화와 크기 변경은 앞선 출력의 해석이 끝난 뒤), 입력은 `send`로 받아 바로 셸에 씀 (`createPtyInputListener`). 셸 env에 AI 제어 endpoint와 설치본의 `freeter` 래퍼 폴더. 이 PC의 셸 목록은 처음 필요할 때 한 번 찾고 (`infra/terminal/detectShells.ts`; 앱 시작 뒤, PATH를 합친 뒤라서 사용자 PATH의 pwsh도 찾는다), Windows 기본 셸은 그 첫 항목 (PowerShell 7이 있으면 pwsh) | `application/terminal/terminalHost.ts`, `controllers/pty.ts`. node-pty는 지연 로딩 (`index.ts`)                                          | [fork #99]                      |
+| terminal (pty)       | 앱 안 터미널: node-pty로 셸 실행, 출력 16ms 묶음 전송 (조용하던 뒤 첫 조각은 바로), 터미널마다 화면 사본 (`@xterm/headless` + `addon-serialize`, 스크롤백 1000줄, 다시 붙을 때 그리기용; `infra/terminal/headlessMirror.ts`; 직렬화와 크기 변경은 앞선 출력의 해석이 끝난 뒤), 입력은 `send`로 받아 바로 셸에 씀 (`createPtyInputListener`). 셸 env는 앱의 `process.env`다. 이 PC의 셸 목록은 처음 필요할 때 한 번 찾고 (`infra/terminal/detectShells.ts`; 앱 시작 뒤, PATH를 합친 뒤라서 사용자 PATH의 pwsh도 찾는다), Windows 기본 셸은 그 첫 항목 (PowerShell 7이 있으면 pwsh) | `application/terminal/terminalHost.ts`, `controllers/pty.ts`. node-pty는 지연 로딩 (`index.ts`)                                          | [fork #99]                      |
 
 infra 전용 구성: `infra/protocolHandler/` (`freeter-file` 스킴 등록) [upstream], `infra/ipcMain/` [upstream],
 `infra/httpAuth/` [fork #71], `infra/permissions/` (세션 권한 처리기) [fork #88].

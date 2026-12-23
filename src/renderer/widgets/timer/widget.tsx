@@ -33,15 +33,24 @@ function playSoundFile(file: string, volume: number) {
   Promise.resolve(audio.play()).catch(() => undefined);
 }
 
-function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
+function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { setDynamicTitle, dataStorage } = widgetApi;
+  const isPreview = !!env.isPreview;
   const [endMsecs, setEndMsecs] = useState(0);
   const [pausedLeft, setPausedLeft] = useState<number | null>(null);
   const [mmss, setMmss] = useState(msecsToMMSS(0));
 
+  const msecs = settings.mins*60000
+
+  const endSoundFile = timerEndSoundFilesById[settings.endSound]?.path || '';
+  const endSound = useAudioFile(endSoundFile, settings.endSoundVol);
+
+  const endDesktop = settings.endDesktop;
+
+  const latestRef = useRef({ endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins });
   useEffect(() => {
-    takeOverBackgroundEnd(id);
-  }, [id]);
+    latestRef.current = { endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins };
+  });
 
   const [restored, setRestored] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -50,8 +59,12 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
     let cancelled = false;
     (async () => {
       const v = await dataStorage.getJson(stateKey) as { endMsecs?: unknown; pausedLeft?: unknown } | undefined;
+      if (!cancelled && !isPreview) {
+        takeOverBackgroundEnd(id);
+      }
       if (!cancelled && !userActedRef.current && v && typeof v === 'object') {
         if (typeof v.endMsecs === 'number' && v.endMsecs > Date.now()) {
+          latestRef.current = { ...latestRef.current, endMsecs: v.endMsecs };
           setEndMsecs(v.endMsecs);
           setMmss(msecsToMMSS(v.endMsecs - Date.now()));
         } else if (typeof v.pausedLeft === 'number' && v.pausedLeft > 0) {
@@ -70,19 +83,13 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
       }
     });
     return () => { cancelled = true; };
-  }, [dataStorage]);
+  }, [dataStorage, id, isPreview]);
   useEffect(() => {
-    if (restored) {
+    if (restored && !isPreview) {
       dataStorage.setJson(stateKey, { endMsecs, pausedLeft });
     }
-  }, [restored, endMsecs, pausedLeft, dataStorage]);
+  }, [restored, endMsecs, pausedLeft, dataStorage, isPreview]);
 
-  const msecs = settings.mins*60000
-
-  const endSoundFile = timerEndSoundFilesById[settings.endSound]?.path || '';
-  const endSound = useAudioFile(endSoundFile, settings.endSoundVol);
-
-  const endDesktop = settings.endDesktop;
   const endedRef = useRef(false);
   const tick = useCallback(() => {
     if (endedRef.current) {
@@ -94,20 +101,19 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
       endedRef.current = true;
       setEndMsecs(0);
       setPausedLeft(null);
+      if (isPreview) {
+        return;
+      }
       endSound.play();
       if (endDesktop) {
         showTimeUpNotification(settings.mins);
       }
     }
-  }, [endMsecs, endSound, endDesktop, settings.mins])
+  }, [endMsecs, endSound, endDesktop, settings.mins, isPreview])
 
-  const latestRef = useRef({ endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins });
-  useEffect(() => {
-    latestRef.current = { endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins };
-  });
   useEffect(() => () => {
     const latest = latestRef.current;
-    if (latest.endMsecs > 0) {
+    if (latest.endMsecs > 0 && !isPreview) {
       scheduleBackgroundEnd(id, latest.endMsecs, () => {
         playSoundFile(latest.endSoundFile, latest.endSoundVol);
         if (latest.endDesktop) {
@@ -116,7 +122,7 @@ function WidgetComp({id, settings, widgetApi}: WidgetReactComponentProps<Setting
         latest.dataStorage.setJson(stateKey, { endMsecs: 0, pausedLeft: null });
       });
     }
-  }, [id]);
+  }, [id, isPreview]);
 
   useEffect(() => {
     if (endMsecs>0) {

@@ -53,15 +53,17 @@ export interface ScreenArea {
 
 const minVisibleWidth = 100;
 const minVisibleTop = 40;
+const maxFrameOverhang = 16;
 
 /**
  * Whether the window's top strip (where it is dragged from) is at least partly inside one of the screen areas.
+ * A maximized Windows window sits a few pixels above its screen (its invisible frame), so a small overhang counts as inside.
  * False when the monitor the window was on is gone or the layout changed, so the saved position would open it off screen.
  */
 export function isWindowPositionVisible(state: Pick<WindowState, 'x' | 'y' | 'w'>, areas: ScreenArea[]): boolean {
   return areas.some(a => {
     const overlapW = Math.min(state.x + state.w, a.x + a.width) - Math.max(state.x, a.x);
-    return overlapW >= minVisibleWidth && state.y >= a.y && state.y <= a.y + a.height - minVisibleTop;
+    return overlapW >= minVisibleWidth && state.y >= a.y - maxFrameOverhang && state.y <= a.y + a.height - minVisibleTop;
   });
 }
 

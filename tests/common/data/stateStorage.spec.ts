@@ -182,6 +182,39 @@ describe('StateStorage', () => {
   })
 
   describe('loadState backup', () => {
+    it.each([
+      ['older', 1],
+      ['newer', 3],
+    ])('should fail the load and block saves, when the copy of %s data cannot be written', async (_label, ver) => {
+      const stored = JSON.stringify(createVersionedObject({ state: 'stored' }, ver));
+      const dataStorage = createInMemoryDataStorage({ [stateKeyInDataStorage]: stored });
+      const writes = jest.spyOn(dataStorage, 'setText').mockRejectedValue(new Error('EPERM'));
+      const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      const onError = jest.fn();
+      const stateStorage = createStateStorage(dataStorage, stateKeyInDataStorage, 2, 0, s => s, s => s, undefined, onError);
+
+      await expect(stateStorage.loadState()).rejects.toThrow('EPERM');
+      stateStorage.saveState({ state: 'defaults' });
+      stateStorage.flush();
+
+      expect(onError).toHaveBeenCalledWith('load', expect.any(Error));
+      expect(writes).toHaveBeenCalledTimes(1);
+      expect(await dataStorage.getText(stateKeyInDataStorage)).toBe(stored);
+      consoleError.mockRestore();
+    })
+
+    it('should copy the text aside and still return the state, when a part of the state is left out', async () => {
+      const stored = JSON.stringify(createVersionedObject({ state: 'partly damaged' }, 1));
+      const dataStorage = createInMemoryDataStorage({ [stateKeyInDataStorage]: stored });
+      const stateStorage = createStateStorage(dataStorage, stateKeyInDataStorage, 1, 5000, s => s, s => s, undefined, undefined, () => true);
+
+      expect(await stateStorage.loadState()).toEqual({ state: 'partly damaged' });
+
+      const backupKeys = (await dataStorage.getKeys()).filter(key => key.startsWith(`${stateKeyInDataStorage}-corrupt-`));
+      expect(backupKeys).toHaveLength(1);
+      expect(await dataStorage.getText(backupKeys[0])).toBe(stored);
+    })
+
     it('should copy unloadable text aside before falling back to defaults', async () => {
       const dataStorage = createInMemoryDataStorage({ [stateKeyInDataStorage]: '{"ver":1,"obj":{"trunc' });
       const stateStorage = createStateStorage(dataStorage, stateKeyInDataStorage, 1, 5000, s => s, s => s);

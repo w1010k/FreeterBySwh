@@ -4,7 +4,7 @@
  */
 
 import { StateStorage, createStateStorage, appStateDataStoragKey } from '@common/data/stateStorage';
-import { createPersistentAppState, currentAppStateVersion, migrateAppState, isPersistentAppState } from '@/base/state/app';
+import { createPersistentAppState, currentAppStateVersion, migrateAppState, isPersistentAppState, leavesOutStoredData } from '@/base/state/app';
 import { createAppStateStorage } from '@/data/appStateStorage'
 import { DataStorage } from '@common/application/interfaces/dataStorage';
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
@@ -34,7 +34,8 @@ describe('AppStateStorage', () => {
         migrateAppState,
         expect.any(Function),
         isPersistentAppState,
-        onError
+        onError,
+        leavesOutStoredData
       );
       expect(gotVal).toBe(retVal);
       const persistentStateFactory = mockedCreateStateStorage.mock.calls[0][5];

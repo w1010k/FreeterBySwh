@@ -23,14 +23,9 @@
 - 갱신 헬퍼: `entityStateActions.<컬렉션>.getOne/addOne/updateOne/removeOne/removeMany`
   (`src/renderer/base/state/actions/entity.ts`), 컬렉션 함수 (`src/renderer/base/entityCollection.ts`), 목록 함수
   (`src/renderer/base/list.ts`, `src/renderer/base/entityList.ts`).
-- `store.set`은 전후 상태가 `shallow`로 같으면 저장과 debounce 타이머 재설정을 건너뛴다 [fork #30] (`createStore`, `src/common/data/store.ts`).
-  앱 상태 저장은 5000ms debounce다 (`createAppStateStorage`, `src/renderer/data/appStateStorage.ts`).
-- 주의점: 비동기 use case 여러 곳이 `await` 전에 읽은 `state`로 `await` 뒤에 `set`한다. 해당 위치는 `createPasteWorkflowUseCase`,
-  `createPasteWidgetToWorkflowUseCase`, `createPasteWidgetToShelfUseCase`, `createDropOnWorktableLayoutUseCase`와
-  `createDropOnTopBarListUseCase`의 붙여넣기 분기, `createSaveChangesInProjectManagerUseCase`의 복제 분기,
-  `createDeleteWidgetUseCase`와 `createDeleteWorkflowUseCase`의 확인 대화상자 뒤다. 그 사이에 다른 경로가 바꾼 상태는 덮어써진다 (추정: 대화상자가 떠 있는 동안의
-  동적 제목 갱신, Memory Saver 타이머). `createDeleteSharedDataKeyUseCase`는 대화상자 뒤에 `appStore.get()`을 다시 호출한다. (pitfalls: await
-  뒤의 낡은 state)
+- `store.set`은 전후 상태가 `shallow`로 같으면 저장을 건너뛴다 [fork #30] (`createStore`, `src/common/data/store.ts`).
+  앱 상태는 첫 변경 5000ms 뒤에 한 번 저장한다 (`createAppStateStorage`, `src/renderer/data/appStateStorage.ts`).
+- 주의점: 비동기 use case는 `await` (확인 대화상자, 위젯 데이터 복사) 뒤에 `appStore.get()`으로 상태를 다시 읽고 그 위에 변경을 적용한다. (pitfalls: await 뒤의 낡은 state)
 
 #### 모달 화면의 초안 편집
 
@@ -380,7 +375,7 @@
 
 #### 설정 화면
 
-- `openWidgetSettingsUseCase(widgetId, env)`가 위젯 사본과 `env.isPreview = true`를 초안에 넣는다.
+- `openWidgetSettingsUseCase(widgetId, env)`가 위젯 사본과 `env.isPreview = true`를 초안에 넣는다. 등록되지 않은 타입의 위젯은 열지 않고, 메뉴와 버튼도 비활성이다.
 - 위젯 타입의 `settingsEditorComp`가 `settingsApi.updateSettings`로 초안 `settings`를 병합한다. 이름은 `updateWidgetCoreSettingsUseCase`가
   고친다.
 - `settingsApi` (`getWidgetSettingsApiUseCase`): `updateSettings`, `dialog.showAppManager`, `dialog.showOpenDirDialog`,

@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { AppState, initAppStateWidgets, createPersistentAppState, createMemoizedPersistentAppStateFactory, mergeAppStateWithPersistentAppState, PersistentAppState, isPersistentAppState } from '@/base/state/app';
+import { AppState, initAppStateWidgets, createPersistentAppState, createMemoizedPersistentAppStateFactory, mergeAppStateWithPersistentAppState, PersistentAppState, isPersistentAppState, leavesOutStoredData } from '@/base/state/app';
 import { CreateSettingsState } from '@/widgets/appModules';
 import { fixtureWidgetA } from '@tests/base/fixtures/widget';
 import { fixtureAppConfig } from '@tests/base/fixtures/appConfig';
@@ -288,6 +288,26 @@ describe('AppState', () => {
       const gotState = mergeAppStateWithPersistentAppState(state, persistentState);
 
       expect(gotState).toEqual(expectState);
+    })
+  })
+
+  describe('leavesOutStoredData', () => {
+    const stored = () => createPersistentAppState(fixtureAppState({ entities: { widgets: fixtureWidgetAInColl({ id: 'W1' }) } }));
+
+    it('is false for sound data, also with fields this version does not know', () => {
+      const state = stored();
+
+      expect(leavesOutStoredData(state)).toBe(false);
+      expect(leavesOutStoredData({ ...state, ui: { ...state.ui, unknownField: 1 } } as PersistentAppState)).toBe(false);
+    })
+
+    it('is true when a field of a wrong kind or a widget without an id or a type would be left out', () => {
+      const state = stored();
+      const { entities, ui } = state;
+
+      expect(leavesOutStoredData({ ...state, entities: { ...entities, workflows: [] } } as unknown as PersistentAppState)).toBe(true);
+      expect(leavesOutStoredData({ ...state, ui: { ...ui, shelf: { ...ui.shelf, widgetList: {} } } } as unknown as PersistentAppState)).toBe(true);
+      expect(leavesOutStoredData({ ...state, entities: { ...entities, widgets: { W1: { id: 'W1' } } } } as unknown as PersistentAppState)).toBe(true);
     })
   })
 
