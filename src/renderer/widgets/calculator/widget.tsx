@@ -91,6 +91,9 @@ function WidgetComp({widgetApi}: WidgetReactComponentProps<Settings>) {
       copyResult();
       return;
     }
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      return;
+    }
     const action = keyToAction(e.key);
     if (action) {
       e.preventDefault();

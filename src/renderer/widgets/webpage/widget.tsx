@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { ContextMenuEvent, ReactComponent, SvgIcon, WidgetReactComponentProps, arrDown14Svg, arrUp14Svg, close14Svg } from '@/widgets/appModules';
+import { ContextMenuEvent, ReactComponent, SvgIcon, WidgetReactComponentProps, arrDown14Svg, arrUp14Svg, close14Svg, releaseInertFocus } from '@/widgets/appModules';
 import { Settings } from './settings';
 import styles from './widget.module.scss';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { canGoHome, goHome, reload, setAudioMuted, zoomReset, zoomStepIn, zoomSt
 import { WebpageExposedApi } from '@/widgets/interfaces';
 import { WEBPAGE_ZOOM_EVENT, WebpageZoomEventDetail } from '@/widgets/webpage/zoomEvents';
 import { describeBlockedWindow, WEBPAGE_WINDOW_BLOCKED_EVENT, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
+import { WEBPAGE_FIND_EVENT, WebpageFindEventDetail } from '@/widgets/webpage/findEvents';
 import { WEBPAGE_GO_HOME_EVENT, WebpageGoHomeEventDetail } from '@/widgets/webpage/homeEvents';
 import { volumeOffSvg, volumeOnSvg } from '@/widgets/webpage/icons';
 import { TRANSLATE_MUTATION_MARKER, translateApplyJs, translateCollectJs, translateLogCaptureJs, translateRestoreJs } from '@/widgets/webpage/translate';
@@ -41,20 +42,6 @@ const zoomWheelInjectionJs = `
     e.preventDefault();
     console.log('${ZOOM_WHEEL_MARKER}', e.deltaY);
   }, { passive: false, capture: true });
-})();
-`;
-
-const FIND_KEY_MARKER = '__FREETER_WEBPAGE_FIND_KEY__';
-const findKeyInjectionJs = `
-(function() {
-  if (window.__freeterWebpageFindHooked) { return; }
-  window.__freeterWebpageFindHooked = true;
-  window.addEventListener('keydown', function(e) {
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === 'f' || e.key === 'F')) {
-      e.preventDefault();
-      console.log('${FIND_KEY_MARKER}');
-    }
-  }, { capture: true });
 })();
 `;
 
@@ -172,7 +159,11 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     onTabInfo?.({muted: audioMuted});
   }, [audioMuted, webviewIsReady, onTabInfo])
 
-  const openFind = useCallback(() => setFindOpen(true), []);
+  const openFind = useCallback(() => {
+    setFindOpen(true);
+    findInputRef.current?.focus();
+    findInputRef.current?.select();
+  }, []);
   const closeFind = useCallback(() => {
     setFindOpen(false);
     setFindQuery('');
@@ -469,7 +460,6 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
         webviewEl.executeJavaScript(injectedJS).catch(() => undefined);
       }
       webviewEl.executeJavaScript(zoomWheelInjectionJs).catch(() => undefined);
-      webviewEl.executeJavaScript(findKeyInjectionJs).catch(() => undefined);
       webviewEl.executeJavaScript(notificationClickInjectionJs).catch(() => undefined);
       webviewEl.executeJavaScript(translateLogCaptureJs).catch(() => undefined);
       if (translatedRef.current) {
@@ -496,10 +486,6 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
       refreshActions();
     }
     const handleConsoleMessage = (e: Electron.ConsoleMessageEvent) => {
-      if (e.message && e.message.startsWith(FIND_KEY_MARKER)) {
-        openFind();
-        return;
-      }
       if (e.message && e.message.startsWith(TRANSLATE_MUTATION_MARKER)) {
         if (translatedRef.current) {
           void runTranslate(false);
@@ -543,7 +529,7 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
       webviewEl.removeEventListener('did-finish-load', handleDidFinishLoad);
       webviewEl.removeEventListener('console-message', handleConsoleMessage);
           };
-  }, [injectCSSInDOM, injectedCSS, injectedJS, refreshActions, openFind, revealWidget, onSelectTab, tabIdx, runTranslate]);
+  }, [injectCSSInDOM, injectedCSS, injectedJS, refreshActions, revealWidget, onSelectTab, tabIdx, runTranslate]);
 
   useEffect(() => {
     if (!webviewIsReady) {
@@ -634,6 +620,26 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     window.addEventListener(WEBPAGE_GO_HOME_EVENT, onGoHome);
     return () => window.removeEventListener(WEBPAGE_GO_HOME_EVENT, onGoHome);
   }, [webviewIsReady, url]);
+
+  useEffect(() => {
+    if (!webviewIsReady) {
+      return undefined;
+    }
+    let myId: number | null = null;
+    try {
+      myId = webviewRef.current?.getWebContentsId() ?? null;
+    } catch {
+      return undefined;
+    }
+    const onFindKey = (e: Event) => {
+      const detail = (e as CustomEvent<WebpageFindEventDetail>).detail;
+      if (detail && detail.webContentsId === myId) {
+        openFind();
+      }
+    };
+    window.addEventListener(WEBPAGE_FIND_EVENT, onFindKey);
+    return () => window.removeEventListener(WEBPAGE_FIND_EVENT, onFindKey);
+  }, [webviewIsReady, openFind]);
 
   useEffect(() => {
     const webviewEl = webviewRef.current;
@@ -814,6 +820,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   const doRestart = useCallback(() => setRequireRestart(n => n + 1), [])
   const [activeTab, setActiveTab] = useState(0);
   const active = Math.min(activeTab, Math.max(entries.length - 1, 0));
+  useEffect(() => releaseInertFocus(), [active]);
   const [tabInfos, setTabInfos] = useState<Record<string, Partial<TabInfo>>>({});
 
   const {dataStorage} = widgetApi;

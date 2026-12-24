@@ -10,8 +10,9 @@ import {WidgetLayoutItemComponent} from '@/ui/components/worktable/widgetLayout/
 import WidgetLayoutItemGhost from '@/ui/components/worktable/widgetLayout/widgetLayoutItemGhost';
 import {WidgetLayoutProps, WidgetLayoutViewModel} from '@/ui/components/worktable/widgetLayout/widgetLayoutViewModel';
 import clsx from 'clsx';
-import {memo, useMemo, useState} from 'react';
+import {memo, useEffect, useMemo, useState} from 'react';
 import {calcGridRowHeight, itemHUnitsToPx, itemYUnitsToPx} from '@/ui/components/worktable/widgetLayout/calcs';
+import {releaseInertFocus} from '@/helpers/releaseInertFocus';
 import styles from './widgetLayout.module.scss';
 
 type Deps = {
@@ -48,6 +49,12 @@ export function createWidgetLayoutComponent({
       onItemResizeEnd,
       onContextMenu,
     } = useWidgetLayoutViewModel(props);
+
+    useEffect(() => {
+      if (!isVisible) {
+        releaseInertFocus();
+      }
+    }, [isVisible]);
 
     const [scrollTop, setScrollTop] = useState(0);
     const rowHeightPx = calcGridRowHeight(viewportSize);

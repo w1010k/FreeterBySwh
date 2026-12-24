@@ -283,18 +283,18 @@
 #### D21. webview 단축키의 처리 위치
 
 - 상태: 유효
-- 출처: `[fork #6 #24 #25 #27 #29]`
+- 출처: `[fork #6 #24 #25 #27 #29 #123]`
 - 결정: 위젯 단축키는 main의 게스트 webContents `before-input-event`에서 가로챈다. `WebContents` API로 끝나는 동작 (`Ctrl+T`, `Alt+←/→`, `F5`,
-  `Ctrl+R`)은 main에서 바로 처리한다. DOM API나 renderer 쪽 설정이 필요한 동작 (줌, `Alt+Home`, 워크플로우 전환)은 IPC → `window` CustomEvent → 위젯
+  `Ctrl+R`)은 main에서 바로 처리한다. DOM API나 renderer 쪽 설정이 필요한 동작 (줌, `Alt+Home`, `Ctrl+F`, 워크플로우 전환)은 IPC → `window` CustomEvent → 위젯
   경로로 보낸다.
-- 이유: 게스트에 포커스가 있으면 메뉴 accelerator가 닿지 않는다. 줌은 `webviewEl.setZoomFactor`가 필요하고, 시작 URL은 renderer 위젯 설정에 있다.
+- 이유: 게스트에 포커스가 있으면 페이지가 쓴 키는 메뉴 accelerator에 닿지 않는다. 줌은 `webviewEl.setZoomFactor`가 필요하고, 시작 URL은 renderer 위젯 설정에 있다.
 - 근거: CHANGES #6, #24, #25, #27, #29, `src/main/infra/browserWindow/guestKeyPolicy.ts` (키 판정), `src/main/infra/browserWindow/browserWindow.ts`
 
 #### D22. 게스트 → 호스트 신호에 console-message 마커
 
 - 상태: 유효
 - 출처: `[fork #24 #36 #71]`
-- 결정: 게스트 안에서 잡아야 하는 입력 (`Ctrl+휠`, `Ctrl+F`)과 HTTP 인증 창의 결과는 magic prefix `console.log`로 보내고 호스트의 `console-message`에서
+- 결정: 게스트 안에서 잡아야 하는 입력 (`Ctrl+휠`)과 HTTP 인증 창의 결과는 magic prefix `console.log`로 보내고 호스트의 `console-message`에서
   받는다.
 - 이유: `before-input-event`는 휠을 지원하지 않는다. preload 번들 없이 게스트에서 호스트로 신호를 보내는 가장 가벼운 방법이다.
 - 버린 대안: webview 전용 preload 번들 + `ipcRenderer.sendToHost`(빌드·설정 배선 비용이 큼, 필요해지면 후속 과제).
@@ -309,6 +309,17 @@
   여지로 남긴다.
 - 버린 대안: `Ctrl+B`(Notion·Slack·Docs의 굵게와 충돌). `Ctrl+Home`(페이지 맨 위 스크롤과 충돌). `Home` 단독 (입력 커서 이동·스크롤과 충돌).
 - 근거: CHANGES #25, #27, #29
+
+#### D93. 앱 탐색 단축키와 키 우선순위
+
+- 상태: 유효
+- 출처: `[fork #123]`
+- 결정: 워크플로우 바로 가기는 `Ctrl/Cmd+1`~`9`, 프로젝트 전환은 `Ctrl/Cmd+Shift+]`와 `[`다. 둘 다 메뉴 accelerator로만 두고 webview에서 가로채지 않는다. Terminal에서는 `Ctrl+Tab`과
+  (macOS 제외) `Ctrl+1`~`9`를 앱이 갖는다. 워크플로우 전환은 macOS에서도 `Ctrl+Tab`이다.
+- 이유: 웹 앱이 스스로 `Ctrl+숫자`를 쓸 수 있으므로 페이지가 먼저 받게 한다 (#110의 `Ctrl+Shift+L`과 같은 원칙). 페이지가 쓰지 않은 키는 메뉴까지 온다. Terminal은 `Ctrl+3`~`8`을 제어 문자로
+  바꾸지만 거의 쓰이지 않는다고 보고 (추정) 모든 숫자가 똑같이 동작하는 쪽을 골랐다. macOS의 `Cmd+Tab`은 OS가 먼저 가져간다.
+- 버린 대안: 프로젝트 전환에 `Ctrl+PageUp/PageDown` (노트북 자판과 Mac에서 누르기 어려움). 단축키 전체를 사용자가 바꾸는 설정, 전역 단축키 직접 입력 (요구가 확인되지 않음).
+- 근거: `src/renderer/application/useCases/appMenu/initAppMenu.ts`, `src/renderer/widgets/terminal/widget.tsx`
 
 #### D24. 새로고침과 줌
 

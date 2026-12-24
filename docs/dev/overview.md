@@ -219,6 +219,7 @@ main은 `did-attach-webview`에서 guest마다 아래를 건다.
 | Ctrl+Tab, Ctrl+Shift+Tab                       | 워크플로우 전환                 | IPC `switch-workflow-by-offset` → `switchWorkflowByOffsetUseCase` | [fork #6]  |
 | Alt+←, Alt+→                                   | webview 뒤로, 앞으로            | main `navigateHistory`                                            | [fork #25] |
 | Alt+Home                                       | 시작 페이지로 이동              | IPC `go-home-webpage` → window 이벤트 `WEBPAGE_GO_HOME_EVENT`     | [fork #27] |
+| Ctrl/Cmd+F                                     | 찾기 바 열기                    | IPC `find-in-webpage` → window 이벤트 `WEBPAGE_FIND_EVENT`        | [fork #36 #123] |
 | F5, Ctrl/Cmd+R                                 | 새로고침 (확대 비율 유지)       | main `wc.reload()`                                                | [fork #29] |
 | Ctrl/Cmd+T                                     | 현재 URL을 기본 브라우저로 열기 | main `shell.openExternal` (`isAllowedExternalUrl` 통과 시)        | [fork #25 #88] |
 | Ctrl/Cmd+Shift+= (`+`), Ctrl/Cmd+-, Ctrl/Cmd+0 | 확대, 축소, 원래대로            | IPC `zoom-webpage` → window 이벤트 `WEBPAGE_ZOOM_EVENT`           | [fork #24] |
@@ -255,7 +256,7 @@ main은 `did-attach-webview`에서 guest마다 아래를 건다.
 | `click-app-menu-action`, `click-tray-menu-action` | `infra/appMenuProvider`, `infra/trayProvider`                                | renderer `infra/appMenuProvider`, `infra/trayMenuProvider`                          | [upstream]     |
 | `shared-data-changed`                             | `controllers/sharedDataStorage.ts` (쓰기 성공 후 `sendToAppWindow`로 앱 창에만) | `widgetEventRelay.ts` → window 이벤트 `SHARED_DATA_CHANGED_EVENT` → `widgets/sharedDataSync.ts` | [fork #8]      |
 | `switch-workflow-by-offset`                       | webview 키 가로채기                                                          | `init.ts` → `switchWorkflowByOffsetUseCase`                                         | [fork #6]      |
-| `zoom-webpage`, `go-home-webpage`                 | webview 키 가로채기                                                          | `widgetEventRelay.ts` → window CustomEvent                                          | [fork #24 #27] |
+| `zoom-webpage`, `go-home-webpage`, `find-in-webpage`                 | webview 키 가로채기                                                          | `widgetEventRelay.ts` → window CustomEvent                                          | [fork #24 #27] |
 | `webpage-window-blocked`                          | `browserWindow.ts` `reportBlockedRequest` (모듈 전역 `appPage`로 보냄)        | `widgetEventRelay.ts` → window 이벤트 `WEBPAGE_WINDOW_BLOCKED_EVENT`                | [fork #109]    |
 | `app-focus-changed`                               | main 창 `focus`, `blur`                                                      | `application/telemetry/startTelemetry.ts`                                           | [fork #62]     |
 | `os-activity-event`                               | `osActivityMonitor`의 `emit` (`sendToAppWindow`로 앱 창에만)                 | `startTelemetry.ts`                                                                 | [fork #64]     |

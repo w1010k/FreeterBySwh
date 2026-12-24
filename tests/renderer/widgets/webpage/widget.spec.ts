@@ -11,6 +11,7 @@ import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
 import { fixtureSettings } from './fixtures';
 import { WidgetEnv, EntityId } from '@/widgets/appModules';
 import { TRANSLATE_MUTATION_MARKER, translateApplyJs, translateCollectJs, translateRestoreJs } from '@/widgets/webpage/translate';
+import { WEBPAGE_FIND_EVENT } from '@/widgets/webpage/findEvents';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT } from '@/widgets/webpage/windowBlockedEvents';
 
 function setupWebpageWidgetSut(settings: Settings, optional?: SetupWidgetSutOptional) {
@@ -280,6 +281,52 @@ describe('Webpage Widget', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Close notice' }));
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
+  })
+
+  describe('find in page', () => {
+    function setupFind() {
+      const sut = setupWebpageWidgetSut(fixtureSettings({ url: 'https://x/' }));
+      Object.assign(sut.webview, {
+        getWebContentsId: jest.fn(() => 7),
+        getURL: jest.fn(() => 'https://x/'),
+        getTitle: jest.fn(() => ''),
+        canGoBack: jest.fn(() => false),
+        canGoForward: jest.fn(() => false),
+        isLoading: jest.fn(() => false),
+        getZoomFactor: jest.fn(() => 1),
+        executeJavaScript: jest.fn(async () => undefined),
+        insertCSS: jest.fn(async () => 'k'),
+        removeInsertedCSS: jest.fn(),
+        setAudioMuted: jest.fn(),
+        findInPage: jest.fn(),
+        stopFindInPage: jest.fn(),
+      });
+      act(() => { sut.webview.dispatchEvent(new Event('dom-ready')); });
+      const pressFind = (webContentsId: number) => act(() => {
+        window.dispatchEvent(new CustomEvent(WEBPAGE_FIND_EVENT, { detail: { webContentsId } }));
+      });
+      return { ...sut, pressFind };
+    }
+
+    it('opens the find bar of the webview that got the key only', () => {
+      const { pressFind } = setupFind();
+      pressFind(8);
+      expect(screen.queryByRole('textbox', { name: 'Find in page' })).not.toBeInTheDocument();
+      pressFind(7);
+      expect(screen.getByRole('textbox', { name: 'Find in page' })).toHaveFocus();
+    })
+
+    it('goes back to the open find bar and selects its text when the key is pressed in the page again', () => {
+      const { pressFind } = setupFind();
+      pressFind(7);
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Find in page' });
+      fireEvent.change(input, { target: { value: 'word' } });
+      act(() => input.blur());
+
+      pressFind(7);
+      expect(input).toHaveFocus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 4]);
+    })
   })
 
   describe('translate page', () => {
@@ -555,6 +602,15 @@ describe('Webpage Widget', () => {
       expect(panes()[1]).not.toHaveStyle({ visibility: 'hidden' });
       expect(panes()[0]).toHaveStyle({ visibility: 'hidden' });
       expect(comp.container.getElementsByTagName('webview')[1]).toBe(secondWebview);
+    })
+    it('takes the focus out of the page of a tab that gets hidden', () => {
+      const setHeaderTabs = jest.fn();
+      const { webview } = setupWebpageWidgetSut(fixtureSettings({ url: 'https://a/', tabs: [{ url: 'https://b/', name: '' }] }), { mockWidgetApi: { setHeaderTabs } });
+      act(() => (webview as unknown as HTMLElement).focus());
+      expect(webview).toHaveFocus();
+
+      act(() => lastHeaderTabs(setHeaderTabs)?.onSelect(1));
+      expect(document.body).toHaveFocus();
     })
     it('should label tabs with the url hostname until a page title is known', () => {
       const setHeaderTabs = jest.fn();

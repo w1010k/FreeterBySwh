@@ -20,13 +20,16 @@ export type GuestKeyAction =
   | { kind: 'reload' }
   /** Open the current page in the default browser; `null` swallows the key without opening anything. */
   | { kind: 'openInBrowser'; url: string | null }
+  /** Open the widget's find bar (it lives in the renderer). */
+  | { kind: 'find' }
   /** Zoom the webview (the zoom factor lives in the renderer). */
   | { kind: 'zoom'; direction: IpcZoomWebpageDirection };
 
 /**
  * The widget shortcut a key press in a Webpage widget's <webview> stands for, or `null` to leave the key to the page.
- * Menu accelerators don't reach the host window while a <webview> has keyboard focus (the guest page consumes the key
- * first), so these are caught in main's `before-input-event` (D21). Every non-null action consumes the key.
+ * The guest page gets a key first, and the menu accelerators get only the keys the page does not `preventDefault`. The
+ * shortcuts here must work on every page, so they are caught in main's `before-input-event` (D21). Every non-null action
+ * consumes the key. A `null` key can still reach a menu accelerator (D93).
  * `getUrl` is called only for CmdOrCtrl+T.
  */
 export function decideGuestKey(input: GuestKeyInput, getUrl: () => string): GuestKeyAction | null {
@@ -61,6 +64,9 @@ export function decideGuestKey(input: GuestKeyInput, getUrl: () => string): Gues
   }
   if (input.code === 'KeyR' && !input.shift) {
     return { kind: 'reload' };
+  }
+  if (input.code === 'KeyF' && !input.shift) {
+    return { kind: 'find' };
   }
   if (input.key === '+') {
     return { kind: 'zoom', direction: 'in' };

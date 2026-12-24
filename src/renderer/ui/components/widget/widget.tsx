@@ -11,6 +11,7 @@ import styles from './widget.module.scss';
 import clsx from 'clsx';
 import { memo, useEffect, useRef } from 'react';
 import { WidgetErrorBoundary } from './widgetErrorBoundary';
+import { releaseInertFocus } from '@/helpers/releaseInertFocus';
 
 type Deps = {
   useWidgetViewModel: WidgetViewModelHook;
@@ -46,6 +47,11 @@ export function createWidgetComponent({
         el.scrollIntoView({block: 'nearest', inline: 'nearest'});
       }
     }, [activeTabIdx, tabCount]);
+    useEffect(() => {
+      if (editMode) {
+        releaseInertFocus();
+      }
+    }, [editMode]);
 
     if (!widget) {
       return <div>Widget instance does not exist</div>

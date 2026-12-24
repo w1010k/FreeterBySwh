@@ -9,6 +9,7 @@ import { appTitleBarHeight } from '@common/base/titleBar';
 import { logo150Svg } from '@/ui/assets/images/appIcons';
 import { SvgIcon } from '@/ui/components/basic/svgIcon';
 import styles from './titleBar.module.scss';
+import { OPEN_APP_MENU_EVENT, OpenAppMenuEventDetail } from '@/base/appMenuEvents';
 import { TitleBarViewModelHook } from './titleBarViewModel';
 
 type Deps = {
@@ -68,7 +69,7 @@ export function createTitleBarComponent({
     const leaveBar = useCallback(() => {
       const prev = prevFocusRef.current;
       prevFocusRef.current = null;
-      if (prev && prev.isConnected) {
+      if (prev && prev.isConnected && !prev.closest('[inert]')) {
         prev.focus();
       } else if (document.activeElement instanceof HTMLElement && barRef.current?.contains(document.activeElement)) {
         document.activeElement.blur();
@@ -132,6 +133,9 @@ export function createTitleBarComponent({
           enterBar(0);
         }
       };
+      const onOpenMenu = (e: Event) => {
+        open((e as CustomEvent<OpenAppMenuEventDetail>).detail.index);
+      };
       const onBlur = () => {
         altAloneRef.current = false;
       };
@@ -140,12 +144,14 @@ export function createTitleBarComponent({
       window.addEventListener('keydown', onKeyDown);
       window.addEventListener('keyup', onKeyUp);
       window.addEventListener('blur', onBlur);
+      window.addEventListener(OPEN_APP_MENU_EVENT, onOpenMenu);
       return () => {
         window.removeEventListener('keydown', onKeyDownCapture, true);
         window.removeEventListener('mousedown', onMouseDownCapture, true);
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         window.removeEventListener('blur', onBlur);
+        window.removeEventListener(OPEN_APP_MENU_EVENT, onOpenMenu);
       };
     }, [visible, labels, open, enterBar, leaveBar]);
 

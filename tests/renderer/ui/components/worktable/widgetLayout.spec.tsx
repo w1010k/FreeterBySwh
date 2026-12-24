@@ -66,7 +66,7 @@ async function setup(
     showContextMenuUseCase,
   })
 
-  const WidgetById: WidgetByIdComponent = memo(props => <div className='is-widget'>{`WIDGET-${props.id}`}</div>);
+  const WidgetById: WidgetByIdComponent = memo(props => <div className='is-widget' tabIndex={0}>{`WIDGET-${props.id}`}</div>);
 
   const WidgetLayoutItem = createWidgetLayoutItemComponent({
     WidgetById
@@ -82,6 +82,7 @@ async function setup(
 
   return {
     comp,
+    rerender: (newProps: Partial<WidgetLayoutProps>) => comp.rerender(<WidgetLayout {...compProps} {...newProps}/>),
     dragEndUseCase,
     dragLeaveTargetUseCase,
     dragOverWorktableLayoutUseCase,
@@ -94,6 +95,17 @@ async function setup(
 }
 
 describe('<WidgetLayout />', () => {
+  it('takes the focus out of a widget when its workflow gets hidden, so keys do not go to a page nobody sees', async () => {
+    const { rerender } = await setup({ layoutItems: [fixtureWidgetLayoutItemA({ widgetId: 'W' })] });
+    const widget = screen.getByText('WIDGET-W');
+    widget.focus();
+    rerender({ layoutItems: [fixtureWidgetLayoutItemA({ widgetId: 'W' })], isEditMode: true });
+    expect(widget).toHaveFocus();
+
+    rerender({ layoutItems: [fixtureWidgetLayoutItemA({ widgetId: 'W' })], isVisible: false });
+    expect(document.body).toHaveFocus();
+  });
+
   describe('bottom edge line', () => {
     beforeEach(() => {
       jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600);

@@ -118,7 +118,7 @@ interface LiveTerminalProps {
 }
 
 function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTerminalProps) {
-  const {pty, updateActionBar, shell, clipboard, fs, confirm} = widgetApi;
+  const {pty, updateActionBar, shell, clipboard, fs, confirm, process} = widgetApi;
   const hostRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
@@ -189,6 +189,7 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       }
     }));
     term.open(el);
+    const { isMac } = process.getProcessInfo();
     term.attachCustomKeyEventHandler(e => {
       const readOnlyNow = readOnlyWidgets.has(widgetId);
       if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) {
@@ -196,7 +197,16 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       }
       const key = e.key.toLowerCase();
       if (key === '=' || key === '+' || key === '-' || key === '0') {
+        e.preventDefault();
         zoomBy(key === '0' ? null : (key === '-' ? -1 : 1));
+        return false;
+      }
+      if (e.key === 'Tab' || (!isMac && !e.shiftKey && /^Digit[1-9]$/.test(e.code))) {
+        return false;
+      }
+      if (key === 'c' && e.shiftKey && term.hasSelection()) {
+        e.preventDefault();
+        clipboard.writeText(term.getSelection()).catch(() => undefined);
         return false;
       }
       return !(readOnlyNow || key === 'v' || (key === 'c' && term.hasSelection()));
@@ -381,7 +391,7 @@ function LiveTerminal({widgetId, theme, sessionKey, settings, widgetApi}: LiveTe
       offs.forEach(off => off());
       term.dispose();
     };
-  }, [widgetId, sessionKey, pty, shell, confirm, generation]);
+  }, [widgetId, sessionKey, pty, shell, clipboard, process, confirm, generation]);
 
   const restart = useCallback(() => {
     ptyOfSessions = pty;

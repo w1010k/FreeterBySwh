@@ -8,6 +8,7 @@ import { createTitleBarComponent, createTitleBarViewModelHook, mnemonicOf } from
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
 import { fixtureAppStore } from '@tests/data/fixtures/appStore';
 import { createAppStateHook } from '@/ui/hooks/appState';
+import { OPEN_APP_MENU_EVENT } from '@/base/appMenuEvents';
 import { AppState } from '@/base/state/app';
 import { uiThemes } from '@/ui/components/app/uiTheme/themes';
 
@@ -67,11 +68,30 @@ describe('TitleBar', () => {
     expect(note).toHaveFocus();
   });
 
+  it('does not give the focus back to a part of the app the chosen item made inert, nor keep it on the menu name', async () => {
+    const { closeMenu } = await setup();
+    const note = screen.getByRole('textbox', { name: 'note' });
+    note.focus();
+    const refocus = jest.spyOn(note, 'focus');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    note.setAttribute('inert', '');
+
+    await closeMenu();
+    expect(refocus).not.toHaveBeenCalled();
+    expect(document.body).toHaveFocus();
+  });
+
   it('opens a menu with Alt+its letter', async () => {
     const { popupAppMenuUseCase } = await setup();
     fireEvent.keyDown(window, { key: 'Alt', altKey: true });
     fireEvent.keyDown(window, { key: 'ㄷ', code: 'KeyE', altKey: true });
     expect(popupAppMenuUseCase).toHaveBeenCalledWith(1, expect.any(Number), expect.any(Number));
+  });
+
+  it('opens a menu on the event main\'s Alt+letter accelerator sends (a webview has the focus)', async () => {
+    const { popupAppMenuUseCase } = await setup();
+    act(() => { window.dispatchEvent(new CustomEvent(OPEN_APP_MENU_EVENT, { detail: { index: 2 } })); });
+    expect(popupAppMenuUseCase).toHaveBeenCalledWith(2, expect.any(Number), expect.any(Number));
   });
 
   it('moves the focus into the menu bar on Alt alone; arrows move, Enter opens, Escape gives the focus back', async () => {

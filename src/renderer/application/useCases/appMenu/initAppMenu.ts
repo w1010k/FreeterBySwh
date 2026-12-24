@@ -22,6 +22,8 @@ import { ToggleUiThemeUseCase } from '@/application/useCases/uiTheme/toggleUiThe
 import { SetProjectSwitcherPositionUseCase } from '@/application/useCases/projectSwitcher/setProjectSwitcherPosition';
 import { SetEditTogglePositionUseCase } from '@/application/useCases/setEditTogglePosition';
 import { SwitchWorkflowByOffsetUseCase } from '@/application/useCases/workflowSwitcher/switchWorkflowByOffset';
+import { SwitchWorkflowByIndexUseCase } from '@/application/useCases/workflowSwitcher/switchWorkflowByIndex';
+import { SwitchProjectByOffsetUseCase } from '@/application/useCases/projectSwitcher/switchProjectByOffset';
 
 const urlDownload = 'https://freeter.io/v2/download';
 const urlTwitter = 'https://twitter.com/FreeterApp';
@@ -50,6 +52,10 @@ type Deps = {
   openProjectManagerUseCase: OpenProjectManagerUseCase;
   openAppManagerUseCase: OpenAppManagerUseCase;
   switchWorkflowByOffsetUseCase: SwitchWorkflowByOffsetUseCase;
+  switchWorkflowByIndexUseCase: SwitchWorkflowByIndexUseCase;
+  switchProjectByOffsetUseCase: SwitchProjectByOffsetUseCase;
+  /** Opens a top-level menu from the app's own title bar. */
+  openTitleBarMenu: (index: number) => void;
 }
 
 
@@ -72,8 +78,18 @@ export function createInitAppMenuUseCase({
   openProjectManagerUseCase,
   openAppManagerUseCase,
   switchWorkflowByOffsetUseCase,
+  switchWorkflowByIndexUseCase,
+  switchProjectByOffsetUseCase,
+  openTitleBarMenu,
 }: Deps) {
-  const { isMac, isDevMode } = processProvider.getProcessInfo();
+  const { isMac, isDevMode, hasAppTitleBar } = processProvider.getProcessInfo();
+
+  /** The main screen is behind an open modal screen, so an action on it does nothing then. */
+  const onMainScreen = (action: () => void) => async () => {
+    if (appStore.get().ui.modalScreens.order.length === 0) {
+      action();
+    }
+  };
 
   const itemSeparator: MenuItem = {
     type: 'separator'
@@ -157,7 +173,7 @@ export function createInitAppMenuUseCase({
       {
         accelerator: 'CmdOrCtrl+E',
         label: `${editMode ? 'Disable' : 'Enable'} Edit Mode`,
-        doAction: async () => toggleEditModeUseCase()
+        doAction: onMainScreen(toggleEditModeUseCase)
       },
       itemSeparator,
       {
@@ -267,14 +283,33 @@ export function createInitAppMenuUseCase({
       },
       itemSeparator,
       {
-        accelerator: 'CmdOrCtrl+Tab',
+        accelerator: 'Ctrl+Tab',
         label: 'Next Workflow',
-        doAction: async () => switchWorkflowByOffsetUseCase(1)
+        doAction: onMainScreen(() => switchWorkflowByOffsetUseCase(1))
       },
       {
-        accelerator: 'CmdOrCtrl+Shift+Tab',
+        accelerator: 'Ctrl+Shift+Tab',
         label: 'Previous Workflow',
-        doAction: async () => switchWorkflowByOffsetUseCase(-1)
+        doAction: onMainScreen(() => switchWorkflowByOffsetUseCase(-1))
+      },
+      {
+        label: 'Go to Workflow',
+        submenu: Array.from({ length: 9 }, (_, i) => ({
+          accelerator: `CmdOrCtrl+${i + 1}`,
+          label: `Workflow ${i + 1}`,
+          doAction: onMainScreen(() => switchWorkflowByIndexUseCase(i))
+        }))
+      },
+      itemSeparator,
+      {
+        accelerator: 'CmdOrCtrl+Shift+]',
+        label: 'Next Project',
+        doAction: onMainScreen(() => switchProjectByOffsetUseCase(1))
+      },
+      {
+        accelerator: 'CmdOrCtrl+Shift+[',
+        label: 'Previous Project',
+        doAction: onMainScreen(() => switchProjectByOffsetUseCase(-1))
       },
       itemSeparator,
       {
@@ -346,6 +381,18 @@ export function createInitAppMenuUseCase({
   }
 
 
+  /** Alt+letter for the title bar's menus while a webview has the focus: the page's unused keys reach only accelerators. */
+  const withTitleBarKeys = (menus: MenuItem[]): MenuItem[] => {
+    const keys = menus.flatMap<MenuItem>(({ label }, index) => {
+      const letter = label?.match(/&(\w)/)?.[1];
+      return letter
+        ? [{ accelerator: `Alt+${letter.toUpperCase()}`, label, visible: false, doAction: async () => openTitleBarMenu(index) }]
+        : [];
+    });
+    const [first, ...rest] = menus;
+    return [{ ...first, submenu: [...(first.submenu ?? []), ...keys] }, ...rest];
+  }
+
   const initAppMenuUseCase = () => {
     appStore.subscribe(state => ({
       isLoading: state.isLoading,
@@ -385,7 +432,7 @@ export function createInitAppMenuUseCase({
             : []
           )
         ];
-        appMenu.setMenu(menus);
+        appMenu.setMenu(hasAppTitleBar ? withTitleBarKeys(menus) : menus);
         const labels = menus.map(m => m.label ?? '');
         const state = appStore.get();
         if (labels.join('\n') !== state.ui.appMenuLabels.join('\n')) {

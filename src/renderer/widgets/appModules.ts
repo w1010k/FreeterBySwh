@@ -23,6 +23,7 @@ export type { SettingActionsProps, SettingBlockProps, SettingRowProps } from '@/
 
 export { arrDown14Svg, arrUp14Svg, browse14Svg, close14Svg, delete14Svg, manage14Svg } from '@/ui/assets/images/appIcons';
 
+export { releaseInertFocus } from '@/helpers/releaseInertFocus';
 export { mapIdListToEntityList } from '@/base/entityList';
 export { getEntitiesArrayFromEntityCollection } from '@/base/entityCollection';
 export { addItemToList, moveItemInList, removeItemFromList } from '@/base/list';

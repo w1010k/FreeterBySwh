@@ -1,0 +1,11 @@
+/*
+ * Copyright: (c) 2024, Alex Kaul
+ * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+ */
+
+export const OPEN_APP_MENU_EVENT = 'freeter:open-app-menu';
+
+export interface OpenAppMenuEventDetail {
+  /** The index of the top-level menu. */
+  index: number;
+}

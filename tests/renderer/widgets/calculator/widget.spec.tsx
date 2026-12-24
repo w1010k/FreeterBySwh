@@ -45,4 +45,15 @@ describe('Calculator Widget', () => {
     expect(widgetApi.clipboard.writeText).toHaveBeenCalledWith('7');
     expect(screen.getByTestId('calc-display')).toHaveTextContent('Copied');
   });
+
+  it('leaves keys with a modifier to the app (Ctrl+1 switches the workflow, Ctrl+- is not a minus)', () => {
+    const { fireEvent } = setup();
+    const display = screen.getByTestId('calc-display');
+    for (const mod of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }]) {
+      expect(fireEvent.keyDown(display, { key: '1', ...mod })).toBe(true);
+    }
+    expect(display).toHaveTextContent('0');
+    fireEvent.keyDown(display, { key: '1' });
+    expect(display).toHaveTextContent('1');
+  });
 });

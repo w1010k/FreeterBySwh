@@ -4,32 +4,37 @@
  */
 
 import { globalShortcut } from 'electron';
+import { BrowserWindow } from '@/application/interfaces/browserWindow';
 import { GlobalShortcutProvider } from '@/application/interfaces/globalShortcutProvider';
+
+function register(accelerator: string, windowTarget: BrowserWindow): boolean {
+  try {
+    return globalShortcut.register(accelerator, () => {
+      if (!windowTarget.isFocused() || !windowTarget.isVisible()) {
+        windowTarget.show();
+      } else {
+        windowTarget.hide();
+      }
+    });
+  } catch {
+    return false;
+  }
+}
 
 export function createGlobalShortcutProvider(): GlobalShortcutProvider {
   let curMainAccelerator: string = '';
   return {
     setMainShortcut: async (accelerator, windowTarget) => {
-      if (accelerator !== curMainAccelerator) {
-        if (curMainAccelerator !== '') {
-          globalShortcut.unregister(curMainAccelerator);
-          curMainAccelerator = '';
-        }
-
-        if (accelerator !== '') {
-          const res = globalShortcut.register(accelerator, () => {
-            if (!windowTarget.isFocused() || !windowTarget.isVisible()) {
-              windowTarget.show();
-            } else {
-              windowTarget.hide();
-            }
-          })
-          if (res) {
-            curMainAccelerator = accelerator;
-          }
-          return res;
-        }
+      if (accelerator === curMainAccelerator) {
+        return true;
       }
+      if (accelerator !== '' && !register(accelerator, windowTarget)) {
+        return false;
+      }
+      if (curMainAccelerator !== '') {
+        globalShortcut.unregister(curMainAccelerator);
+      }
+      curMainAccelerator = accelerator;
       return true;
     },
     destroy: () => {

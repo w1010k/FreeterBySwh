@@ -212,9 +212,13 @@
 
 - 탭 클릭 → `onItemClick` → 다른 탭이면 `switchWorkflowUseCase(projectId, workflowId)`, 현재 탭이고 편집 모드면 이름 편집 모드
   (`workflowSwitcherViewModel.ts`).
-- `Ctrl/Cmd+Tab`, `Ctrl/Cmd+Shift+Tab` [fork #6]: 앱 메뉴 accelerator (View → Next/Previous Workflow) →
+- `Ctrl+Tab`, `Ctrl+Shift+Tab` (macOS도 Ctrl) [fork #6]: 앱 메뉴 accelerator (View → Next/Previous Workflow) →
   `switchWorkflowByOffsetUseCase(±1)`. 끝에서 처음으로 순환하고 workflow가 2개 미만이면 무시한다. 포커스가 `<webview>` 안이면 main이
   `before-input-event`로 키를 잡아 `ipcSwitchWorkflowByOffsetChannel`로 보낸다.
+- `Ctrl/Cmd+1`~`9` [fork #123]: View → Go to Workflow → `switchWorkflowByIndexUseCase(index)`. `Ctrl/Cmd+Shift+]`, `Ctrl/Cmd+Shift+[`: View →
+  Next/Previous Project → `switchProjectByOffsetUseCase(±1)`. 메뉴 단축키만 있어서 webview에서는 페이지가 쓰지 않은 키만 온다 (D93).
+- Edit Mode와 워크플로우·프로젝트 전환 메뉴는 모달 화면이 열려 있으면 동작하지 않는다 (`initAppMenu.ts` `onMainScreen`) [fork #123].
+- 숨겨진 워크플로우의 webview에서는 `releaseInertFocus`가 포커스를 뺀다 (pitfalls.md "숨긴 webview에 남는 포커스") [fork #123].
 - 추가: `addWorkflowUseCase(posByWorkflowId?)` → 새 workflow를 지정 위치에 넣고 현재 workflow로 만든다 → 탭이 이름 편집 모드로 들어간다.
 - 끌지 않는 이동 [fork #103]: 편집 모드 탭 메뉴의 Move Left/Right (세로 바는 Up/Down) → `moveWorkflowUseCase(projectId, workflowId, ±1)`. 같은
   방식으로 셸프 항목 메뉴 → `moveShelfItemUseCase`, 위젯의 편집 모드 메뉴와 More Actions의 Move·Resize → `nudgeLayoutItemUseCase(workflowId, widgetId,
@@ -532,14 +536,15 @@
 
 ### 글로벌 단축키
 
-출처: `[upstream, fork #20 변경]`
+출처: `[upstream, fork #20 #123 변경]`
 
 - 설정: `appConfig.mainHotkey`. 기본 `CmdOrCtrl+Shift+Space` [fork #20, 원래 `CmdOrCtrl+Shift+F`]. 선택지는
   `getMainHotkeyOptionsUseCase`가 준다 (빈 문자열 = 사용 안 함).
 - 흐름: `initMainShortcutUseCase` 구독 → `globalShortcut.setMainShortcut(accelerator)` (IPC) → main
-  `createGlobalShortcutProvider` (`src/main/infra/globalShortcut/globalShortcutProvider.ts`)가 이전 키를 해제하고 새 키를 등록한다.
+  `createGlobalShortcutProvider` (`src/main/infra/globalShortcut/globalShortcutProvider.ts`)가 새 키를 등록하고, 성공하면 이전 키를 해제한다.
 - 키를 누르면 창이 포커스가 없거나 숨겨져 있으면 `show()`, 아니면 `hide()`.
-- 주의점: 등록이 실패하면 (다른 앱이 키를 선점) main은 `false`를 돌려주지만 renderer는 결과를 쓰지 않는다. 원본 Freeter와 같은 키를 쓰면 한쪽만 등록된다 (#20의 이유).
+- 등록이 실패하면 (다른 앱이 키를 선점) main은 이전 키를 그대로 두고 `false`를 돌려준다. renderer는 메시지 상자로 알리고, 사용자가 바꾼 값이면 설정을 바꾸기 전 값으로 되돌린다.
+  시작할 때의 실패는 설정을 두고 알리기만 한다 (dev 모드는 조용히 넘어간다) [fork #123]. 원본 Freeter와 같은 키를 쓰면 한쪽만 등록된다 (#20의 이유).
 
 ### Application Settings와 appConfig
 

@@ -6,11 +6,12 @@
 import { electronIpcRenderer } from '@/infra/mainApi/mainApi';
 import { startWidgetEventRelay } from '@/infra/widgetEventRelay/widgetEventRelay';
 import { SHARED_DATA_CHANGED_EVENT } from '@/base/sharedDataEvents';
+import { WEBPAGE_FIND_EVENT } from '@/widgets/webpage/findEvents';
 import { WEBPAGE_GO_HOME_EVENT } from '@/widgets/webpage/homeEvents';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT } from '@/widgets/webpage/windowBlockedEvents';
 import { WEBPAGE_ZOOM_EVENT } from '@/widgets/webpage/zoomEvents';
 import {
-  ipcGoHomeWebpageChannel, ipcSharedDataChangedChannel, ipcWebpageWindowBlockedChannel, ipcZoomWebpageChannel
+  ipcFindInWebpageChannel, ipcGoHomeWebpageChannel, ipcSharedDataChangedChannel, ipcWebpageWindowBlockedChannel, ipcZoomWebpageChannel
 } from '@common/ipc/channels';
 
 jest.mock('@/infra/mainApi/mainApi');
@@ -37,6 +38,7 @@ describe('startWidgetEventRelay()', () => {
     [ipcZoomWebpageChannel, WEBPAGE_ZOOM_EVENT, [7, 'in'], { webContentsId: 7, direction: 'in' }],
     [ipcZoomWebpageChannel, WEBPAGE_ZOOM_EVENT, [7, 'reset'], { webContentsId: 7, direction: 'reset' }],
     [ipcGoHomeWebpageChannel, WEBPAGE_GO_HOME_EVENT, [7], { webContentsId: 7 }],
+    [ipcFindInWebpageChannel, WEBPAGE_FIND_EVENT, [7], { webContentsId: 7 }],
     [ipcWebpageWindowBlockedChannel, WEBPAGE_WINDOW_BLOCKED_EVENT, [7, 'zoommtg://x', 'scheme'], { webContentsId: 7, url: 'zoommtg://x', reason: 'scheme' }],
     [ipcWebpageWindowBlockedChannel, WEBPAGE_WINDOW_BLOCKED_EVENT, [7, '', 'popupLimit'], { webContentsId: 7, url: '', reason: 'popupLimit' }],
     [ipcSharedDataChangedChannel, SHARED_DATA_CHANGED_EVENT, ['note', 'k1'], { widgetType: 'note', sharedKeyId: 'k1' }],
@@ -51,6 +53,7 @@ describe('startWidgetEventRelay()', () => {
     [ipcZoomWebpageChannel, WEBPAGE_ZOOM_EVENT, ['7', 'in']],
     [ipcZoomWebpageChannel, WEBPAGE_ZOOM_EVENT, [7, 'sideways']],
     [ipcGoHomeWebpageChannel, WEBPAGE_GO_HOME_EVENT, [undefined]],
+    [ipcFindInWebpageChannel, WEBPAGE_FIND_EVENT, ['7']],
     [ipcWebpageWindowBlockedChannel, WEBPAGE_WINDOW_BLOCKED_EVENT, [7, 'https://a.test', 'other']],
     [ipcWebpageWindowBlockedChannel, WEBPAGE_WINDOW_BLOCKED_EVENT, [7, null, 'scheme']],
     [ipcSharedDataChangedChannel, SHARED_DATA_CHANGED_EVENT, ['note', 1]],

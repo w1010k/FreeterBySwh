@@ -110,7 +110,7 @@ AceDeck은 평소엔 **보기 모드**(깔끔하게 사용만), 무언가를 추
 
 ```
 프로젝트 (Project)            ← 고객사·업무 단위. 트레이/드롭다운으로 전환
-  └─ 워크플로우 (Workflow)     ← 프로젝트 안의 작업판 "탭". Ctrl/Cmd+Tab으로 순환
+  └─ 워크플로우 (Workflow)     ← 프로젝트 안의 작업판 "탭". Ctrl+Tab으로 순환
        └─ 위젯 (Widget)        ← 격자 위에 올리는 도구 (Note, Webpage, Timer ...)
 
 탑 바 (Top Bar) / 셸프 (Shelf) ← 프로젝트·워크플로우와 무관하게 "항상 보이는" 빠른 접근 영역
@@ -171,7 +171,7 @@ Markdown Editor, Pomodoro, Stopwatch, AI Chat, Spreadsheet, File Explorer는 제
 |---|---|---|
 | **Calculator** | 버튼·키보드 입력 사칙연산 계산기 | 잠깐 계산할 때 |
 | **System Monitor** | 내 컴퓨터의 CPU (코어별 포함)·RAM·시스템 드라이브·AceDeck 자체 사용량, 배터리, 가동 시간 실시간 표시 | 무거운 작업 중 자원을 곁눈질할 때 |
-| **Terminal** | 위젯 안에서 PowerShell 같은 셸 실행. 헤더의 +로 탭 (셸)을 더 열고 x로 닫음. + 옆 ▾로 PowerShell 7, 명령 프롬프트, Git Bash, WSL 등 이 PC에 있는 셸을 골라 탭을 엶. 출력의 링크는 Ctrl+클릭으로 엶. Ctrl+= / Ctrl+- / Ctrl+휠로 확대·축소, Ctrl+0으로 원래 크기 (설정의 Font Size). 색은 설정의 Theme (Dark, Light, 앱 테마의 밝음/어두움을 따르는 Follow App; 기본 Dark). 그 안에서 Claude Code·Codex를 실행할 수 있음 (설정의 시작 명령에 `claude`를 넣으면 셸과 함께 시작) | 작업판 옆에서 명령을 치거나 AI 에이전트를 돌릴 때 |
+| **Terminal** | 위젯 안에서 PowerShell 같은 셸 실행. 헤더의 +로 탭 (셸)을 더 열고 x로 닫음. + 옆 ▾로 PowerShell 7, 명령 프롬프트, Git Bash, WSL 등 이 PC에 있는 셸을 골라 탭을 엶. 출력의 링크는 Ctrl+클릭으로 엶. Ctrl+= / Ctrl+- / Ctrl+휠로 확대·축소, Ctrl+0으로 원래 크기 (설정의 Font Size). 글을 선택하고 Ctrl+C나 Ctrl+Shift+C로 복사. 색은 설정의 Theme (Dark, Light, 앱 테마의 밝음/어두움을 따르는 Follow App; 기본 Dark). 그 안에서 Claude Code·Codex를 실행할 수 있음 (설정의 시작 명령에 `claude`를 넣으면 셸과 함께 시작) | 작업판 옆에서 명령을 치거나 AI 에이전트를 돌릴 때 |
 
 > 각 위젯의 포크 추가 기능(자동 아이콘, 동적 타이틀, 단축키 등)의 자세한 내역은 [`docs/CHANGES.md`](CHANGES.md)에 정리돼 있습니다.
 
@@ -185,10 +185,14 @@ Markdown Editor, Pomodoro, Stopwatch, AI Chat, Spreadsheet, File Explorer는 제
 |---|---|---|
 | AceDeck 불러내기/숨기기 (글로벌) | `Ctrl`+`Shift`+`Space` | `Cmd`+`Shift`+`Space` |
 | 편집 모드 켜기/끄기 | `Ctrl`+`E` | `Cmd`+`E` |
-| 다음 워크플로우 | `Ctrl`+`Tab` | `Cmd`+`Tab` |
-| 이전 워크플로우 | `Ctrl`+`Shift`+`Tab` | `Cmd`+`Shift`+`Tab` |
+| 다음 워크플로우 | `Ctrl`+`Tab` | `Ctrl`+`Tab` |
+| 이전 워크플로우 | `Ctrl`+`Shift`+`Tab` | `Ctrl`+`Shift`+`Tab` |
+| 1~9번째 워크플로우로 바로 가기 | `Ctrl`+`1`~`9` | `Cmd`+`1`~`9` |
+| 다음 / 이전 프로젝트 | `Ctrl`+`Shift`+`]` / `[` | `Cmd`+`Shift`+`]` / `[` |
 | 앱 설정 열기 | `Ctrl`+`,` | `Cmd`+`,` |
 | 밝은 테마 ↔ 어두운 테마 | `Ctrl`+`Shift`+`L` | `Cmd`+`Shift`+`L` |
+
+설정 같은 창이 열려 있으면 편집 모드와 워크플로우·프로젝트 전환 단축키는 동작하지 않습니다. 웹페이지가 같은 키를 쓰면 페이지가 먼저 받습니다 (`Ctrl`+`Tab` 제외).
 
 **Webpage 위젯**에 포커스가 있을 때(위젯별 동작):
 
@@ -201,7 +205,7 @@ Markdown Editor, Pomodoro, Stopwatch, AI Chat, Spreadsheet, File Explorer는 제
 | 시작 페이지로 이동 | `Alt`+`Home` |
 | 현재 페이지를 기본 브라우저로 열기 | `Ctrl`/`Cmd`+`T` |
 
-> 글로벌 단축키는 앱 설정에서 다른 조합으로 바꾸거나 끌 수 있습니다.
+> 글로벌 단축키는 앱 설정에서 다른 조합으로 바꾸거나 끌 수 있습니다. 다른 앱이 이미 쓰는 조합이면 AceDeck이 알려 주고, 쓰던 단축키를 그대로 둡니다.
 
 ### 꿀팁
 

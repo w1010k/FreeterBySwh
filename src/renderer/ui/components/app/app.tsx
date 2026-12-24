@@ -28,7 +28,7 @@ function ModalLayer({isTop, children}: React.PropsWithChildren<{isTop: boolean}>
     }
   }, [isTop]);
   useEffect(() => () => {
-    if (opener instanceof HTMLElement && opener.isConnected && !opener.closest('[inert]')) {
+    if (opener instanceof HTMLElement && opener.isConnected && !opener.closest('[inert], [role="menubar"]')) {
       opener.focus();
     }
   }, [opener]);

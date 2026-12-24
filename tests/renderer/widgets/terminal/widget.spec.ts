@@ -8,6 +8,7 @@ import { forgetTerminalSession, resetTerminalSessions } from '@/widgets/terminal
 import { terminalThemes } from '@/widgets/terminal/theme';
 import { createSettingsState, Settings } from '@/widgets/terminal/settings';
 import { setupWidgetSut } from '@tests/widgets/setupSut';
+import { fixtureProcessInfoMac, fixtureProcessInfoWin } from '@testscommon/base/fixtures/process';
 import { ActionBarItems } from '@/widgets/appModules';
 import { WidgetHeaderTabs } from '@/base/widgetApi';
 import terminalType from '@/widgets/terminal';
@@ -73,6 +74,9 @@ class FakeTerminal {
     };
   }
   selection = false;
+  getSelection() {
+    return 'picked';
+  }
   hasSelection() {
     return this.selection;
   }
@@ -383,6 +387,50 @@ describe('Terminal widget', () => {
     expect(key({ key: 'a' })).toBe(true);
   });
 
+  it('zooms out with Ctrl+- on an AZERTY keyboard, where - is the 6 key, and keeps the key from the menu (Ctrl+6)', async () => {
+    const { pty } = setupPty();
+    setupWidgetSut(terminalType, settings({ fontSize: 14 }), { mockWidgetApi: { pty } });
+    await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
+    const e = new KeyboardEvent('keydown', { ctrlKey: true, key: '-', code: 'Digit6', cancelable: true });
+    act(() => { expect(terms[0].keyHandler?.(e)).toBe(false); });
+    expect(terms[0].options.fontSize).toBe(13);
+    expect(e.defaultPrevented).toBe(true);
+  });
+
+  it('copies a selection with Ctrl+Shift+C too', async () => {
+    const { pty } = setupPty();
+    const writeText = jest.fn(async () => undefined);
+    setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty, clipboard: { writeText } } });
+    await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
+    const press = () => terms[0].keyHandler?.(new KeyboardEvent('keydown', { ctrlKey: true, shiftKey: true, key: 'C', code: 'KeyC' }));
+    press();
+    expect(writeText).not.toHaveBeenCalled();
+    terms[0].selection = true;
+    expect(press()).toBe(false);
+    expect(writeText).toHaveBeenCalledWith('picked');
+  });
+
+  it.each([
+    ['Ctrl+Tab', { key: 'Tab', code: 'Tab' }, false, false],
+    ['Ctrl+Shift+Tab', { key: 'Tab', code: 'Tab', shiftKey: true }, false, false],
+    ['Ctrl+3', { key: '3', code: 'Digit3' }, false, true],
+    ['Ctrl+Shift+2 (^@)', { key: '@', code: 'Digit2', shiftKey: true }, true, true],
+  ])('%s goes to the app or the shell as the menu shortcuts of the OS need', async (_name, init, toShellOnWin, toShellOnMac) => {
+    for (const isMac of [false, true]) {
+      terms.length = 0;
+      resetTerminalSessions();
+      const { pty } = setupPty();
+      const { comp } = setupWidgetSut(terminalType, settings(), {
+        mockWidgetApi: { pty, process: { getProcessInfo: () => isMac ? fixtureProcessInfoMac() : fixtureProcessInfoWin() } }
+      });
+      await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
+      const e = new KeyboardEvent('keydown', { ctrlKey: true, cancelable: true, ...init });
+      expect(terms[0].keyHandler?.(e)).toBe(isMac ? toShellOnMac : toShellOnWin);
+      expect(e.defaultPrevented).toBe(false);
+      comp.unmount();
+    }
+  });
+
   describe('tabs', () => {
     function setupTabs(widgetId = 'W1') {
       const { pty, title } = setupPty();
@@ -578,7 +626,7 @@ describe('Terminal widget', () => {
     await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
     const term = terms[0];
     expect(term.options.fontSize).toBe(14);
-    const key = (k: Partial<KeyboardEvent>) => act(() => { expect(term.keyHandler?.({ type: 'keydown', ctrlKey: true, ...k } as KeyboardEvent)).toBe(false); });
+    const key = (k: Partial<KeyboardEvent>) => act(() => { expect(term.keyHandler?.(new KeyboardEvent('keydown', { ctrlKey: true, ...k }))).toBe(false); });
     key({ key: '=' });
     key({ key: '+', shiftKey: true });
     expect(term.options.fontSize).toBe(16);
@@ -611,7 +659,7 @@ describe('Terminal widget', () => {
     const { pty } = setupPty();
     setupWidgetSut(terminalType, settings({ fontSize: 46 }), { mockWidgetApi: { pty } });
     await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
-    const key = (k: string) => act(() => { terms[0].keyHandler?.({ type: 'keydown', ctrlKey: true, key: k } as KeyboardEvent); });
+    const key = (k: string) => act(() => { terms[0].keyHandler?.(new KeyboardEvent('keydown', { ctrlKey: true, key: k })); });
     for (let i = 0; i < 5; i++) {
       key('=');
     }
@@ -624,7 +672,7 @@ describe('Terminal widget', () => {
     const { pty } = setupPty();
     const first = setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
     await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
-    act(() => { terms[0].keyHandler?.({ type: 'keydown', ctrlKey: true, key: '=' } as KeyboardEvent); });
+    act(() => { terms[0].keyHandler?.(new KeyboardEvent('keydown', { ctrlKey: true, key: '=' })); });
     first.comp.unmount();
     forgetTerminalSession('W1');
     setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
@@ -637,7 +685,7 @@ describe('Terminal widget', () => {
     pty.buffer.mockResolvedValue({ screen: '', seq: 0 });
     const first = setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
     await waitFor(() => expect(terms[0].keyHandler).toBeDefined());
-    act(() => { terms[0].keyHandler?.({ type: 'keydown', ctrlKey: true, key: '=' } as KeyboardEvent); });
+    act(() => { terms[0].keyHandler?.(new KeyboardEvent('keydown', { ctrlKey: true, key: '=' })); });
     first.comp.unmount();
     setupWidgetSut(terminalType, settings(), { mockWidgetApi: { pty }, widgetId: 'W1' });
     await waitFor(() => expect(terms).toHaveLength(2));
@@ -695,7 +743,7 @@ describe('Terminal widget', () => {
     it('Read-Only stops keys, the IME and pastes, and every typing button, until it is pressed again', async () => {
       const { pty, item, sut } = setup({ startCommand: 'claude', customActions: [{ id: 'a1', name: 'Status', input: 'x' }], actionBar: allShown });
       await waitFor(() => expect(pty.onData).toHaveBeenCalled());
-      const key = (k: string, ctrlKey = false) => terms[0].keyHandler!({ type: 'keydown', key: k, ctrlKey } as KeyboardEvent);
+      const key = (k: string, ctrlKey = false) => terms[0].keyHandler!(new KeyboardEvent('keydown', { key: k, ctrlKey }));
       expect(key('a')).toBe(true);
       expect(terms[0].textarea!.readOnly).toBe(false);
 

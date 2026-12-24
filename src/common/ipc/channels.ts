@@ -149,6 +149,10 @@ export const ipcGoHomeWebpageChannel = makeIpcChannelName('go-home-webpage');
 export type IpcGoHomeWebpageArgs = [webContentsId: number];
 export type IpcGoHomeWebpageRes = void;
 
+export const ipcFindInWebpageChannel = makeIpcChannelName('find-in-webpage');
+export type IpcFindInWebpageArgs = [webContentsId: number];
+export type IpcFindInWebpageRes = void;
+
 export const ipcWriteBookmarkIntoClipboardChannel = makeIpcChannelName('write-bookmark-into-clipboard');
 export type IpcWriteBookmarkIntoClipboardArgs = [title: string, url: string];
 export type IpcWriteBookmarkIntoClipboardRes = void;

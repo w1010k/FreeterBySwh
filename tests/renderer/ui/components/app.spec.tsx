@@ -57,7 +57,7 @@ async function setup(
   });
 
   const App = createAppComponent({
-    TitleBar: () => null,
+    TitleBar: () => <div role="menubar"><button role="menuitem">File</button></div>,
     TopBar: mockTopBar,
     WorkflowSwitcher: mockWorkflowSwitcher,
     Worktable: mockWorktable,
@@ -114,6 +114,20 @@ describe('<App />', () => {
     setOrder([]);
 
     expect(screen.getByRole('button', { name: 'Open About' })).toHaveFocus();
+  });
+
+  it('does not give the focus back to a title bar menu name, where the next Enter would open the menu again', async () => {
+    const { appStore } = await setup(fixtureAppState({}));
+    const setOrder = (order: ModalScreenId[]) => act(() => {
+      const state = appStore.get();
+      appStore.set({ ...state, ui: { ...state.ui, modalScreens: { ...state.ui.modalScreens, order } } });
+    });
+    screen.getByRole('menuitem', { name: 'File' }).focus();
+
+    setOrder(['about']);
+    setOrder([]);
+
+    expect(screen.getByRole('menuitem', { name: 'File' })).not.toHaveFocus();
   });
 
   it('should display TopBar', async () => {

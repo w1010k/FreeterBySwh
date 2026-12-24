@@ -17,6 +17,8 @@ export interface MenuItemCommon<T extends MenuItemCommon<T>> {
   readonly checked?: boolean;
   readonly icon?: string;
   readonly enabled?: boolean;
+  /** A hidden item is not drawn, but its accelerator works. */
+  readonly visible?: boolean;
   readonly submenu?: ReadonlyArray<T>;
 }
 

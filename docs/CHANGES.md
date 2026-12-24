@@ -4509,6 +4509,50 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - **삭제**: `src/common/ai/`, `src/main/application/ai/`, `src/main/application/useCases/ai/`, `src/main/cli/`, `src/main/controllers/ai.ts`, `src/main/infra/aiControlServer/`, `src/renderer/application/interfaces/aiControlProvider.ts`, `src/renderer/application/useCases/ai/`, `src/renderer/base/ai/`, `src/renderer/infra/aiControlProvider/`, `src/renderer/widgets/aiTrigger.ts`, 위젯 8종의 `aiActions.ts`, `resources/bin/`, 그 래퍼의 줄바꿈만 정하던 `.gitattributes`, 관련 테스트, AI 설계·계획 문서 3개
 - **수정**: `src/main/index.ts`, `src/main/application/terminal/terminalHost.ts`, `src/common/ipc/channels.ts`, `src/renderer/init.ts`, `src/renderer/base/{appConfig,widgetType}.ts`, `src/renderer/base/state/ui.ts`, `src/renderer/ui/components/applicationSettings/applicationSettings.tsx`, 위젯의 `index.ts`와 `widget.tsx`, `webpack.main.config.js`, `electron-builder.config.js`
 
+## 123. 단축키 정비: 워크플로우 바로 가기, 프로젝트 전환, 포커스와 충돌 수정 *(2026-12-24)*
+
+단축키 전체를 점검해 빠진 이동 키를 더하고, 키가 엉뚱한 곳으로 가던 경우를 고쳤다.
+
+새 단축키 (View 메뉴에도 있다):
+
+| 동작 | Windows / Linux | macOS |
+| --- | --- | --- |
+| 1~9번째 워크플로우로 바로 가기 | `Ctrl+1`~`9` | `Cmd+1`~`9` |
+| 다음 / 이전 프로젝트 | `Ctrl+Shift+]` / `[` | `Cmd+Shift+]` / `[` |
+
+달라진 동작:
+
+- Webpage 위젯에서 `Ctrl+Tab`으로 워크플로우를 바꾸면, 전에는 숨은 페이지가 포커스를 유지해 이어서 친 글자를 받을 수 있었다. 이제 포커스를 뺀다. 편집 모드를 켤 때와 Webpage 탭이 숨을 때도 같다.
+- Terminal에서도 `Ctrl+Tab`으로 워크플로우를 바꾼다. 전에는 셸에 Tab이 들어갔다. `Ctrl+Shift+C`로도 선택을 복사한다.
+- 전역 단축키를 등록하지 못하면 (다른 앱이 쓰는 키) 알려 준다. 바꾸다 실패하면 쓰던 단축키가 그대로 동작하고 설정도 바꾸기 전 값으로 돌아간다.
+- 설정 같은 모달 화면이 열려 있으면 편집 모드 (`Ctrl+E`)와 워크플로우·프로젝트 전환이 뒤 화면에 적용되지 않는다.
+- 찾기 바가 열린 채 페이지에서 `Ctrl+F`를 다시 누르면 입력란으로 돌아간다. 페이지 안 iframe에 포커스가 있어도 찾기 바가 열린다.
+- 페이지가 쓰지 않으면 Webpage 위젯 안에서도 `Alt+F` 같은 메뉴 열기가 된다 (Windows, Linux).
+- macOS의 워크플로우 전환은 `Ctrl+Tab`이다. 전에는 OS 앱 전환기와 같은 `Cmd+Tab`이라 닿지 않았다.
+- 메뉴에서 설정, 편집 모드, 워크플로우 전환을 고른 뒤 포커스가 가려진 화면이나 메뉴 이름에 남지 않는다 (Windows, Linux).
+- Calculator는 `Ctrl+1`처럼 수정자를 누른 키를 숫자로 받지 않는다.
+
+**구조**
+
+- `initAppMenu.ts`: Go to Workflow 하위 메뉴, 프로젝트 전환 항목, 모달 확인 (`onMainScreen`), 숨긴 `Alt+글자` 항목 (`withTitleBarKeys` → `OPEN_APP_MENU_EVENT` → TitleBar).
+- `releaseInertFocus`: inert 영역 안의 포커스를 뺀다. 숨은 워크플로우, 편집 모드의 위젯 본문, 숨은 Webpage 탭이 쓴다.
+- `Ctrl+F`는 페이지에 스크립트를 주입하는 대신 다른 webview 단축키처럼 `guestKeyPolicy.ts`가 잡아 IPC로 보낸다 (#36의 방식을 대체).
+- main의 전역 단축키 provider는 새 키를 먼저 등록하고, 성공하면 이전 키를 해제한다.
+
+**까다로웠던 포인트**
+
+- Chromium은 inert가 된 보통 요소의 포커스를 스스로 빼지만 `<webview>`는 남긴다. 작은 Electron 창에서 확인했다.
+- 페이지가 쓰지 않은 키는 메뉴 단축키까지 오지만 앱 화면의 `keydown`으로는 오지 않는다. 그래서 webview에서의 `Alt+글자`는 숨긴 메뉴 항목으로 받는다.
+- xterm은 `Ctrl+3`~`8`을 제어 문자로 셸에 보낸다. 워크플로우 바로 가기와 겹쳐서 Windows와 Linux에서는 앱이 갖는다.
+- 개발 실행은 설치본과 전역 단축키가 늘 겹치므로 시작할 때의 실패를 알리지 않는다.
+- macOS 동작은 실제 기기에서 확인하지 않았다.
+
+**수정 파일**
+
+- **신규**: `src/renderer/helpers/releaseInertFocus.ts`, `src/renderer/base/appMenuEvents.ts`, `src/renderer/widgets/webpage/findEvents.ts`, `src/renderer/application/useCases/workflowSwitcher/switchWorkflowByIndex.ts`, `src/renderer/application/useCases/projectSwitcher/switchProjectByOffset.ts`
+- **수정**: `src/common/base/menu.ts`, `src/common/ipc/channels.ts`, `src/main/infra/browserWindow/{browserWindow,guestKeyPolicy}.ts`, `src/main/infra/globalShortcut/globalShortcutProvider.ts`, `src/renderer/init.ts`, `src/renderer/application/useCases/appMenu/initAppMenu.ts`, `src/renderer/application/useCases/globalShortcut/initMainShortcut.ts`, `src/renderer/infra/widgetEventRelay/widgetEventRelay.ts`, `src/renderer/ui/components/app/app.tsx`, `src/renderer/ui/components/titleBar/titleBar.tsx`, `src/renderer/ui/components/widget/widget.tsx`, `src/renderer/ui/components/worktable/widgetLayout/widgetLayout.tsx`, `src/renderer/widgets/appModules.ts`, Calculator·Terminal·Webpage 위젯
+- **테스트**: 신규 `globalShortcutProvider.spec.ts`, `switchWorkflowByIndex.spec.ts`, `switchProjectByOffset.spec.ts`, 기존 spec 11개에 추가
+
 ## 부록: 참고 문서
 
 - `CLAUDE.md` — 이 저장소 구조·명령 가이드 (Claude Code용이지만 일반 참고용으로도 OK)

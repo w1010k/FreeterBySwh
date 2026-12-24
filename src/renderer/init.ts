@@ -28,6 +28,9 @@ import { createWorkflowSwitcherComponent, createWorkflowSwitcherViewModelHook } 
 import { createProjectSwitcherComponent, createProjectSwitcherViewModelHook } from '@/ui/components/projectSwitcher';
 import { createSwitchProjectUseCase } from '@/application/useCases/projectSwitcher/switchProject';
 import { createSwitchWorkflowUseCase } from '@/application/useCases/workflowSwitcher/switchWorkflow';
+import { createSwitchWorkflowByIndexUseCase } from '@/application/useCases/workflowSwitcher/switchWorkflowByIndex';
+import { createSwitchProjectByOffsetUseCase } from '@/application/useCases/projectSwitcher/switchProjectByOffset';
+import { OPEN_APP_MENU_EVENT, OpenAppMenuEventDetail } from '@/base/appMenuEvents';
 import { createSwitchWorkflowByOffsetUseCase } from '@/application/useCases/workflowSwitcher/switchWorkflowByOffset';
 import { createDragOverWorkflowSwitcherUseCase } from '@/application/useCases/dragDrop/dragOverWorkflowSwitcher';
 import { createDragWorkflowFromWorkflowSwitcherUseCase } from '@/application/useCases/dragDrop/dragWorkflowFromWorkflowSwitcher';
@@ -284,6 +287,10 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     ...deps,
     switchWorkflowUseCase
   });
+  const switchWorkflowByIndexUseCase = createSwitchWorkflowByIndexUseCase({
+    ...deps,
+    switchWorkflowUseCase
+  });
   const addWorkflowUseCase = createAddWorkflowUseCase({
     ...deps,
     createWorkflowSubCase,
@@ -503,7 +510,10 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     openAboutUseCase,
     openAppManagerUseCase,
     openProjectManagerUseCase,
-    switchWorkflowByOffsetUseCase
+    switchWorkflowByOffsetUseCase,
+    switchWorkflowByIndexUseCase,
+    switchProjectByOffsetUseCase: createSwitchProjectByOffsetUseCase({ ...deps, switchProjectUseCase }),
+    openTitleBarMenu: index => window.dispatchEvent(new CustomEvent<OpenAppMenuEventDetail>(OPEN_APP_MENU_EVENT, { detail: { index } }))
   });
 
   const clickTrayMenuItemUseCase = createClickTrayMenuItemUseCase();
@@ -520,7 +530,10 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const globalShortcutProvider = createGlobalShortcutProvider();
   const initMainShortcutUseCase = createInitMainShortcutUseCase({
     ...deps,
-    globalShortcut: globalShortcutProvider
+    globalShortcut: globalShortcutProvider,
+    dialogProvider: osDialogProvider,
+    processProvider,
+    getMainHotkeyOptionsUseCase
   })
 
   const downloadProvider = createDownloadProvider();

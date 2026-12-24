@@ -310,10 +310,10 @@
   URL이 두 번 이상 나오면 두 번째부터 `:dup1`, `:dup2` 접미사로 세션을 분리한다 [fork #67 후속].
 - **재시작 조건**: 파티션, `injectedJS`, `userAgent`가 바뀌면 `onRequireRestart`가 `requireRestart` 카운터를 올려 webview를 key로 다시 마운트한다.
   `injectedCSS`는 `insertCSS`/`removeInsertedCSS`로 즉시 바꾼다.
-- **dom-ready 주입**: `injectedCSS`, `injectedJS`, Ctrl/Cmd+휠 가로채기 (`zoomWheelInjectionJs`), Ctrl/Cmd+F 가로채기
-  (`findKeyInjectionJs`), 알림 클릭 보고 (`notificationClickInjectionJs`). guest는 `console.log(마커, 값)`으로 신호를 보내고 호스트가
-  `console-message`에서 마커 (`__FREETER_WEBPAGE_ZOOM_WHEEL__`, `__FREETER_WEBPAGE_FIND_KEY__`,
-  `__FREETER_WEBPAGE_NOTIFICATION_CLICK_<난수>__`)를 확인한다 [fork #24 #36 #95].
+- **dom-ready 주입**: `injectedCSS`, `injectedJS`, Ctrl/Cmd+휠 가로채기 (`zoomWheelInjectionJs`),
+  알림 클릭 보고 (`notificationClickInjectionJs`). guest는 `console.log(마커, 값)`으로 신호를 보내고 호스트가
+  `console-message`에서 마커 (`__FREETER_WEBPAGE_ZOOM_WHEEL__`,
+  `__FREETER_WEBPAGE_NOTIFICATION_CLICK_<난수>__`)를 확인한다 [fork #24 #95].
 - **알림 클릭** [fork #95]: 주입 스크립트가 페이지의 `window.Notification`을 하위 클래스로 바꿔 모든 알림에 click 리스너를 붙인다. OS 알림을 클릭하면
   위젯이 `widgetApi.revealWidget()`으로 자기 프로젝트와 워크플로우로 전환하고 창을 앞으로 가져오며, 멀티탭이면 부모의 `selectTab(tabIdx)`로 그 탭을
   활성화한다. 비활성 탭도 `revealWidget`은 실제 함수를 받는다 (no-op 대상이 아님). 마커에는 앱 실행마다 바뀌는 난수가 붙는다. 페이지가 고정 문자열을
@@ -343,7 +343,7 @@
 | F5, Ctrl/Cmd+R                                 | main `wc.reload()` (Shift 조합 제외)                                                                                                  | [fork #29] |
 | Ctrl/Cmd+T                                     | main이 현재 URL을 `sanitizeUrl`과 `isAllowedExternalUrl` 검사 후 기본 브라우저로 연다. 막힌 URL은 알림 없이 무시한다                 | [fork #25 #88] |
 | Ctrl/Cmd+Shift+= (`+`), Ctrl/Cmd+-, Ctrl/Cmd+0 | main → `ipcZoomWebpageChannel` → `WEBPAGE_ZOOM_EVENT` → 위젯                                                                          | [fork #24] |
-| Ctrl/Cmd+F                                     | guest 주입 스크립트 → `console-message` → 찾기 바                                                                                     | [fork #36] |
+| Ctrl/Cmd+F                                     | main → `ipcFindInWebpageChannel` → `WEBPAGE_FIND_EVENT` → 찾기 바. iframe 포커스에서도 동작                                         | [fork #36 #123] |
 
 - **링크와 팝업**: `setWindowOpenHandler`가 새 탭 성격 요청 (`target="_blank"`, 기능 문자열 없는 `window.open`)은 기본 브라우저로, 팝업 성격 요청은 앱 내부
   창으로 보낸다. 판정은 `windowOpenPolicy.ts` `decideWindowOpen`이다. 팝업은 `disposition === 'new-window'`, features 문자열의 `popup` 단어, 빈 주소
@@ -495,7 +495,7 @@
 - **셸 선택**: + 옆 ▾ 메뉴는 `pty.shells()` (main이 처음 필요할 때 한 번 찾은 목록: PowerShell 7, Windows PowerShell, 명령 프롬프트, Git Bash, 배포판이 있을 때의 WSL; 그 밖의 OS는 `$SHELL`과 `/etc/shells`를 이름마다 하나, 셸 아닌 항목 제외)를 보여 주고 (renderer는 모듈 수준 `shellsAsked`로 한 번만 묻는다), 고른 셸로 탭을 연다. 모듈 수준 `shellByKey`가 그 탭의 셸을 기억해 Restart Shell도 같은 셸로 시작한다. +와 메뉴 밖의 탭은 설정의 `shell`을 쓴다. Git Bash는 인자 없이 띄운다 (로그인 셸 아님) [fork #102].
 - **링크**: `@xterm/addon-web-links`. 출력의 URL은 Ctrl+클릭 (Mac은 Cmd+클릭)일 때만 `shell.openExternalUrl`로 연다. 그냥 클릭은 글 선택이다 (Windows Terminal과 같다) [fork #102]. 프로그램이 이스케이프 시퀀스로 붙인 OSC 8 링크 (Claude Code 등)는 xterm의 `linkHandler` 옵션이 맡는다. 일반 URL처럼 Ctrl+클릭 (Mac은 Cmd+클릭)에만 반응하고, 보이는 글과 주소가 다를 수 있어 `widgetApi.confirm` (Open Link, Cancel이 기본)으로 물은 뒤 `shell.openExternalUrl`로 연다. 확인 상자와 열기에는 `new URL(uri).href` (punycode 도메인, 방향·폭 없는 문자 퍼센트 인코딩)를 써서 주소를 다른 사이트처럼 위장하지 못하게 한다. 옵션이 없으면 xterm 기본 처리가 그냥 클릭에 `window.confirm` (창 전체를 멈추고 OK가 기본)을 띄운 뒤 `window.open`을 부르는데, 메인 창의 `setWindowOpenHandler`가 거부해 열리지 않는다. xterm은 http(s) 링크만 넘긴다 (`allowNonHttpProtocols` 기본 false).
 - **확대·축소**: Ctrl+= / Ctrl++ / Ctrl+- / Ctrl+휠 (휠 거리 `WHEEL_STEP` 100px마다 한 단계, 가로 휠 무시), Ctrl+0은 `fontSize`로 복귀. 한 단계는 지금 보이는 크기에서 움직인다. `^_`는 Ctrl+Shift+-로 셸에 간다. 위젯을 지우면 `zoomByWidget` 항목도 지운다. 위젯은 자기 설정을 바꾸지 못하므로 확대 정도는 모듈 수준 `zoomByWidget` (설정 크기와의 차이)에 앱 세션 동안만 둔다. 모든 탭에 적용되고, 다시 마운트해도 유지된다. 휠은 화면 상자의 capture 리스너가 xterm 스크롤과 페이지 확대보다 먼저 막는다. 크기가 바뀌면 `term.options.fontSize`를 바꾸고 `fit` 뒤 셸에 크기를 보낸다 [fork #102].
-- **수명**: 모듈 수준 `sessionByWidget` (세션 키 → 터미널 id) 때문에 셸은 언마운트 뒤에도 돈다. 다시 마운트하면 먼저 구독하고 `pty.buffer`로 main의 화면 사본 (headless xterm을 직렬화한 ANSI와 담은 마지막 출력 번호)을 그린 뒤, 기다리는 동안 온 출력 중 번호가 더 큰 것만 그린다. Ctrl+V는 붙여넣기, 선택이 있을 때의 Ctrl+C는 복사로 브라우저에 넘긴다 (`attachCustomKeyEventHandler`). 위젯을 지우면 `onDeleted` (`forgetTerminalSession`)가 셸을 끝낸다.
+- **수명**: 모듈 수준 `sessionByWidget` (세션 키 → 터미널 id) 때문에 셸은 언마운트 뒤에도 돈다. 다시 마운트하면 먼저 구독하고 `pty.buffer`로 main의 화면 사본 (headless xterm을 직렬화한 ANSI와 담은 마지막 출력 번호)을 그린 뒤, 기다리는 동안 온 출력 중 번호가 더 큰 것만 그린다. Ctrl+V는 붙여넣기, 선택이 있을 때의 Ctrl+C는 복사로 브라우저에 넘긴다 (`attachCustomKeyEventHandler`). 선택이 있을 때의 Ctrl+Shift+C도 복사한다. Ctrl+Tab과 (macOS 제외) Ctrl+1~9는 앱 메뉴에 넘긴다 [fork #123]. 위젯을 지우면 `onDeleted` (`forgetTerminalSession`)가 셸을 끝낸다.
 - **액션 바** [fork #116]: 기본 순서는 `RUN-START` (Start Command가 있을 때만, 저장된 `actionBar`가 없으면 숨김), 커스텀 입력 버튼, `COPY-OUTPUT`, `READ-ONLY`, `OPEN-FOLDER`, `RESTART`다 (`actions.ts`의 `builtinActionsBeforeCustom`/`builtinActionsAfterCustom`, 테스트가 액션 바와 같은지 검사). 숨김과 순서는 Webpage와 같은 `actionBar` 설정과 공통 `ActionsSetting`이다.
   - 입력 버튼은 보이는 탭의 셸에 `decodeInput` (이스케이프 `\r \n \t \e \\`, `\xHH`는 `00`~`7F`만)한 문자열을 `typeIntoShell`로 `pty.write`한다. 그때 실행 중인 프로그램이 받는다. 보낸 뒤 `term.focus()`로 키를 터미널에 돌린다. 버튼은 공통 `customActionBarItems`가 만든다.
   - 규칙: 앱이 상태를 추측해서 셸에 입력하는 버튼은 만들지 않는다. 처음 있던 Start Claude Code·Start Codex 버튼은 출력으로 셸 프롬프트를 추측했고, 추측이 틀리면 실행 중인 Claude Code에 입력됐다 (2026-11-09에 지움). 입력은 사용자가 누른 버튼으로만 한다 (테스트 "types nothing into the shell by itself").
@@ -549,7 +549,7 @@
 - **역할**: 사칙연산 계산기, 버튼과 키보드 입력 [fork #57].
 - **설정**: 없음.
 - **동작**: `eval` 없이 `calcReducer`(`calc.ts`) 상태 머신으로 계산한다. 키보드는 `tabIndex={0}` div의 `onKeyDown`이 받으므로 위젯에 포커스가 있어야 한다.
-  디스플레이 클릭 또는 Ctrl/Cmd+C로 값 복사 (`clipboard`), `c` 단독은 Clear라서 수정자 조합을 먼저 검사한다 [fork #77].
+  디스플레이 클릭 또는 Ctrl/Cmd+C로 값 복사 (`clipboard`), `c` 단독은 Clear라서 수정자 조합을 먼저 검사한다 [fork #77]. 다른 수정자 조합은 무시해 앱 단축키로 넘긴다 [fork #123].
   지수 표기 결과 뒤의 숫자는 새 피연산자를 시작하고, 연산자 직후의 ±는 다음 피연산자를 음수로 시작한다.
 - **스타일**: 키 테두리는 컨트롤 경계라서 `--freeter-inputBorder` (3:1 이상)를 쓴다 [fork #103].
 

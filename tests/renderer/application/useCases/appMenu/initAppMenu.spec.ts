@@ -12,7 +12,7 @@ import { ProcessInfo } from '@common/base/process';
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
 import { fixtureAppStore } from '@tests/data/fixtures/appStore';
 import { mockShellProvider } from '@tests/infra/mocks/shellProvider';
-import { fixtureProcessInfoLinux } from '@testscommon/base/fixtures/process'
+import { fixtureProcessInfoLinux, fixtureProcessInfoMac } from '@testscommon/base/fixtures/process'
 
 async function setup(initState: AppState, opts?: {
   processInfo?: ProcessInfo
@@ -42,6 +42,9 @@ async function setup(initState: AppState, opts?: {
   const openAppManagerUseCase = jest.fn();
   const openProjectManagerUseCase = jest.fn();
   const switchWorkflowByOffsetUseCase = jest.fn();
+  const switchWorkflowByIndexUseCase = jest.fn();
+  const switchProjectByOffsetUseCase = jest.fn();
+  const openTitleBarMenu = jest.fn();
   const appDataBackupProvider = { backUp: jest.fn(async () => undefined), restore: jest.fn(async () => undefined) };
   const flushAppData = jest.fn();
   const initAppMenuUseCase = createInitAppMenuUseCase({
@@ -63,6 +66,9 @@ async function setup(initState: AppState, opts?: {
     openAppManagerUseCase,
     openProjectManagerUseCase,
     switchWorkflowByOffsetUseCase,
+    switchWorkflowByIndexUseCase,
+    switchProjectByOffsetUseCase,
+    openTitleBarMenu,
   });
   return {
     appStore,
@@ -75,9 +81,19 @@ async function setup(initState: AppState, opts?: {
     toggleUiThemeUseCase,
     setProjectSwitcherPositionUseCase,
     openAboutUseCase,
+    switchWorkflowByOffsetUseCase,
+    switchWorkflowByIndexUseCase,
+    switchProjectByOffsetUseCase,
+    openTitleBarMenu,
     appDataBackupProvider,
     flushAppData,
   }
+}
+
+function itemsByAccelerator(appMenu: AppMenuProvider) {
+  const flatten = (items: ReadonlyArray<MenuItem>): MenuItem[] => items.flatMap(i => [i, ...flatten(i.submenu ?? [])]);
+  const items = flatten((appMenu.setMenu as jest.Mock).mock.calls[0][0]).filter(i => i.accelerator);
+  return new Map(items.map(i => [i.accelerator, i]));
 }
 
 describe('initAppMenuUseCase()', () => {
@@ -300,5 +316,48 @@ describe('initAppMenuUseCase()', () => {
 
     await item.doAction!();
     expect(toggleUiThemeUseCase).toHaveBeenCalledTimes(1);
+  });
+
+  it('switches workflows with Ctrl+Tab on every OS (Cmd+Tab is the macOS app switcher) and with CmdOrCtrl+1-9, and projects with CmdOrCtrl+Shift+[ ]', async () => {
+    const {
+      initAppMenuUseCase, appMenuProviderMock, switchWorkflowByOffsetUseCase, switchWorkflowByIndexUseCase, switchProjectByOffsetUseCase
+    } = await setup(fixtureAppState({}), { processInfo: fixtureProcessInfoMac({ hasAppTitleBar: false }) });
+    initAppMenuUseCase();
+    const items = itemsByAccelerator(appMenuProviderMock);
+
+    for (const accelerator of ['Ctrl+Tab', 'Ctrl+Shift+Tab', 'CmdOrCtrl+1', 'CmdOrCtrl+9', 'CmdOrCtrl+Shift+]', 'CmdOrCtrl+Shift+[']) {
+      await items.get(accelerator)!.doAction!();
+    }
+    expect(switchWorkflowByOffsetUseCase.mock.calls).toEqual([[1], [-1]]);
+    expect(switchWorkflowByIndexUseCase.mock.calls).toEqual([[0], [8]]);
+    expect(switchProjectByOffsetUseCase.mock.calls).toEqual([[1], [-1]]);
+    expect(items.has('Alt+F')).toBe(false);
+  });
+
+  it('leaves the main screen as it is while a modal screen is open', async () => {
+    const base = fixtureAppState({});
+    const sut = await setup({ ...base, ui: { ...base.ui, modalScreens: { ...base.ui.modalScreens, order: ['applicationSettings'] } } });
+    sut.initAppMenuUseCase();
+    const items = itemsByAccelerator(sut.appMenuProviderMock);
+
+    for (const accelerator of ['CmdOrCtrl+E', 'Ctrl+Tab', 'Ctrl+Shift+Tab', 'CmdOrCtrl+1', 'CmdOrCtrl+Shift+]', 'CmdOrCtrl+Shift+[']) {
+      await items.get(accelerator)!.doAction!();
+    }
+    expect(sut.toggleEditModeUseCase).not.toHaveBeenCalled();
+    expect(sut.switchWorkflowByOffsetUseCase).not.toHaveBeenCalled();
+    expect(sut.switchWorkflowByIndexUseCase).not.toHaveBeenCalled();
+    expect(sut.switchProjectByOffsetUseCase).not.toHaveBeenCalled();
+  });
+
+  it('opens the title bar menus with hidden Alt+letter items, for keys a webview page did not use', async () => {
+    const { initAppMenuUseCase, appMenuProviderMock, openTitleBarMenu } = await setup(fixtureAppState({}));
+    initAppMenuUseCase();
+    const items = itemsByAccelerator(appMenuProviderMock);
+
+    for (const accelerator of ['Alt+F', 'Alt+E', 'Alt+V', 'Alt+H']) {
+      expect(items.get(accelerator)!.visible).toBe(false);
+      await items.get(accelerator)!.doAction!();
+    }
+    expect(openTitleBarMenu.mock.calls).toEqual([[0], [1], [2], [3]]);
   });
 })

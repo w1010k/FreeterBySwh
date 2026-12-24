@@ -20,7 +20,7 @@ const widgetType: WidgetType<Settings> = {
   createSettingsState,
   settingsEditorComp,
   widgetComp,
-  requiresApi: ['pty', 'shell', 'clipboard', 'fs'],
+  requiresApi: ['pty', 'shell', 'clipboard', 'fs', 'process'],
   requiresState: ['uiTheme'],
   onDeleted: forgetTerminalSession
 }

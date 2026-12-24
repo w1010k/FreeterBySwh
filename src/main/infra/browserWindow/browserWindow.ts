@@ -10,6 +10,7 @@ import {decideWindowOpen} from '@/infra/browserWindow/windowOpenPolicy';
 import {decideGuestKey} from '@/infra/browserWindow/guestKeyPolicy';
 import {
   ipcAppFocusChangedChannel,
+  ipcFindInWebpageChannel,
   ipcGoHomeWebpageChannel,
   ipcSwitchWorkflowByOffsetChannel,
   ipcWebpageWindowBlockedChannel,
@@ -258,6 +259,9 @@ export function createRendererWindow(
           break;
         case 'goHome':
           win.webContents.send(ipcGoHomeWebpageChannel, wc.id);
+          break;
+        case 'find':
+          win.webContents.send(ipcFindInWebpageChannel, wc.id);
           break;
         case 'reload':
           wc.reload();

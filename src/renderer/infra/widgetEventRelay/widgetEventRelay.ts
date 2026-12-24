@@ -5,10 +5,12 @@
 
 import { electronIpcRenderer } from '@/infra/mainApi/mainApi';
 import { SHARED_DATA_CHANGED_EVENT, SharedDataChangedEventDetail } from '@/base/sharedDataEvents';
+import { WEBPAGE_FIND_EVENT, WebpageFindEventDetail } from '@/widgets/webpage/findEvents';
 import { WEBPAGE_GO_HOME_EVENT, WebpageGoHomeEventDetail } from '@/widgets/webpage/homeEvents';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
 import { WEBPAGE_ZOOM_EVENT, WebpageZoomEventDetail } from '@/widgets/webpage/zoomEvents';
 import {
+  ipcFindInWebpageChannel,
   ipcGoHomeWebpageChannel,
   ipcSharedDataChangedChannel,
   ipcWebpageWindowBlockedChannel,
@@ -40,6 +42,12 @@ export function startWidgetEventRelay(): void {
   electronIpcRenderer.on(ipcGoHomeWebpageChannel, (webContentsId) => {
     if (typeof webContentsId === 'number') {
       dispatch<WebpageGoHomeEventDetail>(WEBPAGE_GO_HOME_EVENT, { webContentsId });
+    }
+  });
+
+  electronIpcRenderer.on(ipcFindInWebpageChannel, (webContentsId) => {
+    if (typeof webContentsId === 'number') {
+      dispatch<WebpageFindEventDetail>(WEBPAGE_FIND_EVENT, { webContentsId });
     }
   });
 

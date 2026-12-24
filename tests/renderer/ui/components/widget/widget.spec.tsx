@@ -116,6 +116,27 @@ const testId1 = 'TEST-1';
 const testId2 = 'TEST-2';
 
 describe('<Widget />', () => {
+  it('takes the focus out of the widget body when Edit Mode turns on', async () => {
+    const { appStore } = await setup({
+      appState: fixtureAppState({
+        entities: {
+          widgetTypes: {
+            ...fixtureWidgetTypeAInColl({
+              id: widgetTypeId1,
+              widgetComp: { type: 'react', Comp: () => <input data-testid={testId1}/> } as WidgetReactComponent<{prop: string}>
+            })
+          }
+        },
+        ui: { editMode: false }
+      }),
+      widget: fixtureWidgetA({ type: widgetTypeId1 })
+    });
+    screen.getByTestId(testId1).focus();
+    const state = appStore.get();
+    act(() => appStore.set({ ...state, ui: { ...state.ui, editMode: true } }));
+    expect(document.body).toHaveFocus();
+  });
+
   it('should display a widget comp as per its type', async () => {
     await setup({
       appState: fixtureAppState({
