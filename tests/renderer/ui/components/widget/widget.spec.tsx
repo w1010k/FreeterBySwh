@@ -6,15 +6,15 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createWidgetViewModelHook } from '@/ui/components/widget/widgetViewModel';
 import { createWidgetComponent } from '@/ui/components/widget/widget';
-import { Widget, WidgetContextMenuFactory, WidgetEnv, WidgetEnvAreaShelf, WidgetEnvAreaWorkflow } from '@/base/widget';
+import { Widget, WidgetEnv, WidgetEnvAreaShelf, WidgetEnvAreaWorkflow } from '@/base/widget';
 import { fixtureWidgetA, fixtureWidgetCoreSettingsA, fixtureWidgetEnvAreaShelf, fixtureWidgetEnvAreaWorkflow } from '@tests/base/fixtures/widget';
 import { createAppStateHook } from '@/ui/hooks/appState';
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
 import { fixtureWidgetTypeAInColl, fixtureWidgetTypeBInColl } from '@tests/base/state/fixtures/entitiesState';
 import { fixtureAppStore } from '@tests/data/fixtures/appStore';
-import { ActionBarItem, ActionBarItems, ContextMenuEvent, WidgetReactComponent } from '@/widgets/appModules';
+import { ActionBarItem, ContextMenuEvent, WidgetReactComponent } from '@/widgets/appModules';
 import { AppState } from '@/base/state/app';
-import { WidgetApi, WidgetApiLogActivityHandler, WidgetApiModuleName, WidgetApiSetDynamicTitleHandler, WidgetHeaderTabs } from '@/base/widgetApi';
+import { WidgetApi, WidgetApiModuleName, WidgetApiTarget } from '@/base/widgetApi';
 import { useEffect } from 'react';
 import { fixtureActionBarItemA, fixtureActionBarItemB, fixtureActionBarItemC, fixtureActionBarItemD } from '@tests/base/fixtures/actionBar';
 import { fixtureDragDropNotDragging } from '@tests/base/state/fixtures/dragDropState';
@@ -50,22 +50,13 @@ async function setup({
   const setExposedApiUseCase = jest.fn();
   const setWidgetDynamicTitleUseCase = jest.fn();
   const getWidgetApiUseCase = mocks?.getWidgetApiUseCase || jest.fn(
-    (
-      _widgetId: string,
-      _previewMode: boolean,
-      updateActionBarHandler: (actionBarItems: ActionBarItems)=>void,
-      setContextMenuFactoryHandler: (contextMenuFactory: WidgetContextMenuFactory)=>void,
-      exposeApiHandler: (api: object)=>void,
-      _setDynamicTitleHandler: WidgetApiSetDynamicTitleHandler,
-      _logActivityHandler: WidgetApiLogActivityHandler,
-      setHeaderTabsHandler: (tabs: WidgetHeaderTabs | null)=>void
-    ) => {
+    ({ handlers }: WidgetApiTarget) => {
       const widgetApi: Partial<WidgetApi> = {
-        updateActionBar: (actionBarItems) => act(() => updateActionBarHandler(actionBarItems)),
-        setContextMenuFactory: (factory) => act(() => setContextMenuFactoryHandler(factory)),
-        exposeApi: (api) => act(()=>exposeApiHandler(api)),
+        updateActionBar: (actionBarItems) => act(() => handlers.updateActionBar(actionBarItems)),
+        setContextMenuFactory: (factory) => act(() => handlers.setContextMenuFactory(factory)),
+        exposeApi: (api) => act(()=>handlers.exposeApi(api)),
         setDynamicTitle: () => undefined,
-        setHeaderTabs: (tabs) => act(() => setHeaderTabsHandler(tabs))
+        setHeaderTabs: (tabs) => act(() => handlers.setHeaderTabs(tabs))
       }
       return widgetApi as WidgetApi;
     }
@@ -1323,17 +1314,19 @@ describe('<Widget />', () => {
     });
 
     expect(getWidgetApiUseCase).toHaveBeenCalledTimes(1);
-    expect(getWidgetApiUseCase).toHaveBeenCalledWith(
+    expect(getWidgetApiUseCase).toHaveBeenCalledWith({
       widgetId,
-      false,
-      expect.any(Function),
-      expect.any(Function),
-      expect.any(Function),
-      expect.any(Function),
-      expect.any(Function),
-      expect.any(Function),
-      testRequiresApi
-    );
+      dataScope: 'app',
+      isPreview: false,
+      handlers: {
+        updateActionBar: expect.any(Function),
+        setHeaderTabs: expect.any(Function),
+        setContextMenuFactory: expect.any(Function),
+        exposeApi: expect.any(Function),
+        setDynamicTitle: expect.any(Function),
+        logActivity: expect.any(Function),
+      }
+    }, testRequiresApi);
     expect(screen.queryByText(getWidgetApiUseCaseRes)).toBeInTheDocument();
   })
 

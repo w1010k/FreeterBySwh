@@ -605,6 +605,73 @@ describe('Web Query Widget', () => {
       expect(setJson).not.toHaveBeenCalled();
     });
 
+    it('keeps a query submitted before the stored history was read, ahead of the stored ones', async () => {
+      const setJson = jest.fn();
+      let resolveRead!: (history: string[]) => void;
+      const { userEvent } = setupHistory(jest.fn(() => new Promise<string[]>(resolve => { resolveRead = resolve; })), setJson);
+      await userEvent.type(screen.getByRole('combobox'), 'new[enter]');
+      expect(setJson).not.toHaveBeenCalled();
+      await act(async () => resolveRead(['old', 'new']));
+      expect(setJson).toHaveBeenCalledWith('history', ['new', 'old']);
+      expect(historyOptions()).toEqual(['new', 'old']);
+    });
+
+    it('keeps a query submitted before the stored history was read, when the widget unmounts before that read ends', async () => {
+      const setJson = jest.fn();
+      let resolveRead!: (history: string[]) => void;
+      const { userEvent, comp } = setupHistory(jest.fn(() => new Promise<string[]>(resolve => { resolveRead = resolve; })), setJson);
+      await userEvent.type(screen.getByRole('combobox'), 'new[enter]');
+      comp.unmount();
+      await act(async () => resolveRead(['old']));
+      expect(setJson.mock.calls).toEqual([['history', ['new', 'old']]]);
+    });
+
+    it('keeps the history cleared when it was cleared before the stored one was read', async () => {
+      const setJson = jest.fn();
+      const setContextMenuFactory = jest.fn();
+      let resolveRead!: (history: string[]) => void;
+      const { userEvent } = setupSut(fixtureSettings1(SettingsMode.Browser, { engine: defaultEngine.id }), {
+        mockWidgetApi: {
+          setContextMenuFactory,
+          shell: { openExternalUrl: jest.fn() },
+          dataStorage: { getJson: jest.fn(() => new Promise<string[]>(resolve => { resolveRead = resolve; })), setJson }
+        }
+      });
+      await userEvent.type(screen.getByRole('combobox'), 'new[enter]');
+      const items = setContextMenuFactory.mock.calls.at(-1)[0]('', undefined) as { label?: string; doAction?: () => Promise<void> }[];
+      await act(async () => items.find(item => /clear/i.test(item.label ?? ''))?.doAction?.());
+      await act(async () => resolveRead(['old']));
+      expect(historyOptions()).toEqual([]);
+      expect(setJson).toHaveBeenLastCalledWith('history', []);
+    });
+
+    it('offers no history, and nothing to clear, after a read failure', async () => {
+      const setContextMenuFactory = jest.fn();
+      const { userEvent } = setupSut(fixtureSettings1(SettingsMode.Browser, { engine: defaultEngine.id }), {
+        mockWidgetApi: {
+          setContextMenuFactory,
+          shell: { openExternalUrl: jest.fn() },
+          dataStorage: { getJson: jest.fn().mockRejectedValue(new Error('EACCES')), setJson: jest.fn() }
+        }
+      });
+      await userEvent.type(screen.getByRole('combobox'), 'new[enter]');
+      expect(historyOptions()).toEqual([]);
+      const items = setContextMenuFactory.mock.calls.at(-1)[0]('', undefined) as { label?: string }[];
+      expect(items.some(item => /clear/i.test(item.label ?? ''))).toBe(false);
+    });
+
+    it('does not save queries submitted in the settings preview', async () => {
+      const setJson = jest.fn();
+      const openExternalUrl = jest.fn();
+      const { userEvent } = setupSut(fixtureSettings1(SettingsMode.Browser, { engine: defaultEngine.id }), {
+        env: { area: 'shelf', isPreview: true },
+        mockWidgetApi: { shell: { openExternalUrl }, dataStorage: { getJson: jest.fn().mockResolvedValue(['a']), setJson } }
+      });
+      await userEvent.type(screen.getByRole('combobox'), 'hello[enter]');
+      expect(openExternalUrl).toHaveBeenCalledTimes(1);
+      expect(setJson).not.toHaveBeenCalled();
+    });
+
     it('offers the loaded history as input suggestions', async () => {
       setupHistory(jest.fn().mockResolvedValue(['foo', 'bar']));
 

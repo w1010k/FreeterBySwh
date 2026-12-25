@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+import { QueryRegistry } from '@/infra/env/registry';
 
 /** The Path value in `reg query <key> /v Path` output (REG_SZ or REG_EXPAND_SZ). */
 export function parseRegPath(output: string): string | undefined {
@@ -27,4 +28,24 @@ export function mergePath(current: string, extra: string): string {
     }
   }
   return dirs.join(';');
+}
+
+const pathKeys = ['HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment', 'HKCU\\Environment'];
+
+/**
+ * The environment for the programs the app starts, which is the app's own (`env`, changed in place). On Windows the PATH
+ * of the registry (system, then user) joins it: started by the installer (msiexec), the app has no user PATH, so its
+ * terminals would not find programs such as claude.
+ * ponytail: reg output is in the OEM code page; a folder name with non-ASCII letters may not match (it is skipped).
+ */
+export function prepareProgramEnv(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, queryRegistry: QueryRegistry): NodeJS.ProcessEnv {
+  if (platform === 'win32') {
+    const fromRegistry = pathKeys
+      .map(key => parseRegPath(queryRegistry([key, '/v', 'Path']) ?? ''))
+      .filter(value => value !== undefined)
+      .map(value => expandEnvVars(value, env))
+      .join(';');
+    env.PATH = mergePath(env.PATH ?? '', fromRegistry);
+  }
+  return env;
 }

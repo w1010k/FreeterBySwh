@@ -19,11 +19,11 @@ export function createOpenProjectManagerUseCase({
     const { currentProjectId, projectIds } = state.ui.projectSwitcher;
 
     state = modalScreensStateActions.openModalScreen(state, 'projectManager', {
-      currentProjectId,
-      projects,
-      deleteProjectIds: {},
-      projectIds,
-      duplicateProjectIds: {}
+      currentId: currentProjectId,
+      items: projects,
+      deleteIds: {},
+      ids: projectIds,
+      duplicateIds: {}
     });
     appStore.set(state);
   }

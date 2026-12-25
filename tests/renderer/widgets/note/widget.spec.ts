@@ -308,6 +308,47 @@ describe('Note Widget', () => {
     expect(setText).toHaveBeenLastCalledWith('note', 'MY EDIT');
   });
 
+  it('hides the old text and blocks saves after a shared-note reload fails, until a reload succeeds', async () => {
+    const getText = jest.fn().mockResolvedValueOnce('OLD').mockRejectedValueOnce(new Error('EACCES')).mockResolvedValueOnce('NEW');
+    const setText = jest.fn();
+    setupWidgetSut(widgetType, { spellCheck: false, markdown: false, sharedKeyId: 'K' }, {
+      mockWidgetApi: { dataStorage: { getText, setText } }
+    });
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('OLD'));
+    const broadcast = () => act(async () => {
+      window.dispatchEvent(new CustomEvent(SHARED_DATA_CHANGED_EVENT, { detail: { widgetType: 'note', sharedKeyId: 'K' } }));
+    });
+
+    await broadcast();
+    expect(screen.getByText(/Unable to load note/)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    await broadcast();
+    expect(screen.getByRole('textbox')).toHaveValue('NEW');
+    expect(setText).not.toHaveBeenCalled();
+  });
+
+  it('is read-only in the settings preview and never saves', async () => {
+    const setText = jest.fn();
+    setupNoteWidgetSut({
+      env: { area: 'shelf', isPreview: true },
+      mockWidgetApi: { dataStorage: { getText: jest.fn().mockResolvedValue('text'), setText } }
+    });
+    await waitFor(() => expect(screen.getByRole('textbox')).toHaveValue('text'));
+    expect(screen.getByRole('textbox')).toHaveAttribute('readonly');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'changed' } });
+    fireEvent.blur(screen.getByRole('textbox'));
+    expect(setText).not.toHaveBeenCalled();
+  });
+
+  it('markdown mode: the editor is not editable in the settings preview', async () => {
+    setupWidgetSut(widgetType, { spellCheck: false, markdown: true, sharedKeyId: null }, {
+      env: { area: 'shelf', isPreview: true },
+      mockWidgetApi: { dataStorage: { getText: jest.fn().mockResolvedValue('text') } }
+    });
+    await waitFor(() => expect(document.querySelector('.TinyMDE')).toHaveAttribute('contenteditable', 'false'));
+  });
+
   it('should ignore a shared-note reload superseded by a newer reload', async () => {
     let resolveOlder!: (text: string) => void;
     const getText = jest.fn().mockResolvedValueOnce('OLD').mockImplementationOnce(

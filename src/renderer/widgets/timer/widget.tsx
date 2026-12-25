@@ -10,9 +10,25 @@ import styles from './widget.module.scss';
 import { useAudioFile } from '@/widgets/timer/useAudioFile';
 import { timerEndSoundFilesById } from '@/widgets/timer/audio/timer-end';
 import { msecsToMMSS } from '@/widgets/timer/mmss';
+import { useStoredValue } from '@/widgets/storedValue';
 import { scheduleBackgroundEnd, takeOverBackgroundEnd } from '@/widgets/timer/backgroundEnd';
 
 const stateKey = 'state';
+
+interface TimerState {
+  endMsecs: number;
+  pausedLeft: number | null;
+}
+const idleState: TimerState = { endMsecs: 0, pausedLeft: null };
+
+/** The stored timer. One that ended while the app was closed is idle: no late sound or notification. */
+function parseTimerState(stored: unknown): TimerState {
+  const { endMsecs, pausedLeft } = (stored && typeof stored === 'object' ? stored : {}) as { endMsecs?: unknown; pausedLeft?: unknown };
+  if (typeof endMsecs === 'number' && endMsecs > Date.now()) {
+    return { endMsecs, pausedLeft: null };
+  }
+  return typeof pausedLeft === 'number' && pausedLeft > 0 ? { endMsecs: 0, pausedLeft } : idleState;
+}
 
 function showTimeUpNotification(mins: number) {
   if (typeof Notification !== 'undefined') {
@@ -36,8 +52,6 @@ function playSoundFile(file: string, volume: number) {
 function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { setDynamicTitle, dataStorage } = widgetApi;
   const isPreview = !!env.isPreview;
-  const [endMsecs, setEndMsecs] = useState(0);
-  const [pausedLeft, setPausedLeft] = useState<number | null>(null);
   const [mmss, setMmss] = useState(msecsToMMSS(0));
 
   const msecs = settings.mins*60000
@@ -47,48 +61,26 @@ function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Se
 
   const endDesktop = settings.endDesktop;
 
-  const latestRef = useRef({ endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins });
-  useEffect(() => {
-    latestRef.current = { endMsecs, dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins };
-  });
-
-  const [restored, setRestored] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const userActedRef = useRef(false);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const v = await dataStorage.getJson(stateKey) as { endMsecs?: unknown; pausedLeft?: unknown } | undefined;
-      if (!cancelled && !isPreview) {
+  const { value: { endMsecs, pausedLeft }, loadFailed, setValue: setTimer, getValue: getTimer } = useStoredValue<TimerState>({
+    dataStorage,
+    storageKey: stateKey,
+    isPreview,
+    initial: idleState,
+    parse: parseTimerState,
+    onLoad: loaded => {
+      if (!isPreview) {
         takeOverBackgroundEnd(id);
       }
-      if (!cancelled && !userActedRef.current && v && typeof v === 'object') {
-        if (typeof v.endMsecs === 'number' && v.endMsecs > Date.now()) {
-          latestRef.current = { ...latestRef.current, endMsecs: v.endMsecs };
-          setEndMsecs(v.endMsecs);
-          setMmss(msecsToMMSS(v.endMsecs - Date.now()));
-        } else if (typeof v.pausedLeft === 'number' && v.pausedLeft > 0) {
-          setPausedLeft(v.pausedLeft);
-          setMmss(msecsToMMSS(v.pausedLeft));
-        }
+      if (loaded !== idleState) {
+        setMmss(msecsToMMSS(loaded.pausedLeft ?? loaded.endMsecs - Date.now()));
       }
-      if (!cancelled) {
-        setRestored(true);
-      }
-    })().catch(() => {
-      if (!cancelled) {
-        setEndMsecs(0);
-        setPausedLeft(null);
-        setLoadFailed(true);
-      }
-    });
-    return () => { cancelled = true; };
-  }, [dataStorage, id, isPreview]);
+    },
+  });
+
+  const latestRef = useRef({ dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins });
   useEffect(() => {
-    if (restored && !isPreview) {
-      dataStorage.setJson(stateKey, { endMsecs, pausedLeft });
-    }
-  }, [restored, endMsecs, pausedLeft, dataStorage, isPreview]);
+    latestRef.current = { dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins };
+  });
 
   const endedRef = useRef(false);
   const tick = useCallback(() => {
@@ -99,8 +91,7 @@ function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Se
     setMmss(msecsToMMSS(msecsLeft));
     if(msecsLeft<=0) {
       endedRef.current = true;
-      setEndMsecs(0);
-      setPausedLeft(null);
+      setTimer(idleState);
       if (isPreview) {
         return;
       }
@@ -109,20 +100,21 @@ function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Se
         showTimeUpNotification(settings.mins);
       }
     }
-  }, [endMsecs, endSound, endDesktop, settings.mins, isPreview])
+  }, [endMsecs, endSound, endDesktop, settings.mins, isPreview, setTimer])
 
   useEffect(() => () => {
     const latest = latestRef.current;
-    if (latest.endMsecs > 0 && !isPreview) {
-      scheduleBackgroundEnd(id, latest.endMsecs, () => {
+    const { endMsecs } = getTimer();
+    if (endMsecs > 0 && !isPreview) {
+      scheduleBackgroundEnd(id, endMsecs, () => {
         playSoundFile(latest.endSoundFile, latest.endSoundVol);
         if (latest.endDesktop) {
           showTimeUpNotification(latest.mins);
         }
-        latest.dataStorage.setJson(stateKey, { endMsecs: 0, pausedLeft: null });
+        latest.dataStorage.setJson(stateKey, idleState);
       });
     }
-  }, [id, isPreview]);
+  }, [id, isPreview, getTimer]);
 
   useEffect(() => {
     if (endMsecs>0) {
@@ -148,33 +140,23 @@ function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Se
 
   const totalMmss = useMemo(()=>msecsToMMSS(msecs), [msecs])
   const start = useCallback(() => {
-    userActedRef.current = true;
-    setEndMsecs(Date.now() + msecs + 500 );
-    setPausedLeft(null);
+    setTimer({ endMsecs: Date.now() + msecs + 500, pausedLeft: null });
     setMmss(msecsToMMSS(msecs));
-  }, [msecs])
+  }, [msecs, setTimer])
 
   const pause = useCallback(() => {
-    userActedRef.current = true;
     const left = Math.max(0, endMsecs - Date.now());
-    setPausedLeft(left);
+    setTimer({ endMsecs: 0, pausedLeft: left });
     setMmss(msecsToMMSS(left));
-    setEndMsecs(0);
-  }, [endMsecs])
+  }, [endMsecs, setTimer])
 
   const resume = useCallback(() => {
-    userActedRef.current = true;
     if (pausedLeft !== null) {
-      setEndMsecs(Date.now() + pausedLeft);
-      setPausedLeft(null);
+      setTimer({ endMsecs: Date.now() + pausedLeft, pausedLeft: null });
     }
-  }, [pausedLeft])
+  }, [pausedLeft, setTimer])
 
-  const reset = useCallback(() => {
-    userActedRef.current = true;
-    setEndMsecs(0);
-    setPausedLeft(null);
-  }, [])
+  const reset = useCallback(() => setTimer(idleState), [setTimer])
 
   if (loadFailed) {
     return <div role="alert">Unable to load timer. Restart the app to retry.</div>;

@@ -17,7 +17,7 @@ export function createSaveChangesInAppManagerUseCase({
 }: Deps) {
   const useCase = async () => {
     let state = appStore.get();
-    const { deleteAppIds, appIds, apps } = state.ui.modalScreens.data.appManager;
+    const { deleteIds: deleteAppIds, ids: appIds, items: apps } = state.ui.modalScreens.data.appManager;
 
     if (apps !== null && appIds !== null && deleteAppIds !== null) {
       state = {

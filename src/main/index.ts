@@ -5,8 +5,6 @@
 
 import {BrowserWindow} from '@/application/interfaces/browserWindow';
 import {createOsActivityMonitor} from '@/application/osActivity/osActivityMonitor';
-import {createGetTextFromAppDataStorageUseCase} from '@/application/useCases/appDataStorage/getTextFromAppDataStorage';
-import {createSetTextInAppDataStorageUseCase} from '@/application/useCases/appDataStorage/setTextInAppDataStorage';
 import {createSetAppMenuUseCase} from '@/application/useCases/appMenu/setAppMenu';
 import {createSetAppMenuAutoHideUseCase} from '@/application/useCases/appMenu/setAppMenuAutoHide';
 import {createPopupAppMenuUseCase} from '@/application/useCases/appMenu/popupAppMenu';
@@ -31,58 +29,15 @@ import {createGetFileIconUseCase} from '@/application/useCases/icon/getFileIcon'
 import {createSetOsMonitoringUseCase} from '@/application/useCases/osActivity/setOsMonitoring';
 import {createOpenAnalyticsInBrowserUseCase} from '@/application/useCases/analytics/openAnalyticsInBrowser';
 import {createGetProcessInfoUseCase} from '@/application/useCases/process/getProcessInfo';
-import {createClearSharedDataStorageUseCase} from '@/application/useCases/sharedDataStorage/clearSharedDataStorage';
-import {
-  createDeleteInSharedDataStorageUseCase
-} from '@/application/useCases/sharedDataStorage/deleteInSharedDataStorage';
-import {
-  createGetKeysFromSharedDataStorageUseCase
-} from '@/application/useCases/sharedDataStorage/getKeysFromSharedDataStorage';
-import {
-  createGetTextFromSharedDataStorageUseCase
-} from '@/application/useCases/sharedDataStorage/getTextFromSharedDataStorage';
-import {
-  createSetTextInSharedDataStorageUseCase
-} from '@/application/useCases/sharedDataStorage/setTextInSharedDataStorage';
 import {createOpenAppUseCase} from '@/application/useCases/shell/openApp';
 import {createOpenAppDataDirUseCase} from '@/application/useCases/shell/openAppDataDir';
 import {createOpenExternalUrlUseCase} from '@/application/useCases/shell/openExternalUrl';
 import {createOpenPathUseCase} from '@/application/useCases/shell/openPath';
 import {createGetSystemStatsUseCase} from '@/application/useCases/systemStats/getSystemStats';
-import {
-  createClearTelemetryDataStorageUseCase
-} from '@/application/useCases/telemetryDataStorage/clearTelemetryDataStorage';
-import {
-  createDeleteInTelemetryDataStorageUseCase
-} from '@/application/useCases/telemetryDataStorage/deleteInTelemetryDataStorage';
-import {
-  createGetKeysFromTelemetryDataStorageUseCase
-} from '@/application/useCases/telemetryDataStorage/getKeysFromTelemetryDataStorage';
-import {
-  createGetTextFromTelemetryDataStorageUseCase
-} from '@/application/useCases/telemetryDataStorage/getTextFromTelemetryDataStorage';
-import {
-  createSetTextInTelemetryDataStorageUseCase
-} from '@/application/useCases/telemetryDataStorage/setTextInTelemetryDataStorage';
 import {createExecCmdLinesInTerminalUseCase} from '@/application/useCases/terminal/execCmdLinesInTerminal';
 import {createTranslateTextsUseCase} from '@/application/useCases/translate/translateTexts';
 import {createInitTrayUseCase} from '@/application/useCases/tray/initTray';
 import {createSetTrayMenuUseCase} from '@/application/useCases/tray/setTrayMenu';
-import {createClearWidgetDataStorageUseCase} from '@/application/useCases/widgetDataStorage/clearWidgetDataStorage';
-import {createCopyWidgetDataStorageUseCase} from '@/application/useCases/widgetDataStorage/copyWidgetDataStorage';
-import {
-  createDeleteInWidgetDataStorageUseCase
-} from '@/application/useCases/widgetDataStorage/deleteInWidgetDataStorage';
-import {
-  createGetKeysFromWidgetDataStorageUseCase
-} from '@/application/useCases/widgetDataStorage/getKeysFromWidgetDataStorage';
-import {
-  createGetTextFromWidgetDataStorageUseCase
-} from '@/application/useCases/widgetDataStorage/getTextFromWidgetDataStorage';
-import {
-  createSetTextInWidgetDataStorageUseCase
-} from '@/application/useCases/widgetDataStorage/setTextInWidgetDataStorage';
-import {createAppDataStorageControllers} from '@/controllers/appDataStorage';
 import {createAppDataBackupControllers} from '@/controllers/appDataBackup';
 import {createAppDataBackup} from '@/infra/appDataBackup/appDataBackup';
 import {createBackUpAppDataUseCase} from '@/application/useCases/appDataBackup/backUpAppData';
@@ -105,14 +60,12 @@ import {createIconControllers} from '@/controllers/icon';
 import {createOsActivityControllers} from '@/controllers/osActivity';
 import {createAnalyticsControllers} from '@/controllers/analytics';
 import {createProcessControllers} from '@/controllers/process';
-import {createSharedDataStorageControllers} from '@/controllers/sharedDataStorage';
 import {createShellControllers} from '@/controllers/shell';
 import {createSystemStatsControllers} from '@/controllers/systemStats';
-import {createTelemetryDataStorageControllers} from '@/controllers/telemetryDataStorage';
+import {createDataStorageControllers} from '@/controllers/dataStorage';
 import {createTerminalControllers} from '@/controllers/terminal';
 import {createTranslateControllers} from '@/controllers/translate';
 import {createTrayMenuControllers} from '@/controllers/trayMenu';
-import {createWidgetDataStorageControllers} from '@/controllers/widgetDataStorage';
 import {createWindowStateStorage} from '@/data/windowStateStorage';
 import {createWindowStore} from '@/data/windowStore';
 import {createAppMenuProvider} from '@/infra/appMenuProvider/appMenuProvider';
@@ -151,18 +104,12 @@ import {ipcOsActivityEventChannel} from '@common/ipc/channels';
 import {channelPrefix} from '@common/ipc/ipc';
 import {app, BrowserWindow as ElectronBrowserWindow, net, Notification, powerMonitor} from 'electron';
 import {join} from 'node:path';
-import type * as NodePty from 'node-pty';
-import {createTerminalHost} from '@/application/terminal/terminalHost';
 import {createPtyControllers, createPtyInputListener} from '@/controllers/pty';
-import {createHeadlessMirror} from '@/infra/terminal/headlessMirror';
-import {randomUUID} from 'node:crypto';
-import {execFileSync} from 'node:child_process';
 import {homedir} from 'node:os';
 import {existsSync, readFileSync} from 'node:fs';
-import {detectShells} from '@/infra/terminal/detectShells';
-import {ShellOption} from '@common/ipc/channels';
-import {expandEnvVars, mergePath, parseRegPath} from '@/infra/env/windowsPath';
-import {ipcPtyDataChannel, ipcPtyExitChannel, ipcPtyTitleChannel} from '@common/ipc/channels';
+import {createTerminalRuntime} from '@/infra/terminal/terminalRuntime';
+import {queryRegistry} from '@/infra/env/registry';
+import {prepareProgramEnv} from '@/infra/env/windowsPath';
 import {userDataDirName} from '@/base/userDataDir';
 
 let appWindow: BrowserWindow | null = null;
@@ -273,38 +220,20 @@ if (!app.requestSingleInstanceLock()) {
       appDataBackup, dialogProvider, appDataDir, pendingFile: restorePendingFile, now: () => new Date()
     })();
     const appDataStorage = await createFileDataStorage('string', appDataDir);
-    const getTextFromAppDataStorageUseCase = createGetTextFromAppDataStorageUseCase({appDataStorage});
-    const setTextInAppDataStorageUseCase = createSetTextInAppDataStorageUseCase({appDataStorage});
 
     const getWidgetDataStoragePath = (id: string) => widgetDataStoragePath(appDataDir, id);
     const widgetDataStorageManager = createObjectManager(
       (id) => createFileDataStorage('string', getWidgetDataStoragePath(id)),
       async (fromId, toId) => copyFileDataStorage(getWidgetDataStoragePath(fromId), getWidgetDataStoragePath(toId))
     );
-    const getTextFromWidgetDataStorageUseCase = createGetTextFromWidgetDataStorageUseCase({widgetDataStorageManager});
-    const setTextInWidgetDataStorageUseCase = createSetTextInWidgetDataStorageUseCase({widgetDataStorageManager});
-    const deleteInWidgetDataStorageUseCase = createDeleteInWidgetDataStorageUseCase({widgetDataStorageManager});
-    const clearWidgetDataStorageUseCase = createClearWidgetDataStorageUseCase({widgetDataStorageManager});
-    const getKeysFromWidgetDataStorageUseCase = createGetKeysFromWidgetDataStorageUseCase({widgetDataStorageManager});
-    const copyWidgetDataStorageUseCase = createCopyWidgetDataStorageUseCase({widgetDataStorageManager});
 
     const getSharedDataStoragePath = (id: string) => sharedDataStoragePath(appDataDir, id);
     const sharedDataStorageManager = createObjectManager(
       (id) => createFileDataStorage('string', getSharedDataStoragePath(id)),
       async (fromId, toId) => copyFileDataStorage(getSharedDataStoragePath(fromId), getSharedDataStoragePath(toId))
     );
-    const getTextFromSharedDataStorageUseCase = createGetTextFromSharedDataStorageUseCase({sharedDataStorageManager});
-    const setTextInSharedDataStorageUseCase = createSetTextInSharedDataStorageUseCase({sharedDataStorageManager});
-    const deleteInSharedDataStorageUseCase = createDeleteInSharedDataStorageUseCase({sharedDataStorageManager});
-    const clearSharedDataStorageUseCase = createClearSharedDataStorageUseCase({sharedDataStorageManager});
-    const getKeysFromSharedDataStorageUseCase = createGetKeysFromSharedDataStorageUseCase({sharedDataStorageManager});
 
     const telemetryDataStorage = await createFileDataStorage('string', join(appDataDir, 'telemetry'));
-    const getTextFromTelemetryDataStorageUseCase = createGetTextFromTelemetryDataStorageUseCase({telemetryDataStorage});
-    const setTextInTelemetryDataStorageUseCase = createSetTextInTelemetryDataStorageUseCase({telemetryDataStorage});
-    const deleteInTelemetryDataStorageUseCase = createDeleteInTelemetryDataStorageUseCase({telemetryDataStorage});
-    const clearTelemetryDataStorageUseCase = createClearTelemetryDataStorageUseCase({telemetryDataStorage});
-    const getKeysFromTelemetryDataStorageUseCase = createGetKeysFromTelemetryDataStorageUseCase({telemetryDataStorage});
 
     const osActivityMonitor = createOsActivityMonitor({
       reader: createForegroundWindowReader(),
@@ -344,67 +273,15 @@ if (!app.requestSingleInstanceLock()) {
     const openAnalyticsInBrowserUseCase = createOpenAnalyticsInBrowserUseCase({analyticsServer, shellProvider});
     stopAnalyticsServer = () => analyticsServer.stop();
 
-    /**
-     * Windows: the PATH of the registry (system, then user) joins the app's own. Started by the installer (msiexec),
-     * the app has no user PATH, so its terminals do not find programs such as claude (2026-11-09).
-     * ponytail: reg output is in the OEM code page; a folder name with non-ASCII letters may not match (it is skipped).
-     */
-    if (process.platform === 'win32') {
-      const read = (key: string) => {
-        try {
-          return parseRegPath(execFileSync('reg', ['query', key, '/v', 'Path'], {encoding: 'utf8', windowsHide: true, timeout: 5000}));
-        } catch {
-          return undefined;
-        }
-      };
-      const fromRegistry = [read('HKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Environment'), read('HKCU\\Environment')]
-        .filter((v): v is string => v !== undefined)
-        .map(v => expandEnvVars(v, process.env))
-        .join(';');
-      process.env.PATH = mergePath(process.env.PATH ?? '', fromRegistry);
-    }
-    const ptyEnv = Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => typeof e[1] === 'string'));
-    let nodePty: typeof NodePty | undefined;
-    import('node-pty').then(m => {
-      nodePty = m;
-    }, err => console.error('Terminals unavailable: node-pty failed to load', err));
-    let shellList: ShellOption[] | undefined;
-    const shells = () => shellList ??= detectShells({
+    const {terminalHost, shells} = createTerminalRuntime({
       platform: process.platform,
-      env: process.env,
+      env: prepareProgramEnv(process.platform, process.env, queryRegistry),
+      homeDir: homedir(),
       exists: existsSync,
-      readFile: p => {
-        try {
-          return readFileSync(p, 'utf8');
-        } catch {
-          return undefined;
-        }
-      },
-      hasWslDistro: () => {
-        try {
-          const out = execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss'], {encoding: 'utf8', windowsHide: true, timeout: 5000});
-          return /\\Lxss\\\{/.test(out);
-        } catch {
-          return false;
-        }
-      },
-    });
-    const terminalHost = createTerminalHost({
-      spawnPty: (shell, o) => {
-        if (!nodePty) {
-          throw new Error('Terminals are unavailable on this system');
-        }
-        return nodePty.spawn(shell, [], {name: 'xterm-256color', ...o});
-      },
-      defaultShell: () => (process.platform === 'win32' ? shells()[0].shell : (process.env.SHELL || '/bin/bash')),
-      defaultCwd: homedir(),
-      env: ptyEnv,
-      emitData: (id, data, seq) => sendToAppWindow(ipcPtyDataChannel, id, data, seq),
-      emitTitle: (id, title) => sendToAppWindow(ipcPtyTitleChannel, id, title),
-      emitExit: (id, code) => sendToAppWindow(ipcPtyExitChannel, id, code),
-      newId: () => randomUUID(),
-      batchMs: 16,
-      createMirror: (cols, rows) => createHeadlessMirror(cols, rows, 1000),
+      readFile: path => readFileSync(path, 'utf8'),
+      queryRegistry,
+      loadPty: () => import('node-pty'),
+      sendToAppWindow,
     });
     stopTerminals = () => terminalHost.killAll();
 
@@ -476,16 +353,10 @@ if (!app.requestSingleInstanceLock()) {
     const getFaviconUseCase = createGetFaviconUseCase({iconProvider});
 
     registerControllers(ipcMain, [
-      ...createAppDataStorageControllers({getTextFromAppDataStorageUseCase, setTextInAppDataStorageUseCase}),
-      ...createAppDataBackupControllers({backUpAppDataUseCase, restoreAppDataUseCase}),
-      ...createWidgetDataStorageControllers({
-        getTextFromWidgetDataStorageUseCase,
-        setTextInWidgetDataStorageUseCase,
-        clearWidgetDataStorageUseCase,
-        deleteInWidgetDataStorageUseCase,
-        getKeysFromWidgetDataStorageUseCase,
-        copyWidgetDataStorageUseCase,
+      ...createDataStorageControllers({
+        appDataStorage, telemetryDataStorage, widgetDataStorageManager, sharedDataStorageManager, sendToAppWindow
       }),
+      ...createAppDataBackupControllers({backUpAppDataUseCase, restoreAppDataUseCase}),
       ...createContextMenuControllers({popupContextMenuUseCase}),
       ...createClipboardControllers({writeBookmarkIntoClipboardUseCase, writeTextIntoClipboardUseCase, copyImageAtIntoClipboardUseCase}),
       ...createShellControllers({openExternalUrlUseCase, openPathUseCase, openAppUseCase, openAppDataDirUseCase}),
@@ -504,23 +375,8 @@ if (!app.requestSingleInstanceLock()) {
       ...createTrayMenuControllers({setTrayMenuUseCase}),
       ...createBrowserWindowControllers({showBrowserWindowUseCase}),
       ...createTerminalControllers({execCmdLinesInTerminalUseCase}),
-      ...createSharedDataStorageControllers({
-        getTextFromSharedDataStorageUseCase,
-        setTextInSharedDataStorageUseCase,
-        deleteInSharedDataStorageUseCase,
-        clearSharedDataStorageUseCase,
-        getKeysFromSharedDataStorageUseCase,
-        sendToAppWindow,
-      }),
       ...createIconControllers({getFileIconUseCase, getFaviconUseCase}),
       ...createDownloadControllers({setDownloadDirUseCase}),
-      ...createTelemetryDataStorageControllers({
-        getTextFromTelemetryDataStorageUseCase,
-        setTextInTelemetryDataStorageUseCase,
-        deleteInTelemetryDataStorageUseCase,
-        clearTelemetryDataStorageUseCase,
-        getKeysFromTelemetryDataStorageUseCase,
-      }),
       ...createOsActivityControllers({setOsMonitoringUseCase}),
       ...createAnalyticsControllers({openAnalyticsInBrowserUseCase}),
       ...createPtyControllers({terminalHost, shells}),

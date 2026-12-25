@@ -7,11 +7,11 @@ import { ProjectManagerState } from '@/base/state/ui';
 import { deepFreeze } from '@common/helpers/deepFreeze';
 
 const projectManagerState: ProjectManagerState = {
-  currentProjectId: '',
-  deleteProjectIds: null,
-  projects: null,
-  projectIds: null,
-  duplicateProjectIds: null
+  currentId: '',
+  deleteIds: null,
+  items: null,
+  ids: null,
+  duplicateIds: null
 }
 
 export const fixtureProjectManager = (testData?: Partial<ProjectManagerState>): ProjectManagerState => deepFreeze({

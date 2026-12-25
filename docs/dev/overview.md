@@ -254,7 +254,7 @@ main은 `did-attach-webview`에서 guest마다 아래를 건다.
 | 알림 채널                                         | 보내는 곳                                                                    | 받는 곳                                                                             | 출처           |
 |---------------------------------------------------|------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|----------------|
 | `click-app-menu-action`, `click-tray-menu-action` | `infra/appMenuProvider`, `infra/trayProvider`                                | renderer `infra/appMenuProvider`, `infra/trayMenuProvider`                          | [upstream]     |
-| `shared-data-changed`                             | `controllers/sharedDataStorage.ts` (쓰기 성공 후 `sendToAppWindow`로 앱 창에만) | `widgetEventRelay.ts` → window 이벤트 `SHARED_DATA_CHANGED_EVENT` → `widgets/sharedDataSync.ts` | [fork #8]      |
+| `shared-data-changed`                             | `controllers/dataStorage.ts` (쓰기 성공 후 `sendToAppWindow`로 앱 창에만) | `widgetEventRelay.ts` → window 이벤트 `SHARED_DATA_CHANGED_EVENT` → `widgets/sharedDataSync.ts` | [fork #8]      |
 | `switch-workflow-by-offset`                       | webview 키 가로채기                                                          | `init.ts` → `switchWorkflowByOffsetUseCase`                                         | [fork #6]      |
 | `zoom-webpage`, `go-home-webpage`, `find-in-webpage`                 | webview 키 가로채기                                                          | `widgetEventRelay.ts` → window CustomEvent                                          | [fork #24 #27] |
 | `webpage-window-blocked`                          | `browserWindow.ts` `reportBlockedRequest` (모듈 전역 `appPage`로 보냄)        | `widgetEventRelay.ts` → window 이벤트 `WEBPAGE_WINDOW_BLOCKED_EVENT`                | [fork #109]    |
@@ -279,11 +279,12 @@ main은 `did-attach-webview`에서 guest마다 아래를 건다.
 - preload의 리스너는 Electron event 객체를 빼고 인자만 넘긴다 [upstream]
 - preload `removeListener`는 `on`으로 등록한 리스너를 해제한다 (`on`이 WeakMap에 기록한 래퍼를 그대로 등록; 2026-11-09 upstream 결함 수정, `tests/renderer/preload/index.spec.ts`). 앱 수명 동안 리스너 하나를 두는 provider (`ptyProvider`)는 `src/renderer/infra/subscribers/subscribers.ts` (`createSubscribers`: id별 구독자 목록, `add`·`has`·`emit`)로 메시지를 대화·터미널 id별 구독자에게 나눠 준다. [upstream, fork #100]
 
-#### 등록되지 않은 채널
+#### 데이터 저장소 채널
 
-- app 데이터 저장소는 main에 `get-text`, `set-text`만 등록돼 있다 (`src/main/controllers/appDataStorage.ts`).
-  `app-data-storage-delete`, `-clear`, `-get-keys` 채널 상수와 renderer 어댑터 메서드는 있지만 main 핸들러가 없어 호출하면 reject된다.
-  `useCases/appDataStorage/deleteInAppDataStorage.ts`도 연결되지 않았다 [upstream]
+- 앱, 위젯별, 공유 키, 사용 통계 저장소는 같은 채널 5개 (`data-storage-get-text`, `-set-text`, `-delete`, `-clear`, `-get-keys`)를 쓴다. 첫 인자 `DataStorageRef`가 저장소를 고른다
+  (`src/main/controllers/dataStorage.ts`, `src/renderer/infra/dataStorage/dataStorage.ts`) [fork #124]. 위젯 데이터 복사는 `copy-widget-data-storage`다
+- 앱 저장소 (`{ kind: 'app' }`)의 삭제와 비우기는 main이 거부한다. 쓰는 곳이 없고, 호출 하나로 프로젝트와 설정을 모두 잃을 수 있기 때문이다
+- 이 채널은 use case 없이 저장소를 바로 부른다 (decisions D94)
 
 #### 새 IPC 기능 추가 경로
 
@@ -409,14 +410,11 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 
 ### main 프로세스 기능 지도
 
-경로는 `src/main/` 기준이다. 각 그룹은 `application/useCases/<그룹>/`, `controllers/<그룹>.ts`, 해당 `infra/` provider로 구성된다.
+경로는 `src/main/` 기준이다. 각 그룹은 `application/useCases/<그룹>/`, `controllers/<그룹>.ts`, 해당 `infra/` provider로 구성된다 (dataStorage와 terminal (pty)는 use case가 없다).
 
 | 그룹                 | 역할                                                                                                                                                                        | 주요 파일                                                                                                                                      | 출처                            |
 |----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------|
-| appDataStorage       | 앱 상태 파일 읽기, 쓰기 (get, set만 등록)                                                                                                                                   | `controllers/appDataStorage.ts`, `infra/dataStorage/fileDataStorage.ts`                                                                        | [upstream, fork #30 변경]       |
-| widgetDataStorage    | 위젯별 저장소 CRUD, 위젯 복제 시 폴더 복사                                                                                                                                  | `controllers/widgetDataStorage.ts`, `copyFileDataStorage`                                                                                      | [upstream]                      |
-| sharedDataStorage    | 공유 키 저장소 CRUD, 쓰기 후 `shared-data-changed` 전송. 저장소 id는 `src/common/base/sharedStorageId.ts` | `controllers/sharedDataStorage.ts`                                                                                                             | [fork #8]                       |
-| telemetryDataStorage | 사용 통계 파일 CRUD                                                                                                                                                         | `controllers/telemetryDataStorage.ts`                                                                                                          | [fork #62]                      |
+| dataStorage          | 앱 상태, 위젯별, 공유 키, 사용 통계 저장소의 IPC. 공유 저장소를 바꾼 뒤 `shared-data-changed` 전송, 위젯 복제 시 폴더 복사. use case 없음 (D94) | `controllers/dataStorage.ts`, `infra/dataStorage/fileDataStorage.ts`, `src/common/base/sharedStorageId.ts` | [upstream, fork #8 #30 #63 #124 변경] |
 | analytics            | 루프백 서버를 띄우고 기본 브라우저로 리포트 열기                                                                                                                            | `useCases/analytics/openAnalyticsInBrowser.ts`, `infra/analyticsServer/analyticsServer.ts` (`handleAnalyticsRequest`, `createAnalyticsServer`) | [fork #87]                      |
 | osActivity           | 동의 시 OS 전경 앱, 창 제목, 잠금, 절전 기록. 입력 없음 180초 이상이면 구간 종료. 전경 창 샘플은 Windows만 (다른 OS는 `powerMonitor` 이벤트만)                              | `application/osActivity/osActivityMonitor.ts`, `infra/osActivity/foregroundWindow.ts`, `useCases/osActivity/setOsMonitoring.ts`                | [fork #64]                      |
 | appMenu              | renderer가 보낸 메뉴로 앱 메뉴 구성, 메뉴 막대 자동 숨김                                                                                                                    | `useCases/appMenu/`, `infra/appMenuProvider/`, `infra/utils/menu.ts`                                                                           | [upstream]                      |
@@ -437,7 +435,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 | appDataBackup        | 데이터 백업 (`app`, `shared`, `widgets`, `window` 복사 + 마지막에 `freeter-backup.json`)과 복원 (재시작 후 데이터를 읽기 전에 적용, 현재 데이터는 `freeter-data-before-restore <시각>`으로, 실패하면 되돌림)| `infra/appDataBackup/`, `useCases/appDataBackup/`, `controllers/appDataBackup.ts`| [fork #108]|
 | errorLog             | 오류 로그 파일 (`logs/error.log`). main은 IPC handler 오류를 `registerControllers`의 `onError`로, renderer는 `log-error` 채널로 보낸다 (형식 검사, 길이 제한). 쓰기는 순서대로, 실패해도 reject하지 않는다 | `infra/errorLog/errorLog.ts`, `useCases/errorLog/logRendererError.ts`, `controllers/errorLog.ts` | [fork #119] |
 | download             | 모든 session의 다운로드를 지정 폴더로 저장, 이름 충돌 시 ` (n)`                                                                                                             | `infra/downloads/downloadManager.ts` (`resolveUniqueSavePath`)                                                                                 | [fork #41]                      |
-| terminal (pty)       | 앱 안 터미널: node-pty로 셸 실행, 출력 16ms 묶음 전송 (조용하던 뒤 첫 조각은 바로), 터미널마다 화면 사본 (`@xterm/headless` + `addon-serialize`, 스크롤백 1000줄, 다시 붙을 때 그리기용; `infra/terminal/headlessMirror.ts`; 직렬화와 크기 변경은 앞선 출력의 해석이 끝난 뒤), 입력은 `send`로 받아 바로 셸에 씀 (`createPtyInputListener`). 셸 env는 앱의 `process.env`다. 이 PC의 셸 목록은 처음 필요할 때 한 번 찾고 (`infra/terminal/detectShells.ts`; 앱 시작 뒤, PATH를 합친 뒤라서 사용자 PATH의 pwsh도 찾는다), Windows 기본 셸은 그 첫 항목 (PowerShell 7이 있으면 pwsh) | `application/terminal/terminalHost.ts`, `controllers/pty.ts`. node-pty는 지연 로딩 (`index.ts`)                                          | [fork #99]                      |
+| terminal (pty)       | 앱 안 터미널 (준비는 `infra/terminal/terminalRuntime.ts`): node-pty로 셸 실행, 출력 16ms 묶음 전송 (조용하던 뒤 첫 조각은 바로), 터미널마다 화면 사본 (`@xterm/headless` + `addon-serialize`, 스크롤백 1000줄, 다시 붙을 때 그리기용; `infra/terminal/headlessMirror.ts`; 직렬화와 크기 변경은 앞선 출력의 해석이 끝난 뒤), 입력은 `send`로 받아 바로 셸에 씀 (`createPtyInputListener`). 셸 env는 앱의 `process.env`다. 이 PC의 셸 목록은 처음 필요할 때 한 번 찾고 (`infra/terminal/detectShells.ts`; 앱 시작 뒤, PATH를 합친 뒤라서 사용자 PATH의 pwsh도 찾는다), Windows 기본 셸은 그 첫 항목 (PowerShell 7이 있으면 pwsh) | `application/terminal/terminalHost.ts`, `controllers/pty.ts`. node-pty는 지연 로딩 (`index.ts`)                                          | [fork #99]                      |
 
 infra 전용 구성: `infra/protocolHandler/` (`freeter-file` 스킴 등록) [upstream], `infra/ipcMain/` [upstream],
 `infra/httpAuth/` [fork #71], `infra/permissions/` (세션 권한 처리기) [fork #88].

@@ -4,6 +4,8 @@
  */
 
 import { createSaveChangesInProjectManagerUseCase } from '@/application/useCases/projectManager/saveChangesInProjectManager';
+import { createOpenProjectManagerUseCase } from '@/application/useCases/projectManager/openProjectManager';
+import { modalScreensStateActions } from '@/base/state/actions';
 import { AppState } from '@/base/state/app';
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
 import { fixtureProjectManager } from '@tests/base/state/fixtures/projectManager';
@@ -16,6 +18,7 @@ import { fixtureModalScreens, fixtureModalScreensData } from '@tests/base/state/
 import { createCloneWorkflowSubCase } from '@/application/useCases/workflow/subs/cloneWorkflow';
 import { Workflow } from '@/base/workflow';
 import { Project } from '@/base/project';
+import { DataStorageRenderer } from '@/application/interfaces/dataStorage';
 import { IdGenerator } from '@/application/interfaces/idGenerator';
 import { createCloneWidgetSubCase, WidgetCloneError } from '@/application/useCases/widget/subs/cloneWidget';
 import { createCloneWidgetLayoutItemSubCase } from '@/application/useCases/workflow/subs/cloneWidgetLayoutItem';
@@ -34,12 +37,14 @@ async function setup(initState: AppState) {
   const workflowIdGeneratorMock: jest.MockedFn<IdGenerator> = jest.fn().mockImplementation(() => newItemId + (i++))
   const widgetIdGeneratorMock: jest.MockedFn<IdGenerator> = jest.fn().mockImplementation(() => newItemId + (i++))
   const widgetLayoutItemIdGeneratorMock: jest.MockedFn<IdGenerator> = jest.fn().mockImplementation(() => newItemId + (i++))
+  const clearedWidgetIds: string[] = [];
+  const widgetDataStorageManager = {
+    copyObjectData: jest.fn().mockResolvedValue(true),
+    getObject: jest.fn(async (id: string) => ({ clear: async () => { clearedWidgetIds.push(id); } }) as DataStorageRenderer)
+  };
   const cloneWidgetSubCase = createCloneWidgetSubCase({
     idGenerator: widgetIdGeneratorMock,
-    widgetDataStorageManager: {
-      copyObjectData: jest.fn().mockResolvedValue(true),
-      getObject: jest.fn()
-    }
+    widgetDataStorageManager
   })
   const cloneWidgetLayoutItemSubCase = createCloneWidgetLayoutItemSubCase({
     cloneWidgetSubCase,
@@ -58,10 +63,13 @@ async function setup(initState: AppState) {
     cloneWorkflowSubCase,
     createWorkflowSubCase,
     deactivateWorkflowUseCase,
+    widgetDataStorageManager,
   });
 
   return {
     appStore,
+    clearedWidgetIds,
+    widgetDataStorageManager,
     saveChangesInProjectManagerUseCase,
     workflowIdGeneratorMock,
     widgetLayoutItemIdGeneratorMock,
@@ -90,11 +98,11 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: { [draft.id]: draft },
-              currentProjectId: draft.id,
-              projectIds: [draft.id],
-              deleteProjectIds: {},
-              duplicateProjectIds: {}
+              items: { [draft.id]: draft },
+              currentId: draft.id,
+              ids: [draft.id],
+              deleteIds: {},
+              duplicateIds: {}
             })
           }),
           order: ['projectManager']
@@ -114,18 +122,18 @@ describe('saveChangesInProjectManagerUseCase()', () => {
     const workflow = fixtureWorkflowA({ layout: [fixtureWidgetLayoutItemA({ widgetId: widget.id })] });
     const source = fixtureProjectA({ workflowIds: [workflow.id], currentWorkflowId: workflow.id });
     const copy = fixtureProjectB({ workflowIds: [], currentWorkflowId: '' });
-    const { appStore, saveChangesInProjectManagerUseCase, widgetIdGeneratorMock } = await setup(fixtureAppState({
+    const { appStore, saveChangesInProjectManagerUseCase, widgetIdGeneratorMock, clearedWidgetIds } = await setup(fixtureAppState({
       entities: { widgets: { [widget.id]: widget }, workflows: { [workflow.id]: workflow }, projects: { [source.id]: source } },
       ui: {
         projectSwitcher: fixtureProjectSwitcher({ projectIds: [source.id], currentProjectId: source.id }),
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: { [source.id]: source, [copy.id]: copy },
-              currentProjectId: copy.id,
-              projectIds: [source.id, copy.id],
-              deleteProjectIds: {},
-              duplicateProjectIds: { [copy.id]: source.id }
+              items: { [source.id]: source, [copy.id]: copy },
+              currentId: copy.id,
+              ids: [source.id, copy.id],
+              deleteIds: {},
+              duplicateIds: { [copy.id]: source.id }
             })
           }),
           order: ['projectManager']
@@ -137,6 +145,51 @@ describe('saveChangesInProjectManagerUseCase()', () => {
 
     expect(widgetIdGeneratorMock).toHaveBeenCalledTimes(1);
     expect(appStore.get().entities.projects[copy.id]?.workflowIds).toHaveLength(1);
+    expect(clearedWidgetIds).toEqual([]);
+  });
+
+  it('saves nothing when the window was closed while a save was still copying widgets, and a save after opening it again works', async () => {
+    const widget = fixtureWidgetA();
+    const workflow = fixtureWorkflowA({ layout: [fixtureWidgetLayoutItemA({ widgetId: widget.id })] });
+    const source = fixtureProjectA({ workflowIds: [workflow.id], currentWorkflowId: workflow.id });
+    const doomed = fixtureProjectC({ workflowIds: [], currentWorkflowId: '' });
+    const copy = fixtureProjectB({ workflowIds: [], currentWorkflowId: '' });
+    const { appStore, saveChangesInProjectManagerUseCase, clearedWidgetIds, widgetDataStorageManager } = await setup(fixtureAppState({
+      entities: { widgets: { [widget.id]: widget }, workflows: { [workflow.id]: workflow }, projects: { [source.id]: source, [doomed.id]: doomed } },
+      ui: {
+        projectSwitcher: fixtureProjectSwitcher({ projectIds: [source.id, doomed.id], currentProjectId: source.id }),
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({
+            projectManager: fixtureProjectManager({
+              items: { [source.id]: source, [doomed.id]: doomed, [copy.id]: copy },
+              currentId: copy.id,
+              ids: [source.id, doomed.id, copy.id],
+              deleteIds: { [doomed.id]: true },
+              duplicateIds: { [copy.id]: source.id }
+            })
+          }),
+          order: ['projectManager']
+        })
+      }
+    }));
+    const cancelledSave = saveChangesInProjectManagerUseCase();
+    appStore.set(modalScreensStateActions.closeModalScreen(appStore.get(), 'projectManager'));
+    const cancelled = appStore.get();
+    createOpenProjectManagerUseCase({ appStore })();
+    const reopened = appStore.get();
+    appStore.set(modalScreensStateActions.updateModalScreen(reopened, 'projectManager', { ids: [doomed.id, source.id] }));
+    const secondSave = saveChangesInProjectManagerUseCase();
+    await Promise.all([cancelledSave, secondSave]);
+
+    const { entities, ui } = appStore.get();
+    expect(Object.keys(entities.projects)).toEqual(Object.keys(cancelled.entities.projects));
+    expect(entities.workflows).toEqual(cancelled.entities.workflows);
+    expect(entities.widgets).toEqual(cancelled.entities.widgets);
+    expect(ui.projectSwitcher.projectIds).toEqual([doomed.id, source.id]);
+    expect(ui.modalScreens.order).toEqual([]);
+    const copiedWidgetIds = widgetDataStorageManager.copyObjectData.mock.calls.map(([, toId]) => toId);
+    expect(copiedWidgetIds).toHaveLength(1);
+    expect(clearedWidgetIds).toEqual(copiedWidgetIds);
   });
 
   it('keeps changes made while a duplicate project is being copied', async () => {
@@ -151,11 +204,11 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: { [source.id]: source, [copy.id]: copy },
-              currentProjectId: copy.id,
-              projectIds: [source.id, copy.id],
-              deleteProjectIds: {},
-              duplicateProjectIds: { [copy.id]: source.id }
+              items: { [source.id]: source, [copy.id]: copy },
+              currentId: copy.id,
+              ids: [source.id, copy.id],
+              deleteIds: {},
+              duplicateIds: { [copy.id]: source.id }
             })
           }),
           order: ['projectManager']
@@ -194,10 +247,10 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: null,
-              projectIds: ['SOME-ID'],
-              deleteProjectIds: {},
-              duplicateProjectIds: {}
+              items: null,
+              ids: ['SOME-ID'],
+              deleteIds: {},
+              duplicateIds: {}
             })
           }),
           order: ['about', 'projectManager']
@@ -221,10 +274,10 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: fixtureProjectAInColl(),
-              projectIds: null,
-              deleteProjectIds: { 'SOME-ID': true },
-              duplicateProjectIds: {}
+              items: fixtureProjectAInColl(),
+              ids: null,
+              deleteIds: { 'SOME-ID': true },
+              duplicateIds: {}
             })
           }),
           order: ['about', 'projectManager']
@@ -248,10 +301,10 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: fixtureProjectAInColl(),
-              projectIds: [],
-              deleteProjectIds: null,
-              duplicateProjectIds: {}
+              items: fixtureProjectAInColl(),
+              ids: [],
+              deleteIds: null,
+              duplicateIds: {}
             })
           }),
           order: ['about', 'projectManager']
@@ -275,10 +328,10 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: fixtureProjectAInColl(),
-              projectIds: [],
-              deleteProjectIds: {},
-              duplicateProjectIds: null
+              items: fixtureProjectAInColl(),
+              ids: [],
+              deleteIds: {},
+              duplicateIds: null
             })
           }),
           order: ['about', 'projectManager']
@@ -327,16 +380,16 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: {
+              items: {
                 [projectA.id]: updProjectA,
                 [projectB.id]: projectB,
                 [projectC.id]: projectC,
                 [projectD.id]: projectD
               },
-              currentProjectId: projectA.id,
-              projectIds: [projectB.id, projectA.id, projectC.id, projectD.id],
-              deleteProjectIds: {},
-              duplicateProjectIds: { [projectD.id]: projectA.id }
+              currentId: projectA.id,
+              ids: [projectB.id, projectA.id, projectC.id, projectD.id],
+              deleteIds: {},
+              duplicateIds: { [projectD.id]: projectA.id }
             })
           }),
           order: ['about', 'projectManager']
@@ -379,11 +432,11 @@ describe('saveChangesInProjectManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             projectManager: {
-              currentProjectId: '',
-              deleteProjectIds: null,
-              duplicateProjectIds: null,
-              projectIds: null,
-              projects: null
+              currentId: '',
+              deleteIds: null,
+              duplicateIds: null,
+              ids: null,
+              items: null
             }
           },
           order: ['about']
@@ -428,20 +481,20 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: {
+              items: {
                 [projectA.id]: updProjectA,
                 [projectB.id]: projectB,
                 [projectC.id]: projectC,
                 [projectD.id]: projectD,
               },
-              currentProjectId: projectA.id,
-              projectIds: [projectB.id, projectC.id, projectA.id, projectD.id],
-              deleteProjectIds: {
+              currentId: projectA.id,
+              ids: [projectB.id, projectC.id, projectA.id, projectD.id],
+              deleteIds: {
                 [projectB.id]: true,
                 [projectC.id]: true,
                 [projectD.id]: false,
               },
-              duplicateProjectIds: {}
+              duplicateIds: {}
             })
           }),
           order: ['about', 'projectManager']
@@ -454,10 +507,10 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         ...initState.entities,
         projects: {
           [projectA.id]: {
-            ...initState.ui.modalScreens.data.projectManager.projects![projectA.id]!,
+            ...initState.ui.modalScreens.data.projectManager.items![projectA.id]!,
           },
           [projectD.id]: {
-            ...initState.ui.modalScreens.data.projectManager.projects![projectD.id]!,
+            ...initState.ui.modalScreens.data.projectManager.items![projectD.id]!,
             currentWorkflowId: workflowB.id,
             workflowIds: [workflowB.id]
           }
@@ -477,11 +530,11 @@ describe('saveChangesInProjectManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             projectManager: {
-              currentProjectId: '',
-              deleteProjectIds: null,
-              duplicateProjectIds: null,
-              projectIds: null,
-              projects: null
+              currentId: '',
+              deleteIds: null,
+              duplicateIds: null,
+              ids: null,
+              items: null
             }
           },
           order: ['about']
@@ -550,7 +603,7 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: {
+              items: {
                 [projectA.id]: projectA,
                 [projectAClone.id]: {
                   ...projectA,
@@ -573,10 +626,10 @@ describe('saveChangesInProjectManagerUseCase()', () => {
                   workflowIds: []
                 },
               },
-              currentProjectId: projectA.id,
-              projectIds: [projectA.id, projectAClone.id, projectB.id, projectBClone.id, projectC.id, projectCClone.id],
-              deleteProjectIds: {},
-              duplicateProjectIds: {
+              currentId: projectA.id,
+              ids: [projectA.id, projectAClone.id, projectB.id, projectBClone.id, projectC.id, projectCClone.id],
+              deleteIds: {},
+              duplicateIds: {
                 [projectAClone.id]: projectA.id,
                 [projectBClone.id]: projectB.id,
                 [projectCClone.id]: projectC.id,
@@ -593,7 +646,7 @@ describe('saveChangesInProjectManagerUseCase()', () => {
       entities: {
         ...initState.entities,
         projects: {
-          ...initState.ui.modalScreens.data.projectManager.projects!,
+          ...initState.ui.modalScreens.data.projectManager.items!,
           [projectAClone.id]: projectAClone,
           [projectBClone.id]: projectBClone
         },
@@ -614,18 +667,18 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         ...initState.ui,
         projectSwitcher: {
           ...initState.ui.projectSwitcher,
-          projectIds: initState.ui.modalScreens.data.projectManager.projectIds!,
+          projectIds: initState.ui.modalScreens.data.projectManager.ids!,
         },
         modalScreens: {
           ...initState.ui.modalScreens,
           data: {
             ...initState.ui.modalScreens.data,
             projectManager: {
-              currentProjectId: '',
-              deleteProjectIds: null,
-              duplicateProjectIds: null,
-              projectIds: null,
-              projects: null
+              currentId: '',
+              deleteIds: null,
+              duplicateIds: null,
+              ids: null,
+              items: null
             }
           },
           order: ['about']
@@ -674,14 +727,14 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: {
+              items: {
                 [projectA.id]: projectA,
                 [projectB.id]: projectB,
               },
-              currentProjectId: projectA.id,
-              projectIds: [projectB.id, projectA.id],
-              deleteProjectIds: {},
-              duplicateProjectIds: {}
+              currentId: projectA.id,
+              ids: [projectB.id, projectA.id],
+              deleteIds: {},
+              duplicateIds: {}
             })
           }),
           order: ['about', 'projectManager']
@@ -709,11 +762,11 @@ describe('saveChangesInProjectManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             projectManager: {
-              currentProjectId: '',
-              deleteProjectIds: null,
-              duplicateProjectIds: null,
-              projectIds: null,
-              projects: null
+              currentId: '',
+              deleteIds: null,
+              duplicateIds: null,
+              ids: null,
+              items: null
             }
           },
           order: ['about']
@@ -746,12 +799,12 @@ describe('saveChangesInProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              projects: {
+              items: {
               },
-              currentProjectId: '',
-              projectIds: [],
-              deleteProjectIds: {},
-              duplicateProjectIds: {}
+              currentId: '',
+              ids: [],
+              deleteIds: {},
+              duplicateIds: {}
             })
           }),
           order: ['about', 'projectManager']
@@ -777,11 +830,11 @@ describe('saveChangesInProjectManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             projectManager: {
-              currentProjectId: '',
-              deleteProjectIds: null,
-              duplicateProjectIds: null,
-              projectIds: null,
-              projects: null
+              currentId: '',
+              deleteIds: null,
+              duplicateIds: null,
+              ids: null,
+              items: null
             }
           },
           order: ['about']
@@ -810,14 +863,15 @@ it('does not copy a duplicate marked for deletion when saving the manager', asyn
     ui: {
       projectSwitcher: fixtureProjectSwitcher({ projectIds: [project.id], currentProjectId: project.id }),
       modalScreens: { order: ['projectManager'], data: fixtureModalScreensData({ projectManager: {
-        projects: { [project.id]: project, [duplicate.id]: duplicate }, projectIds: [project.id, duplicate.id],
-        currentProjectId: project.id, duplicateProjectIds: { [duplicate.id]: project.id }, deleteProjectIds: { [duplicate.id]: true }
+        items: { [project.id]: project, [duplicate.id]: duplicate }, ids: [project.id, duplicate.id],
+        currentId: project.id, duplicateIds: { [duplicate.id]: project.id }, deleteIds: { [duplicate.id]: true }
       } }) }
     }
   }));
   const cloneWorkflowSubCase = jest.fn().mockRejectedValue(new WidgetCloneError('Disk unavailable'));
   await createSaveChangesInProjectManagerUseCase({ appStore, cloneWorkflowSubCase,
-    createWorkflowSubCase: jest.fn(), deactivateWorkflowUseCase: jest.fn() })();
+    createWorkflowSubCase: jest.fn(), deactivateWorkflowUseCase: jest.fn(),
+    widgetDataStorageManager: { getObject: jest.fn(), copyObjectData: jest.fn() } })();
   expect(cloneWorkflowSubCase).not.toHaveBeenCalled();
   expect(appStore.get().ui.modalScreens.order).not.toContain('projectManager');
 });

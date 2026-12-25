@@ -3,80 +3,34 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { ProjectManagerViewModelHook } from '@/ui/components/projectManager/projectManagerViewModel';
-import clsx from 'clsx';
-import styles from './projectManager.module.scss';
-import settingsScreenStyles from '@/ui/components/basic/settingsScreen/settingsScreen.module.scss'
-import { SettingsScreen } from '@/ui/components/basic/settingsScreen/settingsScreen';
+import { ProjectDraftUseCases } from '@/application/useCases/projectManager/projectDraft';
+import { SaveChangesInProjectManagerUseCase } from '@/application/useCases/projectManager/saveChangesInProjectManager';
+import { createListManagerViewModelHook, ListManager } from '@/ui/components/listManager';
 import { ProjectManagerSettings } from '@/ui/components/projectManager/projectManagerSettings';
-import { ProjectManagerList } from '@/ui/components/projectManager/projectManagerList';
+import { UseAppState } from '@/ui/hooks/appState';
 import { memo } from 'react';
 
 type Deps = {
-  useProjectManagerViewModel: ProjectManagerViewModelHook;
+  useAppState: UseAppState;
+  projectDraftUseCases: ProjectDraftUseCases;
+  saveChangesInProjectManagerUseCase: SaveChangesInProjectManagerUseCase;
 }
 
-export function createProjectManagerComponent({
-  useProjectManagerViewModel,
-}: Deps) {
+export function createProjectManagerComponent({ useAppState, projectDraftUseCases, saveChangesInProjectManagerUseCase }: Deps) {
+  const useProjectManagerViewModel = createListManagerViewModelHook({
+    useAppState,
+    getDraft: state => state.ui.modalScreens.data.projectManager,
+    draftUseCases: projectDraftUseCases,
+    saveChangesUseCase: saveChangesInProjectManagerUseCase,
+  });
+
   function ProjectManager() {
-
-    const {
-      renderProjectManager,
-      currentProjectSettings,
-      draggingOverProjectId,
-      updateSettings,
-      onOkClick,
-      onCancelClick,
-      onListItemClick,
-      onListItemDragEnd,
-      onListItemDragEnter,
-      onListItemDragLeave,
-      onListItemDragOver,
-      onListItemDragStart,
-      onListItemDrop,
-      onAddProjectClick,
-      currentProjectId,
-      deleteProjectIds,
-      projectList,
-      projectAddedTrigger,
-      deleteProjectAction,
-      duplicateProjectAction,
-      moveProjectAction,
-    } = useProjectManagerViewModel();
-
-    if (renderProjectManager) {
-      return (<SettingsScreen title='Projects' onOkClick={onOkClick} onCancelClick={onCancelClick}>
-        <div className={styles['project-list']}>
-          <ProjectManagerList
-            currentProjectId={currentProjectId}
-            draggingOverProjectId={draggingOverProjectId}
-            onAddProjectClick={onAddProjectClick}
-            onListItemClick={onListItemClick}
-            onListItemDragEnd={onListItemDragEnd}
-            onListItemDragEnter={onListItemDragEnter}
-            onListItemDragLeave={onListItemDragLeave}
-            onListItemDragOver={onListItemDragOver}
-            onListItemDragStart={onListItemDragStart}
-            onListItemDrop={onListItemDrop}
-            projectList={projectList}
-            deleteProjectAction={deleteProjectAction}
-            deleteProjectIds={deleteProjectIds}
-            duplicateProjectAction={duplicateProjectAction}
-            moveProjectAction={moveProjectAction}
-          ></ProjectManagerList>
-        </div>
-        <div className={clsx(settingsScreenStyles['settings-screen-panel'], styles['settings-editor'])}>
-          <ProjectManagerSettings
-            settings={currentProjectSettings}
-            updateSettings={updateSettings}
-            projectAddedTrigger={projectAddedTrigger}
-          ></ProjectManagerSettings>
-        </div>
-      </SettingsScreen>)
-    } else {
-      return null;
-    }
+    return <ListManager
+      viewModel={useProjectManagerViewModel()}
+      itemLabel='Project'
+      title='Projects'
+      renderSettings={props => <ProjectManagerSettings {...props} />}
+    />
   }
 
   return memo(ProjectManager);

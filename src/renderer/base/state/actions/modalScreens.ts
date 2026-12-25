@@ -32,9 +32,9 @@ function hasDraftForSameTarget(state: AppState, screenId: ModalScreenId, next: u
     case 'applicationSettings':
       return data.applicationSettings.appConfig !== null;
     case 'appManager':
-      return data.appManager.apps !== null;
+      return data.appManager.items !== null;
     case 'projectManager':
-      return data.projectManager.projects !== null;
+      return data.projectManager.items !== null;
     case 'widgetSettings': {
       const open = data.widgetSettings.widgetInEnv;
       return open !== null && open.widget.id === (next as ModalScreenData<'widgetSettings'>).widgetInEnv?.widget.id;
@@ -82,11 +82,11 @@ function closeModalScreen(state: AppState, screenId: ModalScreenId): AppState {
       break;
     }
     case 'appManager': {
-      newData.appManager = { currentAppId: '', deleteAppIds: null, appIds: null, apps: null };
+      newData.appManager = { currentId: '', deleteIds: null, ids: null, items: null };
       break;
     }
     case 'projectManager': {
-      newData.projectManager = { currentProjectId: '', deleteProjectIds: null, projectIds: null, projects: null, duplicateProjectIds: null };
+      newData.projectManager = { currentId: '', deleteIds: null, ids: null, items: null, duplicateIds: null };
       break;
     }
     case 'widgetSettings': {

@@ -7,10 +7,10 @@ import { AppManagerState } from '@/base/state/ui';
 import { deepFreeze } from '@common/helpers/deepFreeze';
 
 const appManagerState: AppManagerState = {
-  currentAppId: '',
-  deleteAppIds: null,
-  apps: null,
-  appIds: null,
+  currentId: '',
+  deleteIds: null,
+  items: null,
+  ids: null,
 }
 
 export const fixtureAppManager = (testData?: Partial<AppManagerState>): AppManagerState => deepFreeze({

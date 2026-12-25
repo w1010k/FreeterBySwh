@@ -94,7 +94,7 @@
   위젯만 `role="alert"` 안내와 Retry 버튼으로 바꾼다. `resetKey`는 `widget.settings`라서 설정을 저장하면 다시 시도한다 [fork #92].
 - **`data-widget-type` 속성**: 루트 div에 위젯 타입를 노출한다. `widget.module.scss`가 이 속성으로 Webpage 헤더 이름만 텍스트 선택을 허용한다 [fork #12].
 - **미리보기**: 위젯 설정 화면 (`openWidgetSettings`)이 `env.isPreview = true`로 위젯을 그린다. 미리보기는 셸 없이 `WidgetComp`만 렌더한다. 공통 함수
-  (`updateActionBar` 등)는 no-op이고, 모듈 (`dataStorage` 등)은 실제로 동작한다. 저장소 라우팅은 store에 저장된 위젯 엔티티의 설정을 읽으므로, 설정 화면에서 바꾼
+  (`updateActionBar` 등)는 no-op이고, 모듈 (`dataStorage` 등)은 실제로 동작한다. 원래 위젯과 같은 저장소를 쓰므로, 저장하는 위젯은 미리보기에서 쓰지 않아야 한다. `storedValue.ts`가 이를 맡고, Note는 읽기 전용이 된다. To-Do는 같은 store를 함께 쓰므로 미리보기에서도 저장한다 [fork #124]. 저장소 라우팅은 store에 저장된 위젯 엔티티의 설정을 읽으므로, 설정 화면에서 바꾼
   `sharedKeyId`는 저장 후에 반영된다.
 - **숨은 워크플로우의 위젯**: `src/renderer/ui/components/worktable/worktable.tsx`는 memSaver가 활성으로 유지하는 워크플로우를 모두 렌더하고, 현재 워크플로우가
   아닌 레이아웃은 `inert`와 CSS로 숨긴다. 그래서 다른 워크플로우의 위젯도 마운트된 채 타이머·폴링·webview가 계속 돈다. 기본 설정 (`workflowInactiveAfter = -1`)에서는 같은
@@ -102,7 +102,7 @@
 
 #### 위젯 API 공통 함수
 
-모든 위젯이 `requiresApi`와 무관하게 받는다. 미리보기 (`forPreview`)에서는 전부 no-op이다.
+모든 위젯이 `requiresApi`와 무관하게 받는다. 미리보기 (`isPreview`)에서는 전부 no-op이다.
 
 | 함수                             | 용도                         | 받는 쪽                                                                                                              | 출처           |
 |----------------------------------|------------------------------|----------------------------------------------------------------------------------------------------------------------|----------------|
@@ -138,8 +138,7 @@
 | 모듈                   | renderer infra                                        | main controller                             | main infra                                                             |
 |------------------------|-------------------------------------------------------|---------------------------------------------|------------------------------------------------------------------------|
 | `clipboard`            | `src/renderer/infra/clipboardProvider/`               | `src/main/controllers/clipboard.ts`         | `src/main/infra/clipboardProvider/`                                    |
-| `dataStorage` (위젯별) | `src/renderer/infra/dataStorage/widgetDataStorage.ts` | `src/main/controllers/widgetDataStorage.ts` | `src/main/infra/dataStorage/fileDataStorage.ts`                        |
-| `dataStorage` (공유)   | `src/renderer/infra/dataStorage/sharedDataStorage.ts` | `src/main/controllers/sharedDataStorage.ts` | 같은 `fileDataStorage.ts`                                              |
+| `dataStorage`          | `src/renderer/infra/dataStorage/dataStorage.ts`       | `src/main/controllers/dataStorage.ts`       | `src/main/infra/dataStorage/fileDataStorage.ts`                        |
 | `process`              | `src/renderer/infra/processProvider/`                 | `src/main/controllers/process.ts`           | `src/main/infra/processProvider/`                                      |
 | `shell`                | `src/renderer/infra/shellProvider/`                   | `src/main/controllers/shell.ts`             | `src/main/infra/shellProvider/`                                        |
 | `terminal`             | `src/renderer/infra/terminalProvider/`                | `src/main/controllers/terminal.ts`          | `src/main/infra/appsProvider/`, `src/main/infra/childProcessProvider/` |
@@ -187,13 +186,12 @@
 - renderer 쪽 저장소는 `prepareDataStorageForRenderer`(`src/renderer/init.ts`)가 `withJson`(JSON 헬퍼)과 `setTextOnlyIfChanged`
   (직전에 읽거나 쓴 값과 같으면 쓰기 생략)로 감싼다 [upstream].
 
-**`dataStorage` 라우팅 순서** (`getWidgetApi.ts`의 `getStorage`, 호출마다 다시 판정):
+**`dataStorage` 라우팅 순서** (`src/renderer/base/widgetDataLocation.ts`의 `locateWidgetData`, 호출마다 다시 판정):
 
-1. 엔티티에 위젯이 없으면 위젯별 저장소.
-2. `settings.sharedKeyId`가 비어 있지 않은 문자열이면 `shared/<type>/<sharedKeyId>` [fork #8].
-3. 타입이 `to-do-list`면 `resolveTodoScope`가 찾은 프로젝트 id (없으면 `'app'`)로 `shared/to-do-list/<scope>` [fork #9]. 위젯 API를 만들 때 위젯이 있던
-   워크플로우를 고정하고, 프로젝트는 매 호출 그 워크플로우에서 찾는다. 삭제된 To-Do 위젯의 늦은 저장도 원래 스코프로 간다 (pitfalls "widgetApi 메모이제이션").
-4. 그 밖에는 위젯별 저장소.
+1. `settings.sharedKeyId`가 비어 있지 않은 문자열이면 `shared/<type>/<sharedKeyId>` [fork #8].
+2. 타입이 `to-do-list`면 `shared/to-do-list/<scope>` [fork #9]. `scope`는 위젯 API를 만들 때의 `widgetDataScope(env)` (프로젝트 id, 셸프면 `'app'`)다. To-Do 위젯의 in-memory store도
+   같은 함수로 스코프를 정한다. 옮겨지거나 삭제된 To-Do 위젯의 늦은 저장도 원래 스코프로 간다 (pitfalls "widgetApi 메모이제이션").
+3. 그 밖에는 위젯별 저장소. 엔티티가 지워진 위젯도 같다.
 
 매 호출 판정이 필요한 이유: `widgetApi`는 `widget.id` 기준으로 메모이즈되므로, 설정에서 `sharedKeyId`를 바꿔도 객체가 다시 만들어지지 않는다 (상세: CHANGES #8).
 
@@ -208,7 +206,7 @@
 
 | 대상                  | 경로                                                                                                                                                                                                                                                                      | 출처              |
 |-----------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-------------------|
-| Note (공유 키)        | 쓰기 → main `src/main/controllers/sharedDataStorage.ts`가 `sendToAppWindow`로 앱 창에만 `ipcSharedDataChangedChannel` 전송 → `src/renderer/init.ts`가 `window`에 `SHARED_DATA_CHANGED_EVENT` 재발행 → `useSharedDataChangedEffect`가 같은 `widgetType`·`scope`면 `reload` | [fork #8 #10 #39] |
+| Note (공유 키)        | 쓰기 → main `src/main/controllers/dataStorage.ts`가 `sendToAppWindow`로 앱 창에만 `ipcSharedDataChangedChannel` 전송 → `src/renderer/init.ts`가 `window`에 `SHARED_DATA_CHANGED_EVENT` 재발행 → `useSharedDataChangedEffect`가 같은 `widgetType`·`scope`면 `reload` | [fork #8 #10 #39] |
 | To-Do (프로젝트 공유) | renderer 모듈 스코프 store(`todoStore.ts`)의 구독자에게 동기 통지. 디스크 쓰기만 IPC                                                                                                                                                                                      | [fork #26]        |
 
 - `useSharedDataChangedEffect(widgetType, scope, shouldSkip, reload)`: `scope`가 nullish면 구독하지 않는다. `shouldSkip`·`reload`
@@ -302,14 +300,15 @@
 - **파일**: `widget.tsx`(`Webview` 컴포넌트, 멀티탭 래퍼 `WidgetComp`), `settings.tsx`, `actionBar.ts`(`createActionBarItems`, 기본 버튼 목록),
   `actionLayout.ts`(숨김·순서 적용), `actionPresets.ts`(커스텀 액션 프리셋),
   `contextMenu.ts`(`createContextMenuFactory`), `actions.ts`(라벨 상수와 동작 함수), `partition.ts`(`createPartition`),
-  `zoomEvents.ts`, `homeEvents.ts`, `translate.ts`(번역 페이지 스크립트).
+  `zoomEvents.ts`, `homeEvents.ts`, `guestPage.ts`(게스트 연결), `pageTranslation.ts`(번역 상태), `translate.ts`(번역 페이지 스크립트).
 - **설정**: `url`, `urlName`, `tabs: {url, name}[]`, `customActions: {id, name, js}[]`, `actionBar: {hidden, order}`, `sessionScope`(`app`/`prj`/`wfl`/
   `wgt`, 기본 `prj`), `sessionPersist`(`persist`/`temp`, 기본 `persist`), `autoReload`(초, 0이면 끔), `injectedCSS`,
   `injectedJS`, `userAgent`.
 - **세션 파티션**: `createPartition`이 `persist:` 접두사 + 범위 + id로 만든다. 셸프에서는 `prj`/`wfl`이 `shlf`로 합쳐진다 [upstream]. 멀티탭에서 같은
   URL이 두 번 이상 나오면 두 번째부터 `:dup1`, `:dup2` 접미사로 세션을 분리한다 [fork #67 후속].
 - **재시작 조건**: 파티션, `injectedJS`, `userAgent`가 바뀌면 `onRequireRestart`가 `requireRestart` 카운터를 올려 webview를 key로 다시 마운트한다.
-  `injectedCSS`는 `insertCSS`/`removeInsertedCSS`로 즉시 바꾼다.
+  `injectedCSS`는 `insertCSS`/`removeInsertedCSS`로 즉시 바꾼다. 삽입이 비동기라서 변경을 차례로 처리한다 (`pageCss.ts`) [fork #124].
+- **게스트 연결** [fork #124]: main이 보낸 window 이벤트와 console 마커는 `guestPage.ts` (`useGuestPage`)가 받아 뜻이 있는 콜백 (확대, 시작 페이지, 찾기, 막힌 창, 알림 클릭, 글자 변경)으로 바꾼다. 새 webview 단축키는 여기에 이벤트를 하나 더한다.
 - **dom-ready 주입**: `injectedCSS`, `injectedJS`, Ctrl/Cmd+휠 가로채기 (`zoomWheelInjectionJs`),
   알림 클릭 보고 (`notificationClickInjectionJs`). guest는 `console.log(마커, 값)`으로 신호를 보내고 호스트가
   `console-message`에서 마커 (`__FREETER_WEBPAGE_ZOOM_WHEEL__`,
@@ -323,11 +322,11 @@
   없거나 시작 URL이 비면 빈 배열이다. `FIND`, `TRANSLATE`, `MUTE`는 콜백 (`onFind`, `onToggleTranslate`, `onToggleMute`)이 주어질 때만 생긴다. 툴팁에 단축키를 붙이고 수정자 표기는
   `process.getProcessInfo().isMac`으로 고른다 [fork #23 #24 #28 #29 #35 #36 #70].
 - **페이지 번역** [fork #104]: 액션바 `TRANSLATE`와 컨텍스트 메뉴 항목이 `toggleTranslate`를 부른다. 액션바 항목은 `pressed: translated`로 상태를 보이고
-  이름은 고정한다 (`aria-pressed`와 바뀌는 이름이 겹치면 뜻이 거꾸로 읽힌다). 메뉴 항목은 이름을 Show original로 바꾼다. 켜면 `runTranslate`가
+  이름은 고정한다 (`aria-pressed`와 바뀌는 이름이 겹치면 뜻이 거꾸로 읽힌다). 메뉴 항목은 이름을 Show original로 바꾼다. 켜면 `pageTranslation.ts`의 `createPageTranslation`이
   `translateCollectJs` → `widgetApi.translate.translateTexts` → `translateApplyJs(out)`를 묶음이 빌 때까지 (최대 `translateMaxRounds` 20번)
   돈다. 페이지 스크립트 (`translate.ts`)는 글자 노드의 `nodeValue`만 바꾸고 상태를 `window.__freeterTranslate`에 둔다. 첫 collect가
   `MutationObserver`를 붙이고, 글자가 생기면 0.5초 조용한 뒤 (최대 2초) `TRANSLATE_MUTATION_MARKER`를 로그로 보내 다음 run을 부른다. 끄면
-  `translateRestoreJs`. 상태 (`translated`, `translatedRef`)는 `Webview` 컴포넌트마다 있다 (탭마다 따로). 켠 origin과 다른 페이지가 dom-ready되면
+  `translateRestoreJs`. 상태는 `Webview` 컴포넌트마다 있다 (`usePageTranslation`) (탭마다 따로). 켠 origin과 다른 페이지가 dom-ready되면
   꺼지고, round마다 보내기 전에 `translateScope(getURL())`을 다시 비교한다. dom-ready에서 `translateLogCaptureJs`로 페이지의 `console.log`를 먼저 잡는다.
   main `translateProvider`는 문장별 결과를 최대 5000개 기억한다. 번역 서비스가 실패하면 페이지를 원문으로 돌리고 "Couldn’t translate this page"를 4초 보인다. 결정은 decisions.md D78.
 - **줌**: 프리셋 사다리 `zoomLevels`(25%~500%)와 `zoomStepIn`/`zoomStepOut`/`zoomReset`. 액션바 RELOAD만 줌을 100%로 되돌린 뒤 새로고침하고,
@@ -396,7 +395,7 @@
   - textarea가 uncontrolled다. 첫 값은 ref 콜백 `attachTextArea`가 마운트 때 넣는다. 외부 변경은 `textAreaRef.current.value`나 마크다운 편집기의 `setContent()`로 직접 넣는다
     (CHANGES #8, #39).
   - 포커스 중 도착한 공유 변경은 버리지 않고 보류했다가 blur 때 반영한다. 마크다운 모드의 포커스 대상은 편집기 요소 (`editor.e`)다 (CHANGES #39).
-  - 비동기 재읽기는 `loadVersion`으로 요청 세대를 확인한다. 요청 뒤의 사용자 편집·새 요청·언마운트가 이전 결과를 무효화한다. 새 내용을 적용하거나 언마운트할 때 글자 수 디바운스도 취소한다.
+  - 읽기와 쓰기 규칙은 `createStoredValue` (`src/renderer/widgets/storedValue.ts`)가 맡는다. 요청 뒤의 사용자 편집·새 요청·언마운트가 이전 결과를 무효화한다. 다시 읽기가 실패하면 본문을 숨기고 저장을 막는다 [fork #124]. 새 내용을 적용하거나 언마운트할 때 글자 수 디바운스도 취소한다.
   - 글자 수를 `setDynamicTitle`로 내보내면 키 입력마다 앱 store에 쓰게 된다. 그래서 위젯 내부 state로 표시한다 (CHANGES #50).
   - 마크다운 편집기 (tiny-markdown-editor)의 실행 취소는 스냅샷마다 문서 전체를 담는다. 문서 길이에 맞춰 단계 수를 줄이고 (`undoStepsFor`) 스택도 자른다. 공개되지 않은
     필드를 쓰므로 라이브러리를 올릴 때 확인한다.
@@ -411,9 +410,8 @@
 - **액션바와 메뉴**: 액션바 `ADD-ITEM-AT-TOP`, `MARK-ALL-INCOMPLETE`. 컨텍스트 메뉴는 위/아래에 추가, 전체 미완료/완료, 완료 항목 삭제, 항목 위에서는 완료
   토글·편집·삭제 [upstream].
 - **저장 데이터**: 키 `todo`. 위치는 프로젝트 단위 `shared/to-do-list/<projectId 또는 app>/` [fork #9].
-- **스코프**: 위젯 쪽 `scopeForEnv(env)`는 `env.projectId`(셸프면 `'app'`)를 쓰고, 저장소 라우팅 쪽 `resolveTodoScope`는 위젯 API를 만들 때의
-  워크플로우 (`findWidgetWorkflowId`)와 그 워크플로우의 프로젝트 (`findWorkflowProjectId`)로 같은 값을 얻는다. 두 계산이 일치해야 화면과 디스크가 같은 버킷을
-  가리킨다.
+- **스코프**: `widgetDataScope(env)` (`src/renderer/base/widgetDataLocation.ts`)가 정한다. 프로젝트 id이고, 셸프면 `'app'`이다. 위젯의 store와 위젯 API의 저장소가 같은 값을 쓰므로
+  화면과 디스크가 늘 같은 버킷을 가리킨다 [fork #124].
 - **in-memory store** [fork #26]: `todoStore.ts`의 모듈 스코프 `Map`(스코프별 상태, 구독자, 디바운스 saver)과 `useSyncExternalStore` 기반
   `useTodoListState`. 같은 스코프의 형제 위젯이 즉시 같은 상태를 본다. 디스크 저장은 스코프당 하나인 500ms 디바운스 saver (`getOrCreateTodoListSaver`)가 한다.
   saver는 호출마다 호출한 위젯의 writer를 받아, 마지막으로 저장을 예약한 위젯을 거쳐 쓴다. 첫
@@ -443,6 +441,7 @@
   `QUERY`를 치환하고, 결과가 달라진 위젯만 `openUrl`로 이동시킨다 [upstream].
 - **저장 데이터**: 키 `history`. 최근 검색어 최대 15개 (중복 제거, 최신 우선)를 `<datalist>`로 제안한다. 컨텍스트 메뉴 "Clear recent searches"로
   비운다 [fork #59 #66].
+- **주의점**: 저장된 기록을 읽기 전에 한 검색은 읽은 목록 앞에 합친다. 그 전에 위젯이 언마운트되어도 합쳐서 저장한다. 읽기에 실패하면 검색은 되지만 기록하지 않는다. 설정 미리보기에서 한 검색도 기록하지 않는다 [fork #124].
 - **기타**: 기본 엔진 확충 (Naver, YouTube, Namuwiki, Perplexity 등) [fork #46], 검색 제출 시 `web_search` 기록 [fork #63].
 - **주의점**: 입력에 `list`(datalist)를 달면 ARIA role이 `combobox`가 된다. 테스트 role 단언도 그에 맞춘다 (CHANGES #59).
 
@@ -575,6 +574,7 @@
 
 ### 저장 실패와 위젯 생애주기 보완 [fork #97]
 
+- Note, Timer, Web Query, Webpage 활성 탭의 읽기와 쓰기 규칙은 `storedValue.ts` 하나에 있다 [fork #124]. 새 위젯이 값을 저장하면 `useStoredValue`를 쓴다.
 - Note·To-Do는 읽기 실패를 빈 내용으로 초기화하지 않는다. 로드 실패 안내를 표시하고, 읽기 성공 전 편집·자동 저장을 막는다. Timer도 복원 실패 뒤 초기 상태를 저장하지 않는다. Web Query는 검색 기능을 유지하되 읽지 못한 검색 기록을 새 기록으로 덮지 않는다.
 - Note의 Markdown 모드는 언마운트 때 `Editor.destroy()`를 호출한다. 편집기 DOM만 제거하면 document의 selectionchange 리스너가 편집기와 내용을 계속 참조한다.
 - 위젯·공유 저장소의 재시도·캐시 계약은 overview의 저장소 계층을 따른다. 영구적인 저장 오류에서 앱을 닫으면 메모리에만 남은 값을 잃을 수 있다.

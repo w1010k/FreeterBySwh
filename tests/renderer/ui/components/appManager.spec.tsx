@@ -4,13 +4,13 @@
  */
 
 import { AppState } from '@/base/state/app';
-import { createAppManagerComponent, createAppManagerViewModelHook} from '@/ui/components/appManager';
+import { createAppManagerComponent } from '@/ui/components/appManager';
 import { createAppStateHook } from '@/ui/hooks/appState';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fixtureAppSettingsA, fixtureAppSettingsB } from '@tests/base/fixtures/app';
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
-import { fixtureAppAInColl, fixtureAppBInColl, fixtureAppCInColl } from '@tests/base/state/fixtures/entitiesState';
+import { fixtureAppAInColl, fixtureAppBInColl } from '@tests/base/state/fixtures/entitiesState';
 import { fixtureModalScreens, fixtureModalScreensData } from '@tests/base/state/fixtures/modalScreens';
 import { fixtureAppManager } from '@tests/base/state/fixtures/appManager';
 import { fixtureAppStore } from '@tests/data/fixtures/appStore';
@@ -21,29 +21,15 @@ async function setup(
   const [appStore, appStoreForUi] = await fixtureAppStore(appState);
   const useAppState = createAppStateHook(appStoreForUi);
 
-  const addAppInAppManagerUseCase = jest.fn();
-  const closeAppManagerUseCase = jest.fn();
-  const saveChangesInAppManagerUseCase = jest.fn();
-  const switchAppInAppManagerUseCase = jest.fn();
-  const toggleDeletionInAppManagerUseCase = jest.fn();
-  const updateAppSettingsInAppManagerUseCase = jest.fn();
-  const updateAppsOrderInAppManagerUseCase = jest.fn();
-  const duplicateAppInAppManagerUseCase = jest.fn();
-  const showOpenFileDialogUseCase = jest.fn();
-  const useAppManagerViewModel = createAppManagerViewModelHook({
-    useAppState,
-    addAppInAppManagerUseCase,
-    closeAppManagerUseCase,
-    saveChangesInAppManagerUseCase,
-    switchAppInAppManagerUseCase,
-    toggleDeletionInAppManagerUseCase,
-    updateAppSettingsInAppManagerUseCase,
-    updateAppsOrderInAppManagerUseCase,
-    duplicateAppInAppManagerUseCase,
-    showOpenFileDialogUseCase,
-  })
+  const draft = {
+    add: jest.fn(), duplicate: jest.fn(), select: jest.fn(), toggleDeletion: jest.fn(), reorder: jest.fn(), updateSettings: jest.fn(), close: jest.fn(),
+  };
+  const saveChanges = jest.fn();
   const AppManager = createAppManagerComponent({
-    useAppManagerViewModel
+    useAppState,
+    appDraftUseCases: draft,
+    saveChangesInAppManagerUseCase: saveChanges,
+    showOpenFileDialogUseCase: jest.fn(),
   })
   const comp = render(
     <AppManager/>
@@ -52,17 +38,10 @@ async function setup(
   return {
     comp,
     appStore,
-    addAppInAppManagerUseCase,
-    closeAppManagerUseCase,
-    saveChangesInAppManagerUseCase,
-    switchAppInAppManagerUseCase,
-    toggleDeletionInAppManagerUseCase,
-    updateAppSettingsInAppManagerUseCase,
-    updateAppsOrderInAppManagerUseCase,
+    saveChanges,
+    ...draft
   }
 }
-
-const classIsDropArea = 'is-drop-area';
 
 describe('<AppManager />', () => {
   it('should not display the app manager, if the deleteAppIds is null', async () => {
@@ -71,9 +50,9 @@ describe('<AppManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: null,
-              apps: {},
-              appIds: []
+              deleteIds: null,
+              items: {},
+              ids: []
             })
           })
         })
@@ -89,9 +68,9 @@ describe('<AppManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: {},
-              apps: null,
-              appIds: []
+              deleteIds: {},
+              items: null,
+              ids: []
             })
           })
         })
@@ -107,9 +86,9 @@ describe('<AppManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: {},
-              apps: {},
-              appIds: null
+              deleteIds: {},
+              items: {},
+              ids: null
             })
           })
         })
@@ -125,9 +104,9 @@ describe('<AppManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: {},
-              apps: {},
-              appIds: [],
+              deleteIds: {},
+              items: {},
+              ids: [],
             })
           })
         })
@@ -138,14 +117,14 @@ describe('<AppManager />', () => {
   })
 
   it('should call a right usecase when clicking the cancel button', async () => {
-    const {closeAppManagerUseCase} = await setup(fixtureAppState({
+    const {close} = await setup(fixtureAppState({
       ui: {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: {},
-              apps: {},
-              appIds: []
+              deleteIds: {},
+              items: {},
+              ids: []
             })
           })
         })
@@ -156,22 +135,22 @@ describe('<AppManager />', () => {
       name: /cancel/i
     });
 
-    expect(closeAppManagerUseCase).toHaveBeenCalledTimes( 0);
+    expect(close).toHaveBeenCalledTimes( 0);
 
     fireEvent.click(elButton);
 
-    expect(closeAppManagerUseCase).toHaveBeenCalledTimes( 1);
+    expect(close).toHaveBeenCalledTimes( 1);
   })
 
   it('should call a right usecase with right params when clicking the ok button', async () => {
-    const {saveChangesInAppManagerUseCase} = await setup(fixtureAppState({
+    const {saveChanges} = await setup(fixtureAppState({
       ui: {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: {},
-              apps: {},
-              appIds: []
+              deleteIds: {},
+              items: {},
+              ids: []
             })
           })
         })
@@ -182,11 +161,11 @@ describe('<AppManager />', () => {
       name: /ok/i
     });
 
-    expect(saveChangesInAppManagerUseCase).toHaveBeenCalledTimes( 0);
+    expect(saveChanges).toHaveBeenCalledTimes( 0);
 
     fireEvent.click(elButton);
 
-    expect(saveChangesInAppManagerUseCase).toHaveBeenCalledTimes( 1);
+    expect(saveChanges).toHaveBeenCalledTimes( 1);
   })
 
   describe('App List', () => {
@@ -196,97 +175,15 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {},
-                appIds: []
+                deleteIds: {},
+                items: {},
+                ids: []
               })
             })
           })
         }
       }));
       expect(screen.getByRole('tablist')).toBeInTheDocument();
-    });
-
-    it('should display 0 tabs, when there are 0 apps', async () => {
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {},
-                appIds: []
-              })
-            })
-          })
-        }
-      }));
-      expect(screen.queryAllByRole('tab').length).toBe(0);
-    });
-
-    it('should display 2 tabs, when there are 2 apps', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                },
-                appIds: [idA, idB]
-              })
-            })
-          })
-        }
-      }));
-      expect(screen.getAllByRole('tab').length).toBe(2);
-    });
-
-    it('should display app names', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const nameA = 'APP NAME A';
-      const nameB = 'APP NAME B';
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({name: nameA})}),
-                  ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({name: nameB})}),
-                },
-                appIds: [idA, idB]
-              })
-            })
-          })
-        }
-      }));
-      expect(screen.getByText(nameA)).toBeInTheDocument();
-      expect(screen.getByText(nameB)).toBeInTheDocument();
-    });
-
-    it('should show an empty-state note when there are 0 apps, without a search input', async () => {
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {},
-                appIds: []
-              })
-            })
-          })
-        }
-      }));
-      expect(screen.getByText(/no apps yet/i)).toBeInTheDocument();
-      expect(screen.queryByRole('textbox', { name: /search apps/i })).not.toBeInTheDocument();
     });
 
     it('should filter the app list with the search input', async () => {
@@ -297,12 +194,12 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({name: 'Editor'})}),
                   ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({name: 'Browser'})}),
                 },
-                appIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -319,378 +216,43 @@ describe('<AppManager />', () => {
       expect(screen.getByText(/no apps found/i)).toBeInTheDocument();
     });
 
-    it('should display an action bar for each app', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
+    it('should keep the app being edited visible under a search that does not match it', async () => {
       await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
+                deleteIds: {},
+                items: {
+                  ...fixtureAppAInColl({ settings: fixtureAppSettingsA({ name: 'Calculator' }) }),
+                  ...fixtureAppBInColl({ settings: fixtureAppSettingsB({ name: 'Editor' }) })
                 },
-                appIds: [idA, idB]
+                ids: [Object.keys(fixtureAppAInColl())[0], Object.keys(fixtureAppBInColl())[0]],
+                currentId: Object.keys(fixtureAppAInColl())[0]
               })
             })
           })
         }
       }));
-
-      expect(screen.queryAllByRole('toolbar').length).toBe(2);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Search apps' }), { target: { value: 'edit' } });
+      expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Calculator', 'Editor']);
     })
 
-    it('should display the delete app action for each app', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      await setup(fixtureAppState({
+    it('should name its buttons and its empty list after apps', async () => {
+      const { comp } = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                },
-                appIds: [idA, idB]
-              })
+              appManager: fixtureAppManager({ deleteIds: {}, items: fixtureAppAInColl(), ids: [Object.keys(fixtureAppAInColl())[0]] })
             })
           })
         }
       }));
-
-      expect(screen.queryAllByRole('button', {name: /delete app/i}).length).toBe(2);
+      expect(screen.getByRole('button', { name: 'Add App' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Duplicate App' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Delete App' })).toBeInTheDocument();
+      comp.unmount();
     })
-
-    it('should make the delete app action pressed for each app marked for deletion', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const idC = 'P-C';
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {[idA]: true, [idC]: true},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                  ...fixtureAppCInColl({id: idC}),
-                },
-                appIds: [idA, idB, idC]
-              })
-            })
-          })
-        }
-      }));
-
-      const delButtons = screen.queryAllByRole('button', {name: /delete app/i});
-      expect(delButtons[0]).toHaveAttribute('aria-pressed', 'true');
-      expect(delButtons[1]).not.toHaveAttribute('aria-pressed');
-      expect(delButtons[2]).toHaveAttribute('aria-pressed', 'true');
-    })
-
-    it('should call the toggle deletion usecase with right params, when clicking the Delete App button', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const {toggleDeletionInAppManagerUseCase} = await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                },
-                appIds: [idA, idB]
-              })
-            })
-          })
-        }
-      }));
-
-      const elButton = screen.queryAllByRole('button', {name: /delete app/i})[1];
-      fireEvent.click(elButton);
-
-      expect(toggleDeletionInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(toggleDeletionInAppManagerUseCase).toHaveBeenCalledWith(idB);
-    })
-
-    it('should move an app up or down with its buttons, offering only the moves that exist', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const {updateAppsOrderInAppManagerUseCase} = await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                },
-                appIds: [idA, idB]
-              })
-            })
-          })
-        }
-      }));
-
-      const upButtons = screen.getAllByRole('button', {name: 'Move Up'});
-      const downButtons = screen.getAllByRole('button', {name: 'Move Down'});
-      expect(upButtons[0]).toBeDisabled();
-      expect(downButtons[1]).toBeDisabled();
-
-      fireEvent.click(upButtons[1]);
-
-      expect(updateAppsOrderInAppManagerUseCase).toHaveBeenCalledWith([idB, idA]);
-    })
-
-    it('should display apps on the list in the right order', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const nameA = 'APP NAME A';
-      const nameB = 'APP NAME B';
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({name: nameA})}),
-                  ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({name: nameB})}),
-                },
-                appIds: [idA, idB]
-              })
-            })
-          })
-        }
-      }));
-
-      const items = screen.getAllByRole('tab');
-      expect(items[0]).toHaveTextContent(nameA);
-      expect(items[1]).toHaveTextContent(nameB);
-    });
-
-    it('should mark the current app on the list', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                },
-                appIds: [idA, idB],
-                currentAppId: idB
-              })
-            })
-          })
-        }
-      }));
-      const items = screen.getAllByRole('tab');
-
-      expect(items[0]).toHaveAttribute('aria-selected', 'false');
-      expect(items[1]).toHaveAttribute('aria-selected', 'true');
-    });
-
-    it('should call a right usecase with right params, when clicking an app item', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const {switchAppInAppManagerUseCase} = await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                },
-                appIds: [idA, idB],
-                currentAppId: idA
-              })
-            })
-          })
-        }
-      }))
-
-      fireEvent.click(screen.getAllByRole('tab')[1]);
-
-      expect(switchAppInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(switchAppInAppManagerUseCase).toHaveBeenCalledWith(idB);
-    })
-
-    it('should display Add App button', async () => {
-      await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {},
-                appIds: []
-              })
-            })
-          })
-        }
-      }));
-
-      expect(screen.getByRole('button', {
-        name: /Add App/i
-      })).toBeInTheDocument();
-    });
-
-    it('should call a right usecase with right params, when clicking Add App button', async () => {
-      const {addAppInAppManagerUseCase} = await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {},
-                appIds: []
-              })
-            })
-          })
-        }
-      }));
-
-      fireEvent.click(screen.getByRole('button', {
-        name: /Add App/i
-      }));
-
-      expect(addAppInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(addAppInAppManagerUseCase).toHaveBeenCalledWith();
-    })
-
-    it('should correctly set the is-drop-rea class and call the update apps order usecase when draging & dropping an item', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const idC = 'P-C';
-      const {updateAppsOrderInAppManagerUseCase} = await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                  ...fixtureAppCInColl({id: idC})
-                },
-                appIds: [idA, idB, idC],
-                currentAppId: idA
-              })
-            })
-          })
-        }
-      }))
-
-      const tabEls = screen.getAllByRole('tab');
-
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-
-      fireEvent.dragStart(tabEls[0]);
-
-      fireEvent.dragEnter(tabEls[0]);
-      fireEvent.dragOver(tabEls[0], {dataTransfer: {}});
-      expect(tabEls[0].parentElement).toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-      fireEvent.dragLeave(tabEls[0]);
-
-      fireEvent.dragEnter(tabEls[1]);
-      fireEvent.dragOver(tabEls[1], {dataTransfer: {}});
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-      fireEvent.dragLeave(tabEls[1]);
-
-      fireEvent.dragEnter(tabEls[2]);
-      fireEvent.dragOver(tabEls[2], {dataTransfer: {}});
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).toHaveClass(classIsDropArea);
-      expect(updateAppsOrderInAppManagerUseCase).toHaveBeenCalledTimes( 0);
-      fireEvent.drop(tabEls[2]);
-      expect(updateAppsOrderInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateAppsOrderInAppManagerUseCase).toHaveBeenCalledWith([idB, idC, idA]);
-      fireEvent.dragEnd(tabEls[0]);
-
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-    });
-
-    it('should do nothing when dragging something from outside', async () => {
-      const idA = 'P-A';
-      const idB = 'P-B';
-      const idC = 'P-C';
-      const {updateAppsOrderInAppManagerUseCase} = await setup(fixtureAppState({
-        ui: {
-          modalScreens: fixtureModalScreens({
-            data: fixtureModalScreensData({
-              appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
-                  ...fixtureAppAInColl({id: idA}),
-                  ...fixtureAppBInColl({id: idB}),
-                  ...fixtureAppCInColl({id: idC})
-                },
-                appIds: [idA, idB, idC],
-                currentAppId: idA
-              })
-            })
-          })
-        }
-      }))
-
-      const tabEls = screen.getAllByRole('tab');
-
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-
-      fireEvent.dragEnter(tabEls[0]);
-      fireEvent.dragOver(tabEls[0], {dataTransfer: {}});
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-      fireEvent.dragLeave(tabEls[0]);
-
-      fireEvent.dragEnter(tabEls[1]);
-      fireEvent.dragOver(tabEls[1], {dataTransfer: {}});
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-      fireEvent.dragLeave(tabEls[1]);
-
-      fireEvent.dragEnter(tabEls[2]);
-      fireEvent.dragOver(tabEls[2], {dataTransfer: {}});
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-      expect(updateAppsOrderInAppManagerUseCase).toHaveBeenCalledTimes( 0);
-      fireEvent.drop(tabEls[2]);
-      expect(updateAppsOrderInAppManagerUseCase).toHaveBeenCalledTimes( 0);
-
-      expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
-      expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-    });
-
   })
 
   describe('App Settings', () => {
@@ -702,13 +264,13 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA}),
                   ...fixtureAppBInColl({id: idB}),
                 },
-                appIds: [idA, idB],
-                currentAppId: ''
+                ids: [idA, idB],
+                currentId: ''
               })
             })
           })
@@ -726,13 +288,13 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA}),
                   ...fixtureAppBInColl({id: idB}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -756,13 +318,13 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({name: nameA, execPath: execPathA, cmdArgs: cmdArgsA})}),
                   ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({name: nameB, execPath: execPathB, cmdArgs: cmdArgsB})}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -788,13 +350,13 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({name: nameA, execPath: execPathA, cmdArgs: cmdArgsA})}),
                   ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({name: nameB, execPath: execPathB, cmdArgs: cmdArgsB})}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idB
+                ids: [idA, idB],
+                currentId: idB
               })
             })
           })
@@ -813,12 +375,12 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA}),
                 },
-                appIds: [idA],
-                currentAppId: idA
+                ids: [idA],
+                currentId: idA
               })
             })
           })
@@ -836,13 +398,13 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA}),
                   ...fixtureAppBInColl({id: idB}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -861,7 +423,7 @@ describe('<AppManager />', () => {
                 ...initState.ui.modalScreens.data,
                 appManager: {
                   ...initState.ui.modalScreens.data.appManager,
-                  currentAppId: idB
+                  currentId: idB
                 }
               }
             }
@@ -879,12 +441,12 @@ describe('<AppManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA}),
                 },
-                appIds: [idA],
-                currentAppId: idA
+                ids: [idA],
+                currentId: idA
               })
             })
           })
@@ -899,25 +461,25 @@ describe('<AppManager />', () => {
       expect(nameInput).toHaveFocus();
     })
 
-    it('should call updateAppSettingsInAppManagerUseCase with right args when editing the name of a first app', async () => {
+    it('should call updateSettings with right args when editing the name of a first app', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const nameA = 'APP NAME A';
       const nameB = 'APP NAME B';
       const addToName = '!';
       const settings = fixtureAppSettingsA({ name: nameA });
-      const {updateAppSettingsInAppManagerUseCase} = await setup(fixtureAppState({
+      const {updateSettings} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({name: nameA})}),
                   ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({name: nameB})}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -927,32 +489,32 @@ describe('<AppManager />', () => {
 
       await userEvent.type(input, addToName);
 
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledWith(idA, {
+      expect(updateSettings).toHaveBeenCalledTimes( 1);
+      expect(updateSettings).toHaveBeenCalledWith(idA, {
         ...settings,
         name: nameA+addToName
       })
     })
 
-    it('should call updateAppSettingsInAppManagerUseCase with right args when editing the name of a second app', async () => {
+    it('should call updateSettings with right args when editing the name of a second app', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const nameA = 'APP NAME A';
       const nameB = 'APP NAME B';
       const addToName = '!';
       const settings = fixtureAppSettingsB({ name: nameB });
-      const {updateAppSettingsInAppManagerUseCase} = await setup(fixtureAppState({
+      const {updateSettings} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({name: nameA})}),
                   ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({name: nameB})}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idB
+                ids: [idA, idB],
+                currentId: idB
               })
             })
           })
@@ -962,32 +524,32 @@ describe('<AppManager />', () => {
 
       await userEvent.type(input, addToName);
 
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledWith(idB, {
+      expect(updateSettings).toHaveBeenCalledTimes( 1);
+      expect(updateSettings).toHaveBeenCalledWith(idB, {
         ...settings,
         name: nameB+addToName
       })
     })
 
-    it('should call updateAppSettingsInAppManagerUseCase with right args when editing the execPath of a first app', async () => {
+    it('should call updateSettings with right args when editing the execPath of a first app', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const execPathA = 'Exec Path A';
       const execPathB = 'Exec Path B';
       const addToPath = '!';
       const settings = fixtureAppSettingsA({ execPath: execPathA });
-      const {updateAppSettingsInAppManagerUseCase} = await setup(fixtureAppState({
+      const {updateSettings} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({execPath: execPathA})}),
                   ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({execPath: execPathB})}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -997,32 +559,32 @@ describe('<AppManager />', () => {
 
       await userEvent.type(input, addToPath);
 
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledWith(idA, {
+      expect(updateSettings).toHaveBeenCalledTimes( 1);
+      expect(updateSettings).toHaveBeenCalledWith(idA, {
         ...settings,
         execPath: execPathA+addToPath
       })
     })
 
-    it('should call updateAppSettingsInAppManagerUseCase with right args when editing the execPath of a second app', async () => {
+    it('should call updateSettings with right args when editing the execPath of a second app', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const execPathA = 'Exec Path A';
       const execPathB = 'Exec Path B';
       const addToPath = '!';
       const settings = fixtureAppSettingsB({ execPath: execPathB });
-      const {updateAppSettingsInAppManagerUseCase} = await setup(fixtureAppState({
+      const {updateSettings} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               appManager: fixtureAppManager({
-                deleteAppIds: {},
-                apps: {
+                deleteIds: {},
+                items: {
                   ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({execPath: execPathA})}),
                   ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({execPath: execPathB})}),
                 },
-                appIds: [idA, idB],
-                currentAppId: idB
+                ids: [idA, idB],
+                currentId: idB
               })
             })
           })
@@ -1032,33 +594,33 @@ describe('<AppManager />', () => {
 
       await userEvent.type(input, addToPath);
 
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledWith(idB, {
+      expect(updateSettings).toHaveBeenCalledTimes( 1);
+      expect(updateSettings).toHaveBeenCalledWith(idB, {
         ...settings,
         execPath: execPathB+addToPath
       })
     })
   })
 
-  it('should call updateAppSettingsInAppManagerUseCase with right args when editing the cmdArgs of a first app', async () => {
+  it('should call updateSettings with right args when editing the cmdArgs of a first app', async () => {
     const idA = 'P-A';
     const idB = 'P-B';
     const cmdArgsA = 'Cmd Args A';
     const cmdArgsB = 'Cmd Args B';
     const addToPath = '!';
     const settings = fixtureAppSettingsA({ cmdArgs: cmdArgsA });
-    const {updateAppSettingsInAppManagerUseCase} = await setup(fixtureAppState({
+    const {updateSettings} = await setup(fixtureAppState({
       ui: {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: {},
-              apps: {
+              deleteIds: {},
+              items: {
                 ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({cmdArgs: cmdArgsA})}),
                 ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({cmdArgs: cmdArgsB})}),
               },
-              appIds: [idA, idB],
-              currentAppId: idA
+              ids: [idA, idB],
+              currentId: idA
             })
           })
         })
@@ -1068,32 +630,32 @@ describe('<AppManager />', () => {
 
     await userEvent.type(input, addToPath);
 
-    expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-    expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledWith(idA, {
+    expect(updateSettings).toHaveBeenCalledTimes( 1);
+    expect(updateSettings).toHaveBeenCalledWith(idA, {
       ...settings,
       cmdArgs: cmdArgsA+addToPath
     })
   })
 
-  it('should call updateAppSettingsInAppManagerUseCase with right args when editing the cmdArgs of a second app', async () => {
+  it('should call updateSettings with right args when editing the cmdArgs of a second app', async () => {
     const idA = 'P-A';
     const idB = 'P-B';
     const cmdArgsA = 'Cmd Args A';
     const cmdArgsB = 'Cmd Args B';
     const addToPath = '!';
     const settings = fixtureAppSettingsB({ cmdArgs: cmdArgsB });
-    const {updateAppSettingsInAppManagerUseCase} = await setup(fixtureAppState({
+    const {updateSettings} = await setup(fixtureAppState({
       ui: {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              deleteAppIds: {},
-              apps: {
+              deleteIds: {},
+              items: {
                 ...fixtureAppAInColl({id: idA, settings: fixtureAppSettingsA({cmdArgs: cmdArgsA})}),
                 ...fixtureAppBInColl({id: idB, settings: fixtureAppSettingsB({cmdArgs: cmdArgsB})}),
               },
-              appIds: [idA, idB],
-              currentAppId: idB
+              ids: [idA, idB],
+              currentId: idB
             })
           })
         })
@@ -1103,8 +665,8 @@ describe('<AppManager />', () => {
 
     await userEvent.type(input, addToPath);
 
-    expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledTimes( 1);
-    expect(updateAppSettingsInAppManagerUseCase).toHaveBeenCalledWith(idB, {
+    expect(updateSettings).toHaveBeenCalledTimes( 1);
+    expect(updateSettings).toHaveBeenCalledWith(idB, {
       ...settings,
       cmdArgs: cmdArgsB+addToPath
     })

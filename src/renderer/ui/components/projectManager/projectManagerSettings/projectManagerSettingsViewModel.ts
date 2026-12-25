@@ -5,16 +5,13 @@
 
 import { memSaverConfigPrjActivateOnProjectSwitchOptions, memSaverConfigPrjInactiveAfterOptions } from '@/base/memSaver';
 import { ProjectSettings } from '@/base/project';
-import { useEffect, useRef } from 'react';
-export interface ProjectManagerSettingsProps {
-  projectAddedTrigger: boolean;
-  settings: ProjectSettings | null;
-  updateSettings: (updSettings: ProjectSettings) => void;
-}
+import { ItemSettingsProps, useAddedItemNameInput } from '@/ui/components/listManager';
+
+export type ProjectManagerSettingsProps = ItemSettingsProps<ProjectSettings>;
 
 export function useProjectManagerSettingsViewModel(props: ProjectManagerSettingsProps) {
   const {
-    projectAddedTrigger,
+    addedTrigger,
     settings,
     updateSettings
   } = props;
@@ -22,19 +19,7 @@ export function useProjectManagerSettingsViewModel(props: ProjectManagerSettings
   const inactiveAfterOptions = memSaverConfigPrjInactiveAfterOptions;
   const activateOnProjectSwitchOptions = memSaverConfigPrjActivateOnProjectSwitchOptions;
 
-  const isFirstRun = useRef(true);
-  const refNameInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (isFirstRun.current) {
-      isFirstRun.current = false;
-      return;
-    }
-    if (refNameInput && refNameInput.current) {
-      refNameInput.current.focus();
-      refNameInput.current.select();
-    }
-  }, [projectAddedTrigger])
+  const refNameInput = useAddedItemNameInput(addedTrigger);
 
   return {
     refNameInput,

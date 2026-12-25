@@ -76,17 +76,24 @@ export interface PaletteState {
   widgetTypeIds: EntityIdList;
 }
 
-export interface ProjectManagerState {
-  projects: EntityCollection<Project> | null;
-  projectIds: EntityIdList | null;
-  deleteProjectIds: Record<EntityId, boolean> | null;
-  currentProjectId: EntityId;
+/** The unsaved copy of a list that a manager screen edits. Everything is null while the screen is closed. */
+export interface ListDraftState<T extends Entity> {
+  items: EntityCollection<T> | null;
+  /** The order of the list. */
+  ids: EntityIdList | null;
+  /** Items to delete on Save. */
+  deleteIds: Record<EntityId, boolean> | null;
+  /** The item whose settings are shown. */
+  currentId: EntityId;
+}
+
+export interface ProjectManagerState extends ListDraftState<Project> {
   /**
    * Marks projects to duplicate data on Save.
    * key = new project id (copy content to)
    * value = existing project id (copy content from)
    */
-  duplicateProjectIds: Record<EntityId, EntityId> | null;
+  duplicateIds: Record<EntityId, EntityId> | null;
 }
 
 export enum ProjectSwitcherPos {
@@ -102,12 +109,7 @@ export interface ProjectSwitcherState {
   pos: ProjectSwitcherPos;
 }
 
-export interface AppManagerState {
-  apps: EntityCollection<App> | null;
-  appIds: EntityIdList | null;
-  deleteAppIds: Record<EntityId, boolean> | null;
-  currentAppId: EntityId;
-}
+export type AppManagerState = ListDraftState<App>;
 
 export interface ApplicationSettingsState {
   appConfig: AppConfig | null;
@@ -292,20 +294,20 @@ export function createUiState(): UiState {
     modalScreens: {
       data: {
         appManager: {
-          appIds: null,
-          apps: null,
-          currentAppId: '',
-          deleteAppIds: null
+          currentId: '',
+          deleteIds: null,
+          ids: null,
+          items: null
         },
         applicationSettings: {
           appConfig: null
         },
         projectManager: {
-          currentProjectId: '',
-          deleteProjectIds: null,
-          projects: null,
-          projectIds: null,
-          duplicateProjectIds: null
+          currentId: '',
+          deleteIds: null,
+          duplicateIds: null,
+          ids: null,
+          items: null
         },
         widgetSettings: {
           widgetInEnv: null

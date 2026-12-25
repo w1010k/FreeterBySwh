@@ -5,35 +5,22 @@
 
 import { ShowOpenFileDialogUseCase } from '@/application/useCases/dialog/showOpenFileDialog';
 import { AppSettings } from '@/base/app';
-import { useCallback, useEffect, useRef } from 'react';
-export interface AppManagerSettingsProps {
-  appAddedTrigger: boolean;
-  settings: AppSettings | null;
-  updateSettings: (updSettings: AppSettings) => void;
+import { ItemSettingsProps, useAddedItemNameInput } from '@/ui/components/listManager';
+import { useCallback } from 'react';
+
+export interface AppManagerSettingsProps extends ItemSettingsProps<AppSettings> {
   showOpenFileDialogUseCase: ShowOpenFileDialogUseCase;
 }
 
 export function useAppManagerSettingsViewModel(props: AppManagerSettingsProps) {
   const {
-    appAddedTrigger,
+    addedTrigger,
     settings,
     updateSettings,
     showOpenFileDialogUseCase
   } = props;
 
-  const isFirstRun = useRef(true);
-  const refNameInput = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (isFirstRun.current) {
-      isFirstRun.current = false;
-      return;
-    }
-    if (refNameInput && refNameInput.current) {
-      refNameInput.current.focus();
-      refNameInput.current.select();
-    }
-  }, [appAddedTrigger])
+  const refNameInput = useAddedItemNameInput(addedTrigger);
 
   const pickExecPath = useCallback(async (curPath: string) => {
     const { canceled, filePaths } = await showOpenFileDialogUseCase({ defaultPath: curPath, multiSelect: false })

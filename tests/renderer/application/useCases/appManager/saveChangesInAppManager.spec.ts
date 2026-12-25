@@ -36,9 +36,9 @@ describe('saveChangesInAppManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              apps: null,
-              appIds: ['SOME-ID'],
-              deleteAppIds: {},
+              items: null,
+              ids: ['SOME-ID'],
+              deleteIds: {},
             })
           }),
           order: ['about', 'appManager']
@@ -62,9 +62,9 @@ describe('saveChangesInAppManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              apps: fixtureAppAInColl(),
-              appIds: null,
-              deleteAppIds: { 'SOME-ID': true },
+              items: fixtureAppAInColl(),
+              ids: null,
+              deleteIds: { 'SOME-ID': true },
             })
           }),
           order: ['about', 'appManager']
@@ -88,9 +88,9 @@ describe('saveChangesInAppManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              apps: fixtureAppAInColl(),
-              appIds: [],
-              deleteAppIds: null,
+              items: fixtureAppAInColl(),
+              ids: [],
+              deleteIds: null,
             })
           }),
           order: ['about', 'appManager']
@@ -129,14 +129,14 @@ describe('saveChangesInAppManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              apps: {
+              items: {
                 [appA.id]: updAppA,
                 [appB.id]: appB,
                 [appC.id]: appC,
               },
-              currentAppId: appA.id,
-              appIds: [appB.id, appA.id, appC.id],
-              deleteAppIds: {},
+              currentId: appA.id,
+              ids: [appB.id, appA.id, appC.id],
+              deleteIds: {},
             })
           }),
           order: ['about', 'appManager']
@@ -164,10 +164,10 @@ describe('saveChangesInAppManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             appManager: {
-              currentAppId: '',
-              deleteAppIds: null,
-              appIds: null,
-              apps: null
+              currentId: '',
+              deleteIds: null,
+              ids: null,
+              items: null
             }
           },
           order: ['about']
@@ -208,15 +208,15 @@ describe('saveChangesInAppManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              apps: {
+              items: {
                 [appA.id]: updAppA,
                 [appB.id]: appB,
                 [appC.id]: appC,
                 [appD.id]: appD,
               },
-              currentAppId: appA.id,
-              appIds: [appB.id, appC.id, appA.id, appD.id],
-              deleteAppIds: {
+              currentId: appA.id,
+              ids: [appB.id, appC.id, appA.id, appD.id],
+              deleteIds: {
                 [appB.id]: true,
                 [appC.id]: true,
                 [appD.id]: false,
@@ -233,10 +233,10 @@ describe('saveChangesInAppManagerUseCase()', () => {
         ...initState.entities,
         apps: {
           [appA.id]: {
-            ...initState.ui.modalScreens.data.appManager.apps![appA.id]!,
+            ...initState.ui.modalScreens.data.appManager.items![appA.id]!,
           },
           [appD.id]: {
-            ...initState.ui.modalScreens.data.appManager.apps![appD.id]!,
+            ...initState.ui.modalScreens.data.appManager.items![appD.id]!,
           }
         },
       },
@@ -251,10 +251,10 @@ describe('saveChangesInAppManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             appManager: {
-              currentAppId: '',
-              deleteAppIds: null,
-              appIds: null,
-              apps: null
+              currentId: '',
+              deleteIds: null,
+              ids: null,
+              items: null
             }
           },
           order: ['about']

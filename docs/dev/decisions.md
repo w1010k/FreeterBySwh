@@ -12,6 +12,7 @@
 
 - 상태: 유효
 - 출처: `[upstream]`
+- 예외: 전달만 하는 use case는 만들지 않는다 (D94)
 - 결정: 코드를 `src/main`, `src/renderer`, `src/common` 세 surface로 나누고, 각 surface를 `base`/`application`/`infra`/`data`(+
   renderer `ui`)로 나눈다. use case는 `create<Name>UseCase(deps)` 팩토리이고 조립은 `src/main/index.ts`, `src/renderer/init.ts`에서 한다.
 - 이유: (기록 없음)
@@ -387,6 +388,37 @@
 - 근거: CHANGES #21, `src/main/infra/iconProvider/iconProvider.ts`
 
 ### 저장과 동기화
+
+#### D94. 데이터 저장소 IPC는 통로 하나, 전달만 하는 use case는 두지 않음
+
+- 상태: 유효 (D1의 예외)
+- 출처: `[fork #124]`
+- 결정: 앱, 위젯별, 공유 키, 사용 통계 저장소가 채널 5개와 controller 하나를 함께 쓴다. 저장소는 인자 `DataStorageRef`로 고른다. controller는 use case 없이 저장소를 바로 부른다.
+- 이유: 저장소마다 채널, use case, controller, renderer adapter가 따로 있었다. use case 19개는 인자를 그대로 넘기기만 해서, 지워도 복잡성이 다른 곳에 나타나지 않는다. renderer의 앱 저장소는 main에 없는 채널
+  3개를 부르는 메서드를 갖고 있었다. 새 저장소나 동작을 더할 때 고칠 곳도 줄어든다.
+- 범위: 판단이나 조합이 있는 use case는 D1대로 둔다. 이미 있는 다른 전달용 use case (dialog, clipboard 등)는 바꿀 일이 있을 때 본다.
+- 버린 대안: 쓰이지 않는 조각만 삭제 (저장소마다 네 벌인 구조가 남는다). 앱 저장소에도 삭제와 비우기를 허용 (부르는 곳이 없고 한 번의 오류로 모든 상태를 잃는다).
+- 근거: `src/main/controllers/dataStorage.ts`, `src/renderer/infra/dataStorage/dataStorage.ts`
+
+#### D95. 위젯이 저장하는 값의 규칙은 storedValue 하나에
+
+- 상태: 유효
+- 출처: `[fork #124]`
+- 결정: 늦은 읽기 버리기, 읽기 실패 뒤 쓰기 막기, 미리보기에서 쓰지 않기, 지연 저장과 flush를 `src/renderer/widgets/storedValue.ts`가 맡는다. Timer, Web Query, Webpage 활성 탭은 `useStoredValue`를, Note는
+  `createStoredValue`를 쓴다. To-Do는 쓰지 않는다 (D34).
+- 이유: 같은 규칙이 위젯마다 있어서, 한 위젯에서 고친 버그가 다른 위젯에 남았다 (미리보기 저장은 Timer에서만 막혀 있었다).
+- 버린 대안: 미리보기의 `dataStorage`를 위젯 API에서 통째로 읽기 전용으로 만들기 (To-Do 미리보기의 편집은 공유 store를 바꾸므로, 저장까지 막으면 화면에만 남고 사라진다). 미리보기 전체를 `inert`로 만들기 (Webpage
+  미리보기의 로그인이나 Commander의 시험 실행처럼 지금 되는 일이 막힌다).
+- 근거: CHANGES #124, `src/renderer/widgets/storedValue.ts`
+
+#### D96. Project Manager와 App Manager는 목록과 초안을 함께 쓴다
+
+- 상태: 유효
+- 출처: `[fork #124]`
+- 결정: 두 관리 화면의 초안 상태는 같은 모양 (`ListDraftState`: `items`, `ids`, `deleteIds`, `currentId`)이고, 초안 편집은 `createListDraftUseCases`, 화면은 `ListManager`가 맡는다. 저장과 설정 편집기만 따로 둔다.
+  한 파일에 use case가 여러 개인 것은 D1의 관례와 다르지만, 모두 초안 하나를 고치는 짧은 동작이라 함께 읽는 편이 쉽다.
+- 이유: 이름만 다른 코드가 두 벌이었고, 검색 중에 편집 중인 항목을 보이게 한 수정이 한쪽에만 들어갔다.
+- 근거: CHANGES #124, `src/renderer/application/useCases/listDraft/createListDraftUseCases.ts`, `src/renderer/ui/components/listManager/`
 
 #### D84. 저장소 경로의 id는 폴더 이름 하나여야 한다
 

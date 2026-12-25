@@ -43,9 +43,9 @@ describe('openAppManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              currentAppId: '',
-              deleteAppIds: null,
-              apps: null,
+              currentId: '',
+              deleteIds: null,
+              items: null,
             }),
           }),
           order: ['about']
@@ -64,14 +64,14 @@ describe('openAppManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             appManager: {
-              currentAppId: '',
-              deleteAppIds: {},
-              apps: {
+              currentId: '',
+              deleteIds: {},
+              items: {
                 [appA.id]: appA,
                 [appB.id]: appB,
                 [appC.id]: appC
               },
-              appIds: [appId2, appId1]
+              ids: [appId2, appId1]
             }
           },
           order: ['about', 'appManager']
@@ -105,9 +105,9 @@ describe('openAppManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             appManager: fixtureAppManager({
-              currentAppId: '',
-              deleteAppIds: null,
-              apps: null
+              currentId: '',
+              deleteIds: null,
+              items: null
             }),
           }),
           order: ['appManager', 'about']
@@ -126,14 +126,14 @@ describe('openAppManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             appManager: {
-              currentAppId: '',
-              deleteAppIds: {},
-              apps: {
+              currentId: '',
+              deleteIds: {},
+              items: {
                 [appA.id]: appA,
                 [appB.id]: appB,
                 [appC.id]: appC
               },
-              appIds: [appId2, appId1]
+              ids: [appId2, appId1]
             }
           },
           order: ['about', 'appManager']

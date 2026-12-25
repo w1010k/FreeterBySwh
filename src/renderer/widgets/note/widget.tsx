@@ -7,11 +7,12 @@ import { debounce } from '@/widgets/helpers';
 import { ReactComponent, WidgetReactComponentProps } from '@/widgets/appModules';
 import styles from './widget.module.scss';
 import { Settings } from './settings';
-import { ChangeEventHandler, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChangeEventHandler, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createContextMenuFactory, textAreaContextId } from '@/widgets/note/contextMenu';
 import { createActionBarItems } from '@/widgets/note/actionBar';
 import { Editor } from 'tiny-markdown-editor';
 import { useSharedDataChangedEffect } from '@/widgets/sharedDataSync';
+import { createStoredValue, StoredValue } from '@/widgets/storedValue';
 
 const keyNote = 'note';
 const noteWidgetType = 'note';
@@ -48,11 +49,11 @@ function limitUndoHistory(editor: Editor, length: number) {
   }
 }
 
-function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
+function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Settings>) {
   const {updateActionBar, setContextMenuFactory, dataStorage} = widgetApi;
+  const isPreview = !!env.isPreview;
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const loadedNote = useRef('');
-  const loadVersion = useRef(0);
   const pendingReload = useRef(false);
   const editorRef = useRef<Editor | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -69,32 +70,7 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     }
   }, [isLoaded, updateActionBar, setContextMenuFactory, widgetApi]);
 
-  const saveNote = useMemo(() => {
-    const write = dataStorage.captureTextWriter?.() ?? dataStorage.setText;
-    return debounce((note: string) => write(keyNote, note), 800);
-  }, [dataStorage]);
-  const updNote = useCallback((note: string) => {
-    loadVersion.current++;
-    loadedNote.current = note;
-    saveNote(note);
-    updateCounts(note);
-  }, [saveNote, updateCounts])
-
-  const loadNote = useCallback(async function () {
-    const version = ++loadVersion.current;
-    pendingReload.current = false;
-    let next: string;
-    try {
-      next = await dataStorage.getText(keyNote) || '';
-    } catch {
-      if (version === loadVersion.current) {
-        setLoadFailed(true);
-      }
-      return;
-    }
-    if (version !== loadVersion.current) {
-      return;
-    }
+  const showLoadedNote = useEffectEvent((next: string) => {
     loadedNote.current = next;
     setLoadFailed(false);
     updateCounts.cancel();
@@ -107,7 +83,23 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
       textAreaRef.current.value = next;
     }
     setIsLoaded(true);
-  }, [dataStorage, updateCounts]);
+  });
+  const showLoadFailure = useEffectEvent(() => {
+    setIsLoaded(false);
+    setLoadFailed(true);
+  });
+
+  const storedNote = useRef<StoredValue<string> | null>(null);
+  const updNote = useCallback((note: string) => {
+    loadedNote.current = note;
+    storedNote.current?.save(note);
+    updateCounts(note);
+  }, [updateCounts])
+
+  const loadNote = useCallback(() => {
+    pendingReload.current = false;
+    void storedNote.current?.load();
+  }, []);
 
   const handleChange = useCallback<ChangeEventHandler<HTMLTextAreaElement>>((e) => {
     const newNote = e.target.value;
@@ -115,29 +107,33 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
   }, [updNote])
 
   const handleBlur = useCallback(() => {
-    saveNote.flush();
+    storedNote.current?.flush();
     if (pendingReload.current) {
       loadNote();
     }
-  }, [saveNote, loadNote])
+  }, [loadNote])
 
   useEffect(() => {
-    const versions = loadVersion;
+    const write = dataStorage.captureTextWriter?.() ?? dataStorage.setText;
+    const stored = createStoredValue<string>({
+      read: async () => await dataStorage.getText(keyNote) || '',
+      write: note => write(keyNote, note),
+      isPreview,
+      saveDelay: 800,
+      onLoad: note => showLoadedNote(note),
+      onLoadFail: () => showLoadFailure(),
+    });
+    storedNote.current = stored;
     loadNote();
+    window.addEventListener('beforeunload', stored.flush);
     return () => {
-      versions.current++;
-      updateCounts.cancel();
+      window.removeEventListener('beforeunload', stored.flush);
+      storedNote.current = null;
+      stored.close();
     };
-  }, [loadNote, updateCounts])
+  }, [dataStorage, isPreview, loadNote])
 
-  useEffect(() => {
-    const flush = () => saveNote.flush();
-    window.addEventListener('beforeunload', flush);
-    return () => {
-      window.removeEventListener('beforeunload', flush);
-      flush();
-    };
-  }, [saveNote])
+  useEffect(() => () => updateCounts.cancel(), [updateCounts])
 
   const attachTextArea = useCallback((el: HTMLTextAreaElement | null) => {
     textAreaRef.current = el;
@@ -179,6 +175,9 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
     const editorEl = editor.e;
     if (editorEl) {
       editorEl.spellcheck = settings.spellCheck;
+      if (isPreview) {
+        editorEl.setAttribute('contenteditable', 'false');
+      }
       editorEl.addEventListener('focusout', handleBlur);
     }
     return () => {
@@ -188,7 +187,7 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
       }
       editor.destroy();
     };
-  }, [isLoaded, settings.markdown, settings.spellCheck, updNote, handleBlur])
+  }, [isLoaded, isPreview, settings.markdown, settings.spellCheck, updNote, handleBlur])
 
   return (
     isLoaded
@@ -199,6 +198,7 @@ function NoteInner({widgetApi, settings}: WidgetReactComponentProps<Settings>) {
           className={styles['textarea']}
           onChange={handleChange}
           onBlur={handleBlur}
+          readOnly={isPreview}
           placeholder='Write a note here'
           aria-label='Note'
           data-widget-context={textAreaContextId}

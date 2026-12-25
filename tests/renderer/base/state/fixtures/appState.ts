@@ -57,9 +57,9 @@ const appState: AppState = {
     },
     modalScreens: {
       data: {
-        appManager: { appIds: null, apps: null, currentAppId: '', deleteAppIds: null },
+        appManager: { ids: null, items: null, currentId: '', deleteIds: null },
         applicationSettings: { appConfig: null },
-        projectManager: { currentProjectId: '', deleteProjectIds: null, projectIds: null, projects: null, duplicateProjectIds: null },
+        projectManager: { currentId: '', deleteIds: null, ids: null, items: null, duplicateIds: null },
         widgetSettings: { widgetInEnv: null },
         workflowSettings: { workflow: null },
       },

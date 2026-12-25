@@ -9,6 +9,7 @@ import { entityStateActions } from '@/base/state/actions';
 import { Widget, WidgetContextMenuFactory, WidgetEnv, WidgetMenuItem, getWidgetDisplayName } from '@/base/widget';
 import { ActionBarItem, ActionBarItems } from '@/base/actionBar';
 import { WidgetHeaderTabs } from '@/base/widgetApi';
+import { widgetDataScope } from '@/base/widgetDataLocation';
 import { UseAppState } from '@/ui/hooks/appState';
 import { useWidgetTypeComp } from '@/ui/hooks/useWidgetTypeComp';
 import { useCallback, useMemo, useState } from 'react';
@@ -207,17 +208,21 @@ export function createWidgetViewModelHook({
     const sharedState = useAppState.useWithCustomEq(state => createSharedState(state, widgetType?.requiresState || []), sharedStateEquals);
     const dynamicTitle = useAppState(state => state.ui.widgetDynamicTitles[widget.id]);
     const WidgetComp = useWidgetTypeComp(widgetType, 'widgetComp');
-    const widgetApi = useMemo(() => getWidgetApiUseCase(
-      widget.id,
-      !!env.isPreview,
-      (items) => setWidgetActionBarItems(items),
-      (factory: WidgetContextMenuFactory | undefined) => setContextMenuFactoryViewMode(() => factory),
-      (api) => setExposedApiUseCase(widget.id, api),
-      (title) => setWidgetDynamicTitleUseCase(widget.id, title),
-      (type, payload) => logTelemetryActivityUseCase(type, { ...payload, widgetId: widget.id }),
-      (tabs) => setHeaderTabs(tabs),
-      widgetType?.requiresApi || []
-    ), [env.isPreview, widget.id, widgetType?.requiresApi])
+    const isPreview = !!env.isPreview;
+    const dataScope = widgetDataScope(env);
+    const widgetApi = useMemo(() => getWidgetApiUseCase({
+      widgetId: widget.id,
+      dataScope,
+      isPreview,
+      handlers: {
+        updateActionBar: items => setWidgetActionBarItems(items),
+        setHeaderTabs: tabs => setHeaderTabs(tabs),
+        setContextMenuFactory: (factory: WidgetContextMenuFactory | undefined) => setContextMenuFactoryViewMode(() => factory),
+        exposeApi: api => setExposedApiUseCase(widget.id, api),
+        setDynamicTitle: title => setWidgetDynamicTitleUseCase(widget.id, title),
+        logActivity: (type, payload) => logTelemetryActivityUseCase(type, { ...payload, widgetId: widget.id }),
+      },
+    }, widgetType?.requiresApi || []), [dataScope, isPreview, widget.id, widgetType?.requiresApi])
 
     const coreName = widget.coreSettings.name;
     const baseName = getWidgetDisplayName(widget, widgetType);

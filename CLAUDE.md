@@ -74,7 +74,8 @@ Each surface is organized as:
 - `application/interfaces/` — ports (DataStorage, BrowserWindow, AppStore, Registry, …).
 - `application/useCases/<feature>/<action>.ts` — each file exports `create<Name>UseCase(deps)` returning a function. Use
   cases are composed via constructor-style DI in `init.ts` (renderer) and `index.ts` (main). Sub-use-cases live under
-  `useCases/<feature>/subs/`.
+  `useCases/<feature>/subs/`. Exceptions: the edits of a manager draft share one file that returns an object of use cases
+  (`docs/dev/decisions.md` D96), and the data storage IPC has no use cases (D94).
 - `infra/` — adapters implementing the interfaces (Electron providers, file storage, IPC glue).
 - `data/` — store wiring (renderer: `appStore.ts`, `appStateStorage.ts`; main: `windowStore.ts`).
 - `ui/` (renderer only) — React components + hooks + view-model hooks. Components are factories

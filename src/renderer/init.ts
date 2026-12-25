@@ -55,7 +55,7 @@ import { UiThemeKind } from '@/base/uiTheme';
 import { entityStateActions } from '@/base/state/actions';
 import { createAppStateHook } from '@/ui/hooks/appState';
 import { createAppStateStorage } from '@/data/appStateStorage';
-import { createAppDataStorage } from '@/infra/dataStorage/appDataStorage';
+import { copyWidgetDataStorage, createDataStorage } from '@/infra/dataStorage/dataStorage';
 import { createOsContextMenuProvider } from '@/infra/contextMenuProvider/osContextMenuProvider';
 import { createClickContextMenuItemUseCase } from '@/application/useCases/contextMenu/clickContextMenuItem';
 import { createShowWidgetContextMenuUseCase } from '@/application/useCases/widget/showWidgetContextMenu';
@@ -75,8 +75,6 @@ import { setTextOnlyIfChanged } from '@common/infra/dataStorage/setTextOnlyIfCha
 import { withWriteRetry } from '@common/infra/dataStorage/withWriteRetry';
 import { withJson } from '@common/infra/dataStorage/withJson';
 import { createObjectManager, ObjectManager } from '@common/base/objectManager';
-import { copyWidgetDataStorage, createWidgetDataStorage } from '@/infra/dataStorage/widgetDataStorage';
-import { createSharedDataStorage } from '@/infra/dataStorage/sharedDataStorage';
 import { parseSharedStorageId } from '@common/base/sharedStorageId';
 import { createDeleteSharedDataKeyUseCase } from '@/application/useCases/sharedDataKey/deleteSharedDataKey';
 import { createWorktableViewModelHook } from '@/ui/components/worktable/worktableViewModel';
@@ -88,14 +86,9 @@ import { createWorkflowSettingsComponent, createWorkflowSettingsViewModelHook } 
 import { createCloseWorkflowSettingsUseCase } from '@/application/useCases/workflowSettings/closeWorkflowSettings';
 import { createSaveWorkflowSettingsUseCase } from '@/application/useCases/workflowSettings/saveWorkflowSettings';
 import { createUpdateWorkflowSettingsUseCase } from '@/application/useCases/workflowSettings/updateWorkflowSettings';
-import { createProjectManagerComponent, createProjectManagerViewModelHook } from '@/ui/components/projectManager';
-import { createAddProjectInProjectManagerUseCase } from '@/application/useCases/projectManager/addProjectInProjectManager';
+import { createProjectManagerComponent } from '@/ui/components/projectManager';
+import { createProjectDraftUseCases } from '@/application/useCases/projectManager/projectDraft';
 import { createSaveChangesInProjectManagerUseCase } from '@/application/useCases/projectManager/saveChangesInProjectManager';
-import { createSwitchProjectInProjectManagerUseCase } from '@/application/useCases/projectManager/switchProjectInProjectManager';
-import { createToggleDeletionInProjectManagerUseCase } from '@/application/useCases/projectManager/toggleDeletionInProjectManager';
-import { createUpdateProjectSettingsInProjectManagerUseCase } from '@/application/useCases/projectManager/updateProjectSettingsInProjectManager';
-import { createUpdateProjectsOrderInProjectManagerUseCase } from '@/application/useCases/projectManager/updateProjectsOrderInProjectManager';
-import { createCloseProjectManagerUseCase } from '@/application/useCases/projectManager/closeProjectManager';
 import { createManageProjectsButtonComponent, createManageProjectsButtonViewModelHook } from '@/ui/components/manageProjectsButton';
 import { createOpenProjectManagerUseCase } from '@/application/useCases/projectManager/openProjectManager';
 import { createAddWorkflowUseCase } from '@/application/useCases/workflowSwitcher/addWorkflow';
@@ -134,7 +127,6 @@ import { createProductInfoProvider } from '@/infra/productInfoProvider/productIn
 import { createOpenSponsorshipUrlUseCase } from '@/application/useCases/about/openSponsorshipUrl';
 import { createTerminalProvider } from '@/infra/terminalProvider/terminalProvider';
 import { createShowContextMenuUseCase } from '@/application/useCases/contextMenu/showContextMenu';
-import { createDuplicateProjectInProjectManagerUseCase } from '@/application/useCases/projectManager/duplicateProjectInProjectManager';
 import { createCloneWidgetSubCase } from '@/application/useCases/widget/subs/cloneWidget';
 import { createCloneWorkflowSubCase } from '@/application/useCases/workflow/subs/cloneWorkflow';
 import { createCloneWidgetLayoutItemSubCase } from '@/application/useCases/workflow/subs/cloneWidgetLayoutItem';
@@ -153,15 +145,9 @@ import { createMoveShelfItemUseCase } from '@/application/useCases/shelf/moveShe
 import { createCreateWidgetSubCase } from '@/application/useCases/widget/subs/createWidget';
 import { createCreateWorkflowSubCase } from '@/application/useCases/workflow/subs/createWorkflow';
 import { createTopBarViewModelHook } from '@/ui/components/topBar/topBarViewModel';
-import { createAppManagerComponent, createAppManagerViewModelHook } from '@/ui/components/appManager';
-import { createAddAppInAppManagerUseCase } from '@/application/useCases/appManager/addAppInAppManager';
+import { createAppManagerComponent } from '@/ui/components/appManager';
+import { createAppDraftUseCases } from '@/application/useCases/appManager/appDraft';
 import { createSaveChangesInAppManagerUseCase } from '@/application/useCases/appManager/saveChangesInAppManager';
-import { createSwitchAppInAppManagerUseCase } from '@/application/useCases/appManager/switchAppInAppManager';
-import { createToggleDeletionInAppManagerUseCase } from '@/application/useCases/appManager/toggleDeletionInAppManager';
-import { createDuplicateAppInAppManagerUseCase } from '@/application/useCases/appManager/duplicateAppInAppManager';
-import { createUpdateAppSettingsInAppManagerUseCase } from '@/application/useCases/appManager/updateAppSettingsInAppManager';
-import { createUpdateAppsOrderInAppManagerUseCase } from '@/application/useCases/appManager/updateAppsOrderInAppManager';
-import { createCloseAppManagerUseCase } from '@/application/useCases/appManager/closeAppManager';
 import { createOpenAppManagerUseCase } from '@/application/useCases/appManager/openAppManager';
 import { createShowOpenFileDialogUseCase } from '@/application/useCases/dialog/showOpenFileDialog';
 import { createInitMemSaverUseCase } from '@/application/useCases/memSaver/initMemSaver';
@@ -184,7 +170,6 @@ import { createTelemetryCollector } from '@/application/telemetry/telemetryColle
 import { createTelemetryBuffer } from '@/infra/telemetry/telemetryBuffer';
 import { createLogTelemetryActivityUseCase } from '@/application/useCases/telemetry/logTelemetryActivity';
 import { createFlushTelemetryUseCase } from '@/application/useCases/telemetry/flushTelemetry';
-import { createTelemetryDataStorage } from '@/infra/dataStorage/telemetryDataStorage';
 import { createGetTelemetryEntitiesUseCase } from '@/application/useCases/telemetry/getTelemetryEntities';
 import { createOpenAnalyticsUseCase } from '@/application/useCases/analytics/openAnalytics';
 import { openAnalyticsInBrowser } from '@/infra/analytics/analytics';
@@ -222,7 +207,7 @@ function createStore() {
   firstRunState.ui.systemThemeKind = osThemeKind(darkSchemeQuery.matches);
 
   const appState = entityStateActions.widgetTypes.setAll(firstRunState, registry.getWidgetTypes());
-  const dataStorage = setTextOnlyIfChanged(createAppDataStorage());
+  const dataStorage = setTextOnlyIfChanged(createDataStorage({ kind: 'app' }));
   const [appStore, appStoreForUi] = createAppStore({
     stateStorage: createAppStateStorage(
       dataStorage,
@@ -338,7 +323,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const iconProvider = createIconProvider();
   const processProvider = await createProcessProvider();
   const widgetDataStorageManager: ObjectManager<ReturnType<typeof prepareDataStorageForRenderer>> = createObjectManager(
-    async widgetId => prepareDataStorageForRenderer(createWidgetDataStorage(widgetId)),
+    async widgetId => prepareDataStorageForRenderer(createDataStorage({ kind: 'widget', widgetId })),
     async (fromId, toId) => {
       const source = await widgetDataStorageManager.getObject(fromId);
       if (!await source.flushWritesOnce()) {
@@ -348,10 +333,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     }
   )
   const sharedDataStorageManager = createObjectManager(
-    async id => {
-      const { widgetType, sharedKeyId } = parseSharedStorageId(id);
-      return prepareDataStorageForRenderer(createSharedDataStorage(widgetType, sharedKeyId));
-    },
+    async id => prepareDataStorageForRenderer(createDataStorage({ kind: 'shared', ...parseSharedStorageId(id) })),
     async () => false
   )
   const deletingSharedDataKeys = new Set<string>();
@@ -373,7 +355,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const translateProvider = createTranslateProvider();
   const ptyProvider = createPtyProvider();
 
-  const telemetryStorage = withJson(createTelemetryDataStorage());
+  const telemetryStorage = withJson(createDataStorage({ kind: 'telemetry' }));
   const telemetryCollector = createTelemetryCollector({
     now: () => Date.now(),
     getConfig: () => deps.appStore.get().ui.appConfig.telemetry,
@@ -431,29 +413,18 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     cloneWidgetLayoutItemSubCase,
   })
 
-  const addProjectInProjectManagerUseCase = createAddProjectInProjectManagerUseCase(deps);
+  const projectDraftUseCases = createProjectDraftUseCases(deps);
   const saveChangesInProjectManagerUseCase = createSaveChangesInProjectManagerUseCase({
     ...deps,
     cloneWorkflowSubCase,
     createWorkflowSubCase,
     deactivateWorkflowUseCase,
+    widgetDataStorageManager,
   });
-  const switchProjectInProjectManagerUseCase = createSwitchProjectInProjectManagerUseCase(deps);
-  const toggleDeletionInProjectManagerUseCase = createToggleDeletionInProjectManagerUseCase(deps);
-  const duplicateProjectInProjectManagerUseCase = createDuplicateProjectInProjectManagerUseCase(deps);
-  const updateProjectSettingsInProjectManagerUseCase = createUpdateProjectSettingsInProjectManagerUseCase(deps);
-  const updateProjectsOrderInProjectManagerUseCase = createUpdateProjectsOrderInProjectManagerUseCase(deps);
-  const closeProjectManagerUseCase = createCloseProjectManagerUseCase(deps);
   const openProjectManagerUseCase = createOpenProjectManagerUseCase(deps);
 
-  const addAppInAppManagerUseCase = createAddAppInAppManagerUseCase(deps);
+  const appDraftUseCases = createAppDraftUseCases(deps);
   const saveChangesInAppManagerUseCase = createSaveChangesInAppManagerUseCase(deps);
-  const switchAppInAppManagerUseCase = createSwitchAppInAppManagerUseCase(deps);
-  const toggleDeletionInAppManagerUseCase = createToggleDeletionInAppManagerUseCase(deps);
-  const duplicateAppInAppManagerUseCase = createDuplicateAppInAppManagerUseCase(deps);
-  const updateAppSettingsInAppManagerUseCase = createUpdateAppSettingsInAppManagerUseCase(deps);
-  const updateAppsOrderInAppManagerUseCase = createUpdateAppsOrderInAppManagerUseCase(deps);
-  const closeAppManagerUseCase = createCloseAppManagerUseCase(deps);
 
   const productInfoProvider = createProductInfoProvider();
   const openAboutUseCase = createOpenAboutUseCase(deps);
@@ -661,24 +632,12 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     getWidgetApiUseCase,
     deleteWidgetUseCase,
 
-    addProjectInProjectManagerUseCase,
+    projectDraftUseCases,
     saveChangesInProjectManagerUseCase,
-    switchProjectInProjectManagerUseCase,
-    toggleDeletionInProjectManagerUseCase,
-    duplicateProjectInProjectManagerUseCase,
-    updateProjectSettingsInProjectManagerUseCase,
-    updateProjectsOrderInProjectManagerUseCase,
-    closeProjectManagerUseCase,
     openProjectManagerUseCase,
 
-    addAppInAppManagerUseCase,
+    appDraftUseCases,
     saveChangesInAppManagerUseCase,
-    switchAppInAppManagerUseCase,
-    toggleDeletionInAppManagerUseCase,
-    duplicateAppInAppManagerUseCase,
-    updateAppSettingsInAppManagerUseCase,
-    updateAppsOrderInAppManagerUseCase,
-    closeAppManagerUseCase,
     openAppManagerUseCase,
 
     initAppMenuUseCase,
@@ -831,10 +790,7 @@ function createUI(stateHooks: ReturnType<typeof createUiHooks>, useCases: Awaite
     useWorktableViewModel
   });
 
-  const useProjectManagerViewModel = createProjectManagerViewModelHook(deps);
-  const ProjectManager = createProjectManagerComponent({
-    useProjectManagerViewModel
-  })
+  const ProjectManager = createProjectManagerComponent(deps);
 
   const useApplicationSettingsViewModel = createApplicationSettingsViewModelHook(deps);
   const ApplicationSettings = createApplicationSettingsComponent({
@@ -844,10 +800,7 @@ function createUI(stateHooks: ReturnType<typeof createUiHooks>, useCases: Awaite
   const useAboutViewModel = createAboutViewModelHook(deps);
   const About = createAboutComponent({ useAboutViewModel });
 
-  const useAppManagerViewModel = createAppManagerViewModelHook(deps);
-  const AppManager = createAppManagerComponent({
-    useAppManagerViewModel
-  })
+  const AppManager = createAppManagerComponent(deps);
   const useAppViewModel = createAppViewModelHook({
     ...deps,
     WidgetSettings,

@@ -3,9 +3,9 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { WidgetApiCommonFactory, WidgetApiModuleFactories, WidgetApiModuleName, createWidgetApiFactory } from '@/base/widgetApi'
+import { WidgetApiCommonFactory, WidgetApiModuleFactories, WidgetApiModuleName, WidgetApiTarget, createWidgetApiFactory } from '@/base/widgetApi'
 
-const testId = 'TEST-ID';
+const target = { widgetId: 'TEST-ID' } as WidgetApiTarget;
 
 function callCreateWidgetApiFactory({
   commonFactory,
@@ -24,35 +24,12 @@ describe('WidgetApi', () => {
   describe('widgetApiFactory()', () => {
     it('should call commonFactory with right args', () => {
       const commonFactory = jest.fn();
-      const updateActionBarHandler = () => undefined;
-      const setContextMenuFactoryHandler = () => undefined;
-      const exposeApiHandler = () => undefined;
-      const setDynamicTitleHandler = () => undefined;
-      const logActivityHandler = () => undefined;
-      const setHeaderTabsHandler = () => undefined;
       const widgetApiFactory = callCreateWidgetApiFactory({ commonFactory });
 
-      widgetApiFactory(
-        testId,
-        updateActionBarHandler,
-        setContextMenuFactoryHandler,
-        exposeApiHandler,
-        setDynamicTitleHandler,
-        logActivityHandler,
-        setHeaderTabsHandler,
-        []
-      );
+      widgetApiFactory(target, []);
 
       expect(commonFactory).toHaveBeenCalledTimes(1);
-      expect(commonFactory).toHaveBeenCalledWith(
-        testId,
-        updateActionBarHandler,
-        setContextMenuFactoryHandler,
-        exposeApiHandler,
-        setDynamicTitleHandler,
-        logActivityHandler,
-        setHeaderTabsHandler
-      );
+      expect(commonFactory).toHaveBeenCalledWith(target);
     })
     it('should put props returned by commonFactory into WidgetApi', () => {
       const testProps = {
@@ -61,19 +38,19 @@ describe('WidgetApi', () => {
       };
       const widgetApiFactory = callCreateWidgetApiFactory({ commonFactory: () => testProps });
 
-      const gotRes = widgetApiFactory('', () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, []);
+      const gotRes = widgetApiFactory(target, []);
 
       expect(gotRes).toMatchObject(testProps);
     })
-    it('should call moduleFactories with widgetId', () => {
+    it('should call moduleFactories with the target', () => {
       const moduleFactory = jest.fn();
       const moduleName: WidgetApiModuleName = 'clipboard';
       const widgetApiFactory = callCreateWidgetApiFactory({ moduleFactories: { [moduleName]: moduleFactory } });
 
-      widgetApiFactory(testId, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, [moduleName]);
+      widgetApiFactory(target, [moduleName]);
 
       expect(moduleFactory).toHaveBeenCalledTimes(1);
-      expect(moduleFactory).toHaveBeenCalledWith(testId);
+      expect(moduleFactory).toHaveBeenCalledWith(target);
     })
     it('should put module objects returned by moduleFactories into WidgetApi', () => {
       const testProps = {
@@ -83,7 +60,7 @@ describe('WidgetApi', () => {
       const moduleName: WidgetApiModuleName = 'clipboard';
       const widgetApiFactory = callCreateWidgetApiFactory({ moduleFactories: { [moduleName]: () => testProps } });
 
-      const gotRes = widgetApiFactory('', () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, [moduleName]);
+      const gotRes = widgetApiFactory(target, [moduleName]);
 
       expect(gotRes).toMatchObject({
         [moduleName]: testProps
@@ -113,7 +90,7 @@ describe('WidgetApi', () => {
         }
       });
 
-      const gotRes = widgetApiFactory('', () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, [moduleName2, moduleName3]);
+      const gotRes = widgetApiFactory(target, [moduleName2, moduleName3]);
 
       expect(gotRes).toMatchObject({
         [moduleName2]: testProps2,

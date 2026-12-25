@@ -19,10 +19,10 @@ export function createOpenAppManagerUseCase({
     const { appIds } = state.ui.apps;
 
     state = modalScreensStateActions.openModalScreen(state, 'appManager', {
-      apps,
-      deleteAppIds: {},
-      appIds,
-      currentAppId: '',
+      items: apps,
+      deleteIds: {},
+      ids: appIds,
+      currentId: '',
     });
     appStore.set(state);
   }

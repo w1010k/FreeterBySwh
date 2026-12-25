@@ -5,6 +5,7 @@
 
 import { ContextMenuEvent, ReactComponent, SvgIcon, WidgetReactComponentProps, arrDown14Svg, arrUp14Svg, close14Svg, releaseInertFocus } from '@/widgets/appModules';
 import { Settings } from './settings';
+import { useStoredValue } from '@/widgets/storedValue';
 import styles from './widget.module.scss';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { createActionBarItems } from '@/widgets/webpage/actionBar';
@@ -14,53 +15,11 @@ import { ContextMenuEvent as ElectronContextMenuEvent } from 'electron';
 import { createPartition } from '@/widgets/webpage/partition';
 import { canGoHome, goHome, reload, setAudioMuted, zoomReset, zoomStepIn, zoomStepOut } from '@/widgets/webpage/actions';
 import { WebpageExposedApi } from '@/widgets/interfaces';
-import { WEBPAGE_ZOOM_EVENT, WebpageZoomEventDetail } from '@/widgets/webpage/zoomEvents';
-import { describeBlockedWindow, WEBPAGE_WINDOW_BLOCKED_EVENT, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
-import { WEBPAGE_FIND_EVENT, WebpageFindEventDetail } from '@/widgets/webpage/findEvents';
-import { WEBPAGE_GO_HOME_EVENT, WebpageGoHomeEventDetail } from '@/widgets/webpage/homeEvents';
+import { describeBlockedWindow, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
 import { volumeOffSvg, volumeOnSvg } from '@/widgets/webpage/icons';
-import { TRANSLATE_MUTATION_MARKER, translateApplyJs, translateCollectJs, translateLogCaptureJs, translateRestoreJs } from '@/widgets/webpage/translate';
-
-const translateMaxRounds = 20;
-
-function translateScope(url: string): string {
-  try {
-    const { origin } = new URL(url);
-    return origin === 'null' ? url : origin;
-  } catch {
-    return url;
-  }
-}
-
-const ZOOM_WHEEL_MARKER = '__FREETER_WEBPAGE_ZOOM_WHEEL__';
-const zoomWheelInjectionJs = `
-(function() {
-  if (window.__freeterWebpageZoomHooked) { return; }
-  window.__freeterWebpageZoomHooked = true;
-  window.addEventListener('wheel', function(e) {
-    if (!e.ctrlKey && !e.metaKey) { return; }
-    e.preventDefault();
-    console.log('${ZOOM_WHEEL_MARKER}', e.deltaY);
-  }, { passive: false, capture: true });
-})();
-`;
-
-export const NOTIFICATION_CLICK_MARKER =
-  `__FREETER_WEBPAGE_NOTIFICATION_CLICK_${Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(36)).join('')}__`;
-const notificationClickInjectionJs = `
-(function() {
-  if (window.__freeterWebpageNotificationHooked || typeof window.Notification !== 'function') { return; }
-  window.__freeterWebpageNotificationHooked = true;
-  var Orig = window.Notification;
-  var log = console.log.bind(console);
-  window.Notification = class Notification extends Orig {
-    constructor(...args) {
-      super(...args);
-      this.addEventListener('click', function() { log('${NOTIFICATION_CLICK_MARKER}'); });
-    }
-  };
-})();
-`;
+import { injectGuestScripts, useGuestPage } from '@/widgets/webpage/guestPage';
+import { createPageCss } from '@/widgets/webpage/pageCss';
+import { usePageTranslation } from '@/widgets/webpage/pageTranslation';
 
 interface WebviewProps extends WidgetReactComponentProps<Settings> {
   /**
@@ -85,7 +44,7 @@ interface WebviewProps extends WidgetReactComponentProps<Settings> {
    * Multi-tab mode: the parent's tab selector and this tab's index, used to
    * make this tab the active one when the user clicks a notification raised
    * by its page. Passed as a stable function plus an index (not a per-tab
-   * closure) so the console-message effect doesn't re-run on every render.
+   * closure).
    */
   onSelectTab?: (tabIdx: number) => void;
   tabIdx?: number;
@@ -129,7 +88,7 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
   const [loadError, setLoadError] = useState<string | null>(null);
   const [webviewIsReady, setWebviewIsReady] = useState(false);
   const [autoReloadStopped, setAutoReloadStopped] = useState(false);
-  const [cssInDom, setCssInDom] = useState<[string, string]|null>(null);
+  const [pageCss] = useState(createPageCss);
   const [audioMuted, setAudioMutedState] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [blockedWindow, setBlockedWindow] = useState<WebpageWindowBlockedEventDetail | null>(null);
@@ -196,100 +155,8 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     }
   }, [findOpen])
 
-  const [translated, setTranslated] = useState(false);
-  const translatedRef = useRef(false);
-  const translateOriginRef = useRef('');
-  const [translateStatus, setTranslateStatus] = useState<'idle' | 'busy' | 'failed'>('idle');
-  const translateRunRef = useRef({ busy: false, again: false, showStatus: false });
-  const runTranslate = useCallback(async (showStatus: boolean) => {
-    const run = translateRunRef.current;
-    if (showStatus) {
-      run.showStatus = true;
-      setTranslateStatus('busy');
-    }
-    if (run.busy) {
-      run.again = true;
-      return;
-    }
-    run.busy = true;
-    const rounds = async () => {
-      for (let round = 0; round < translateMaxRounds && translatedRef.current; round++) {
-        const el = webviewRef.current;
-        if (!el) {
-          return false;
-        }
-        const texts: unknown = await el.executeJavaScript(translateCollectJs);
-        if (!Array.isArray(texts) || texts.length === 0 || !translatedRef.current
-          || translateScope(el.getURL()) !== translateOriginRef.current) {
-          return false;
-        }
-        let out: string[];
-        try {
-          out = await widgetApi.translate.translateTexts(texts as string[]);
-        } catch {
-          return translatedRef.current;
-        }
-        if (!translatedRef.current) {
-          return false;
-        }
-        await el.executeJavaScript(translateApplyJs(out));
-      }
-      return false;
-    };
-    let failed = false;
-    try {
-      do {
-        run.again = false;
-        try {
-          failed = await rounds();
-        } catch {
-          let loading = false;
-          try {
-            loading = webviewRef.current?.isLoading() ?? false;
-          } catch {
-            loading = true;
-          }
-          failed = !loading && translatedRef.current;
-        }
-      } while (run.again && !failed && translatedRef.current);
-    } finally {
-      run.busy = false;
-    }
-    const shown = run.showStatus;
-    run.showStatus = false;
-    if (failed) {
-      translatedRef.current = false;
-      setTranslated(false);
-      setTranslateStatus('failed');
-      webviewRef.current?.executeJavaScript(translateRestoreJs).catch(() => undefined);
-    } else if (shown) {
-      setTranslateStatus('idle');
-    }
-  }, [widgetApi]);
-  const toggleTranslate = useCallback(() => {
-    const el = webviewRef.current;
-    if (!el) {
-      return;
-    }
-    if (translatedRef.current) {
-      translatedRef.current = false;
-      setTranslated(false);
-      setTranslateStatus('idle');
-      el.executeJavaScript(translateRestoreJs).catch(() => undefined);
-    } else {
-      translatedRef.current = true;
-      translateOriginRef.current = translateScope(el.getURL());
-      setTranslated(true);
-      void runTranslate(true);
-    }
-  }, [runTranslate]);
-  useEffect(() => {
-    if (translateStatus !== 'failed') {
-      return undefined;
-    }
-    const t = setTimeout(() => setTranslateStatus('idle'), 4000);
-    return () => clearTimeout(t);
-  }, [translateStatus]);
+  const translation = usePageTranslation(webviewRef, widgetApi.translate.translateTexts);
+  const { on: translated, status: translateStatus, toggle: toggleTranslate } = translation;
 
   const refreshActions = useCallback(
     () => updateActionBar(
@@ -312,31 +179,6 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     [autoReload, autoReloadStopped, updateActionBar, url, webviewIsReady, widgetApi, audioMuted, toggleMute, openFind, customActions,
       translated, toggleTranslate, actionBar]
   );
-
-  const injectCSSInDOM = useCallback(
-    async (css: string, force: boolean) => {
-      if(webviewIsReady) {
-        if (!force && cssInDom && cssInDom[1] === css) {
-          return;
-        }
-        const webviewEl = webviewRef.current;
-        if (!webviewEl) {
-          return;
-        }
-        const removeCss = cssInDom && cssInDom[0];
-        if(css.trim()!=='') {
-          const k = await webviewEl.insertCSS(css);
-          setCssInDom([k, css]);
-        } else {
-          setCssInDom(null);
-        }
-        if(removeCss) {
-          webviewEl.removeInsertedCSS(removeCss);
-        }
-      }
-    },
-    [cssInDom, webviewIsReady]
-  )
 
   useEffect(() => {
     setContextMenuFactory(
@@ -440,147 +282,73 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
   }, [setDynamicTitle, onTabInfo]);
 
   useEffect(() => {
-    injectCSSInDOM(injectedCSS, false);
-  }, [injectedCSS, injectCSSInDOM]);
+    if (webviewIsReady && webviewRef.current) {
+      pageCss.set(webviewRef.current, injectedCSS);
+    }
+  }, [injectedCSS, pageCss, webviewIsReady]);
 
-  useEffect(() => {
+  useEffect(() => refreshActions(), [refreshActions]);
+
+  const handleDomReady = useEffectEvent((webviewEl: Electron.WebviewTag) => {
+    setWebviewIsReady(true);
     refreshActions();
-
-    const webviewEl = webviewRef.current;
-
-    if (!webviewEl) {
-      return undefined;
+    pageCss.pageReady(webviewEl, injectedCSS);
+    if (injectedJS) {
+      webviewEl.executeJavaScript(injectedJS).catch(() => undefined);
     }
-
-    const handleDomReady = () => {
-      setWebviewIsReady(true);
-      refreshActions();
-      injectCSSInDOM(injectedCSS, true);
-      if (injectedJS) {
-        webviewEl.executeJavaScript(injectedJS).catch(() => undefined);
-      }
-      webviewEl.executeJavaScript(zoomWheelInjectionJs).catch(() => undefined);
-      webviewEl.executeJavaScript(notificationClickInjectionJs).catch(() => undefined);
-      webviewEl.executeJavaScript(translateLogCaptureJs).catch(() => undefined);
-      if (translatedRef.current) {
-        if (translateScope(webviewEl.getURL()) === translateOriginRef.current) {
-          void runTranslate(true);
-        } else {
-          translatedRef.current = false;
-          setTranslated(false);
-          setTranslateStatus('idle');
-        }
-      }
-    }
-    const handleDidFinishLoad = () => {
-      refreshActions();
-    }
-    const handleDidNavigate = () => {
-      refreshActions();
+    injectGuestScripts(webviewEl);
+    translation.pageReady();
+  });
+  const handlePageMoved = useEffectEvent((e: Event) => {
+    refreshActions();
+    if (e.type === 'did-navigate') {
       setBlockedWindow(null);
     }
-    const handleDidFrameNavigate = () => {
-      refreshActions();
-    }
-    const handleDidNavigateInPage = () => {
-      refreshActions();
-    }
-    const handleConsoleMessage = (e: Electron.ConsoleMessageEvent) => {
-      if (e.message && e.message.startsWith(TRANSLATE_MUTATION_MARKER)) {
-        if (translatedRef.current) {
-          void runTranslate(false);
-        }
-        return;
-      }
-      if (e.message && e.message.startsWith(NOTIFICATION_CLICK_MARKER)) {
-        revealWidget();
-        if (onSelectTab && tabIdx !== undefined) {
-          onSelectTab(tabIdx);
-        }
-        return;
-      }
-      if (!e.message || !e.message.startsWith(ZOOM_WHEEL_MARKER)) {
-        return;
-      }
-      const rest = e.message.slice(ZOOM_WHEEL_MARKER.length).trim();
-      const deltaY = Number(rest);
-      if (!Number.isFinite(deltaY) || deltaY === 0) {
-        return;
-      }
-      if (deltaY < 0) {
-        zoomStepIn(webviewEl);
-      } else {
-        zoomStepOut(webviewEl);
-      }
-    }
-
-    webviewEl.addEventListener('dom-ready', handleDomReady);
-    webviewEl.addEventListener('did-navigate', handleDidNavigate);
-    webviewEl.addEventListener('did-frame-navigate', handleDidFrameNavigate);
-    webviewEl.addEventListener('did-navigate-in-page', handleDidNavigateInPage);
-    webviewEl.addEventListener('did-finish-load', handleDidFinishLoad);
-    webviewEl.addEventListener('console-message', handleConsoleMessage);
-
-    return () => {
-      webviewEl.removeEventListener('dom-ready', handleDomReady);
-      webviewEl.removeEventListener('did-navigate', handleDidNavigate);
-      webviewEl.removeEventListener('did-frame-navigate', handleDidFrameNavigate);
-      webviewEl.removeEventListener('did-navigate-in-page', handleDidNavigateInPage);
-      webviewEl.removeEventListener('did-finish-load', handleDidFinishLoad);
-      webviewEl.removeEventListener('console-message', handleConsoleMessage);
-          };
-  }, [injectCSSInDOM, injectedCSS, injectedJS, refreshActions, revealWidget, onSelectTab, tabIdx, runTranslate]);
-
+  });
   useEffect(() => {
-    if (!webviewIsReady) {
-      return undefined;
-    }
     const webviewEl = webviewRef.current;
     if (!webviewEl) {
       return undefined;
     }
-    let myId: number | null = null;
-    try {
-      myId = webviewEl.getWebContentsId();
-    } catch {
-      return undefined;
-    }
-    const onZoom = (e: Event) => {
-      const detail = (e as CustomEvent<WebpageZoomEventDetail>).detail;
-      if (!detail || detail.webContentsId !== myId) {
-        return;
-      }
-      if (detail.direction === 'in') {
-        zoomStepIn(webviewEl);
-      } else if (detail.direction === 'out') {
-        zoomStepOut(webviewEl);
-      } else {
-        zoomReset(webviewEl);
-      }
+    const onDomReady = () => handleDomReady(webviewEl);
+    const onPageMoved = (e: Event) => handlePageMoved(e);
+    const moveEvents = ['did-navigate', 'did-frame-navigate', 'did-navigate-in-page', 'did-finish-load'];
+    webviewEl.addEventListener('dom-ready', onDomReady);
+    moveEvents.forEach(type => webviewEl.addEventListener(type, onPageMoved));
+    return () => {
+      webviewEl.removeEventListener('dom-ready', onDomReady);
+      moveEvents.forEach(type => webviewEl.removeEventListener(type, onPageMoved));
     };
-    window.addEventListener(WEBPAGE_ZOOM_EVENT, onZoom);
-    return () => window.removeEventListener(WEBPAGE_ZOOM_EVENT, onZoom);
-  }, [webviewIsReady]);
+  }, []);
 
-  useEffect(() => {
-    if (!webviewIsReady) {
-      return undefined;
-    }
-    let myId: number | null = null;
-    try {
-      myId = webviewRef.current?.getWebContentsId() ?? null;
-    } catch {
-      return undefined;
-    }
-    const onBlocked = (e: Event) => {
-      const detail = (e as CustomEvent<WebpageWindowBlockedEventDetail>).detail;
-      if (detail && detail.webContentsId === myId && Date.now() >= blockedQuietUntilRef.current) {
+  useGuestPage(webviewRef, webviewIsReady, {
+    onZoom: direction => {
+      const webviewEl = webviewRef.current;
+      if (webviewEl) {
+        (direction === 'in' ? zoomStepIn : direction === 'out' ? zoomStepOut : zoomReset)(webviewEl);
+      }
+    },
+    onGoHome: () => {
+      const webviewEl = webviewRef.current;
+      if (webviewEl && canGoHome(webviewEl, url)) {
+        goHome(webviewEl, url);
+      }
+    },
+    onFind: openFind,
+    onWindowBlocked: detail => {
+      if (Date.now() >= blockedQuietUntilRef.current) {
         setBlockedWindow(prev => prev ?? detail);
       }
-    };
-    window.addEventListener(WEBPAGE_WINDOW_BLOCKED_EVENT, onBlocked);
-    return () => window.removeEventListener(WEBPAGE_WINDOW_BLOCKED_EVENT, onBlocked);
-  }, [webviewIsReady]);
+    },
+    onNotificationClick: () => {
+      revealWidget();
+      if (onSelectTab && tabIdx !== undefined) {
+        onSelectTab(tabIdx);
+      }
+    },
+    onTextChange: () => translation.textChanged(),
+  });
+
   useEffect(() => {
     if (!blockedWindow) {
       return undefined;
@@ -593,53 +361,6 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     setBlockedWindow(null);
   }, []);
   const blockedNotice = blockedWindow ? describeBlockedWindow(blockedWindow) : null;
-
-  useEffect(() => {
-    if (!webviewIsReady) {
-      return undefined;
-    }
-    const webviewEl = webviewRef.current;
-    if (!webviewEl) {
-      return undefined;
-    }
-    let myId: number | null = null;
-    try {
-      myId = webviewEl.getWebContentsId();
-    } catch {
-      return undefined;
-    }
-    const onGoHome = (e: Event) => {
-      const detail = (e as CustomEvent<WebpageGoHomeEventDetail>).detail;
-      if (!detail || detail.webContentsId !== myId) {
-        return;
-      }
-      if (canGoHome(webviewEl, url)) {
-        goHome(webviewEl, url);
-      }
-    };
-    window.addEventListener(WEBPAGE_GO_HOME_EVENT, onGoHome);
-    return () => window.removeEventListener(WEBPAGE_GO_HOME_EVENT, onGoHome);
-  }, [webviewIsReady, url]);
-
-  useEffect(() => {
-    if (!webviewIsReady) {
-      return undefined;
-    }
-    let myId: number | null = null;
-    try {
-      myId = webviewRef.current?.getWebContentsId() ?? null;
-    } catch {
-      return undefined;
-    }
-    const onFindKey = (e: Event) => {
-      const detail = (e as CustomEvent<WebpageFindEventDetail>).detail;
-      if (detail && detail.webContentsId === myId) {
-        openFind();
-      }
-    };
-    window.addEventListener(WEBPAGE_FIND_EVENT, onFindKey);
-    return () => window.removeEventListener(WEBPAGE_FIND_EVENT, onFindKey);
-  }, [webviewIsReady, openFind]);
 
   useEffect(() => {
     const webviewEl = webviewRef.current;
@@ -818,31 +539,19 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   }
   const [requireRestart, setRequireRestart] = useState(1);
   const doRestart = useCallback(() => setRequireRestart(n => n + 1), [])
-  const [activeTab, setActiveTab] = useState(0);
+  const {dataStorage} = widgetApi;
+  const { value: activeTab, setValue: selectTab } = useStoredValue<number>({
+    dataStorage,
+    storageKey: activeTabDataKey,
+    isPreview: !!props.env.isPreview,
+    initial: 0,
+    parse: v => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0),
+    replaceUnread: true,
+    enabled: multiTab,
+  });
   const active = Math.min(activeTab, Math.max(entries.length - 1, 0));
   useEffect(() => releaseInertFocus(), [active]);
   const [tabInfos, setTabInfos] = useState<Record<string, Partial<TabInfo>>>({});
-
-  const {dataStorage} = widgetApi;
-  const userPickedTabRef = useRef(false);
-  const restoreTriedRef = useRef(false);
-  useEffect(() => {
-    if (!multiTab || restoreTriedRef.current) {
-      return;
-    }
-    restoreTriedRef.current = true;
-    (async () => {
-      const v = await dataStorage.getJson(activeTabDataKey);
-      if (typeof v === 'number' && Number.isInteger(v) && v > 0 && !userPickedTabRef.current) {
-        setActiveTab(v);
-      }
-    })().catch(() => undefined);
-  }, [multiTab, dataStorage]);
-  const selectTab = useCallback((i: number) => {
-    userPickedTabRef.current = true;
-    setActiveTab(i);
-    dataStorage.setJson(activeTabDataKey, i);
-  }, [dataStorage]);
 
   const activeApi = useMemo(() => ({...widgetApi, setDynamicTitle: noopApiFn}), [widgetApi]);
   const inactiveApi = useMemo(() => ({

@@ -4,6 +4,7 @@
  */
 
 import { stopOnWidgetCloneError } from '@/application/useCases/widget/subs/cloneWidget';
+import { DataStorageManagerRenderer } from '@/application/interfaces/dataStorage';
 import { AppStore } from '@/application/interfaces/store';
 import { DeactivateWorkflowUseCase } from '@/application/useCases/memSaver/deactivateWorkflow';
 import { deactivateWorkflowSubCase } from '@/application/useCases/memSaver/subs/deactivateWorkflow';
@@ -21,6 +22,8 @@ import { EntityIdList, findIdIndexOnList } from '@/base/entityList';
 import { Project } from '@/base/project';
 import { entityStateActions, modalScreensStateActions } from '@/base/state/actions';
 import { AppState } from '@/base/state/app';
+import { ProjectManagerState } from '@/base/state/ui';
+import { Widget } from '@/base/widget';
 import { generateWorkflowName } from '@/base/workflow';
 
 function withLiveWorkflows(draftProjects: EntityCollection<Project>, liveProjects: EntityCollection<Project>): EntityCollection<Project> {
@@ -63,19 +66,27 @@ type Deps = {
   cloneWorkflowSubCase: CloneWorkflowSubCase;
   createWorkflowSubCase: CreateWorkflowSubCase;
   deactivateWorkflowUseCase: DeactivateWorkflowUseCase;
+  widgetDataStorageManager: DataStorageManagerRenderer;
 }
 export function createSaveChangesInProjectManagerUseCase({
   appStore,
   cloneWorkflowSubCase,
   createWorkflowSubCase,
   deactivateWorkflowUseCase,
+  widgetDataStorageManager,
 }: Deps) {
-  let saving = false;
-  const save = async () => {
+  let savingDraft: ProjectManagerState | null = null;
+  const getDraft = () => appStore.get().ui.modalScreens.data.projectManager;
+  const clearCopiedData = (before: EntityCollection<Widget>, after: EntityCollection<Widget>) => Promise.allSettled(
+    Object.keys(after).filter(id => !(id in before)).map(async id => (await widgetDataStorageManager.getObject(id)).clear())
+  );
+  const save = async (draft: ProjectManagerState) => {
     const stateBeforeCopy = appStore.get();
     let state = stateBeforeCopy;
     const prevProjects = state.entities.projects;
-    const { deleteProjectIds, projectIds, projects: draftProjects, duplicateProjectIds } = state.ui.modalScreens.data.projectManager;
+    const {
+      deleteIds: deleteProjectIds, ids: projectIds, items: draftProjects, duplicateIds: duplicateProjectIds
+    } = draft;
 
     if (draftProjects !== null && projectIds !== null && deleteProjectIds !== null && duplicateProjectIds !== null) {
       state = {
@@ -148,6 +159,10 @@ export function createSaveChangesInProjectManagerUseCase({
         }
       }
 
+      if (getDraft() !== draft) {
+        await clearCopiedData(stateBeforeCopy.entities.widgets, state.entities.widgets);
+        return;
+      }
       state = applySavedDraft(appStore.get(), stateBeforeCopy, state, projectIds);
 
       const projectIdsToDel = Object.entries(deleteProjectIds).filter(item => item[1]).map(item => item[0]);
@@ -203,14 +218,17 @@ export function createSaveChangesInProjectManagerUseCase({
     }
   }
   const useCase = async () => {
-    if (saving) {
+    const draft = getDraft();
+    if (savingDraft === draft) {
       return;
     }
-    saving = true;
+    savingDraft = draft;
     try {
-      await save();
+      await save(draft);
     } finally {
-      saving = false;
+      if (savingDraft === draft) {
+        savingDraft = null;
+      }
     }
   }
 

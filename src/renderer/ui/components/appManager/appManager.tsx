@@ -3,82 +3,36 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { AppManagerViewModelHook } from '@/ui/components/appManager/appManagerViewModel';
-import clsx from 'clsx';
-import styles from './appManager.module.scss';
-import settingsScreenStyles from '@/ui/components/basic/settingsScreen/settingsScreen.module.scss'
-import { SettingsScreen } from '@/ui/components/basic/settingsScreen/settingsScreen';
+import { AppDraftUseCases } from '@/application/useCases/appManager/appDraft';
+import { SaveChangesInAppManagerUseCase } from '@/application/useCases/appManager/saveChangesInAppManager';
+import { ShowOpenFileDialogUseCase } from '@/application/useCases/dialog/showOpenFileDialog';
 import { AppManagerSettings } from '@/ui/components/appManager/appManagerSettings';
-import { AppManagerList } from '@/ui/components/appManager/appManagerList';
+import { createListManagerViewModelHook, ListManager } from '@/ui/components/listManager';
+import { UseAppState } from '@/ui/hooks/appState';
 import { memo } from 'react';
 
 type Deps = {
-  useAppManagerViewModel: AppManagerViewModelHook;
+  useAppState: UseAppState;
+  appDraftUseCases: AppDraftUseCases;
+  saveChangesInAppManagerUseCase: SaveChangesInAppManagerUseCase;
+  showOpenFileDialogUseCase: ShowOpenFileDialogUseCase;
 }
 
-export function createAppManagerComponent({
-  useAppManagerViewModel,
-}: Deps) {
+export function createAppManagerComponent({ useAppState, appDraftUseCases, saveChangesInAppManagerUseCase, showOpenFileDialogUseCase }: Deps) {
+  const useAppManagerViewModel = createListManagerViewModelHook({
+    useAppState,
+    getDraft: state => state.ui.modalScreens.data.appManager,
+    draftUseCases: appDraftUseCases,
+    saveChangesUseCase: saveChangesInAppManagerUseCase,
+  });
+
   function AppManager() {
-
-    const {
-      renderAppManager,
-      currentAppSettings,
-      draggingOverAppId,
-      updateSettings,
-      onOkClick,
-      onCancelClick,
-      onListItemClick,
-      onListItemDragEnd,
-      onListItemDragEnter,
-      onListItemDragLeave,
-      onListItemDragOver,
-      onListItemDragStart,
-      onListItemDrop,
-      onAddAppClick,
-      currentAppId,
-      deleteAppIds,
-      appList,
-      appAddedTrigger,
-      deleteAppAction,
-      duplicateAppAction,
-      moveAppAction,
-      showOpenFileDialogUseCase,
-    } = useAppManagerViewModel();
-
-    if (renderAppManager) {
-      return (<SettingsScreen title='Apps' onOkClick={onOkClick} onCancelClick={onCancelClick}>
-        <div className={styles['app-list']}>
-          <AppManagerList
-            currentAppId={currentAppId}
-            draggingOverAppId={draggingOverAppId}
-            onAddAppClick={onAddAppClick}
-            onListItemClick={onListItemClick}
-            onListItemDragEnd={onListItemDragEnd}
-            onListItemDragEnter={onListItemDragEnter}
-            onListItemDragLeave={onListItemDragLeave}
-            onListItemDragOver={onListItemDragOver}
-            onListItemDragStart={onListItemDragStart}
-            onListItemDrop={onListItemDrop}
-            appList={appList}
-            deleteAppAction={deleteAppAction}
-            deleteAppIds={deleteAppIds}
-            duplicateAppAction={duplicateAppAction}
-            moveAppAction={moveAppAction}
-          ></AppManagerList>
-        </div>
-        <div className={clsx(settingsScreenStyles['settings-screen-panel'], styles['settings-editor'])}>
-          <AppManagerSettings
-            settings={currentAppSettings}
-            updateSettings={updateSettings}
-            appAddedTrigger={appAddedTrigger}
-            showOpenFileDialogUseCase={showOpenFileDialogUseCase}
-          ></AppManagerSettings>
-        </div>
-      </SettingsScreen>)
-    } else {
-      return null;
-    }
+    return <ListManager
+      viewModel={useAppManagerViewModel()}
+      itemLabel='App'
+      title='Apps'
+      renderSettings={props => <AppManagerSettings {...props} showOpenFileDialogUseCase={showOpenFileDialogUseCase} />}
+    />
   }
 
   return memo(AppManager);

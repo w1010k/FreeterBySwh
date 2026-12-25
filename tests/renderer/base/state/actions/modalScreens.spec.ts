@@ -19,7 +19,7 @@ import { fixtureWorkflowSettings } from '@tests/base/state/fixtures/workflowSett
 describe('updateModalScreen', () => {
   it.each<{ [I in ModalScreenId]: [I, ModalScreenData<I>, Partial<ModalScreenData<I>>] }[ModalScreenId]>([
     ['applicationSettings', fixtureApplicationSettings({ appConfig: fixtureAppConfig() }), { appConfig: fixtureAppConfig({ mainHotkey: 'newval' }) }],
-    ['projectManager', fixtureProjectManager(), { currentProjectId: 'newval' }],
+    ['projectManager', fixtureProjectManager(), { currentId: 'newval' }],
     ['widgetSettings', fixtureWidgetSettings(), { widgetInEnv: { env: fixtureWidgetEnvAreaShelf(), widget: fixtureWidgetB() } }],
     ['workflowSettings', fixtureWorkflowSettings(), { workflow: fixtureWorkflowB() }]
   ])(
@@ -136,7 +136,7 @@ describe('openModalScreen', () => {
 describe('closeModalScreen', () => {
   it.each<{ [I in ModalScreenId]: [I, ModalScreenData<I>, ModalScreenData<I>] }[ModalScreenId]>([
     ['applicationSettings', fixtureApplicationSettings({ appConfig: fixtureAppConfig() }), fixtureApplicationSettings({ appConfig: null })],
-    ['projectManager', fixtureProjectManager({ currentProjectId: 'someval', deleteProjectIds: {}, projectIds: [], projects: {} }), fixtureProjectManager({ currentProjectId: '', deleteProjectIds: null, projectIds: null, projects: null })],
+    ['projectManager', fixtureProjectManager({ currentId: 'someval', deleteIds: {}, ids: [], items: {} }), fixtureProjectManager({ currentId: '', deleteIds: null, ids: null, items: null })],
     ['widgetSettings', fixtureWidgetSettings({ widgetInEnv: { env: fixtureWidgetEnvAreaShelf(), widget: fixtureWidgetB() } }), fixtureWidgetSettings({ widgetInEnv: null })],
     ['workflowSettings', fixtureWorkflowSettings({ workflow: fixtureWorkflowB() }), fixtureWorkflowSettings({ workflow: null })]
   ])(

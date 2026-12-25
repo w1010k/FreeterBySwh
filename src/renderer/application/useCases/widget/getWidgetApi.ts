@@ -10,7 +10,7 @@ import { FsProvider } from '@/application/interfaces/fsProvider';
 import { IconProvider } from '@/application/interfaces/iconProvider';
 import { DataStorageRenderer } from '@/application/interfaces/dataStorage';
 import { EntityId } from '@/base/entity';
-import { WidgetApiExposeApiHandler, WidgetApiLogActivityHandler, WidgetApiModuleName, WidgetApiSetContextMenuFactoryHandler, WidgetApiSetDynamicTitleHandler, WidgetApiSetHeaderTabsHandler, WidgetApiUpdateActionBarHandler, createWidgetApiFactory } from '@/base/widgetApi';
+import { WidgetApiHandlers, WidgetApiModuleName, WidgetApiTarget, createWidgetApiFactory } from '@/base/widgetApi';
 import { ObjectManager } from '@common/base/objectManager';
 import { TerminalProvider } from '@/application/interfaces/terminalProvider';
 import { SystemStatsProvider } from '@/application/interfaces/systemStatsProvider';
@@ -18,8 +18,7 @@ import { TranslateProvider } from '@/application/interfaces/translateProvider';
 import { PtyProvider } from '@/application/interfaces/ptyProvider';
 import { GetWidgetsInCurrentWorkflowUseCase } from '@/application/useCases/widget/widgetApiWidgets/getWidgetsInCurrentWorkflow';
 import { AppStore } from '@/application/interfaces/store';
-import { resolveWidgetSharedKeyId } from '@/base/widget';
-import { sharedStorageId } from '@common/base/sharedStorageId';
+import { locateWidgetData } from '@/base/widgetDataLocation';
 import { AppState } from '@/base/state/app';
 import { SwitchProjectUseCase } from '@/application/useCases/projectSwitcher/switchProject';
 import { SwitchWorkflowUseCase } from '@/application/useCases/workflowSwitcher/switchWorkflow';
@@ -27,8 +26,15 @@ import { ShowBrowserWindowUseCase } from '@/application/useCases/browserWindow/s
 import { DialogProvider } from '@/application/interfaces/dialogProvider';
 import { confirmDialog } from '@/helpers/confirmDialog';
 
-const todoListWidgetType = 'to-do-list';
-const appScope = 'app';
+const noop = () => undefined;
+const previewHandlers: WidgetApiHandlers = {
+  updateActionBar: noop,
+  setHeaderTabs: noop,
+  setContextMenuFactory: noop,
+  exposeApi: noop,
+  setDynamicTitle: noop,
+  logActivity: noop,
+};
 
 /**
  * Find the workflow whose layout holds the widget. Returns `null` if the
@@ -73,7 +79,8 @@ interface Deps {
   showBrowserWindowUseCase: ShowBrowserWindowUseCase;
   dialogProvider: DialogProvider;
 }
-function _createWidgetApiFactory({
+
+export function createGetWidgetApiUseCase({
   appStore,
   clipboardProvider,
   processProvider,
@@ -92,37 +99,12 @@ function _createWidgetApiFactory({
   switchWorkflowUseCase,
   showBrowserWindowUseCase,
   dialogProvider,
-}: Deps, forPreview: boolean) {
-  return createWidgetApiFactory(
-    (
-      widgetId,
-      updateActionBarHandler,
-      setWidgetContextMenuFactoryHandler,
-      exposeApiHandler,
-      setDynamicTitleHandler,
-      logActivityHandler,
-      setHeaderTabsHandler
-    ) => ({
-      updateActionBar: !forPreview ? (actionBarItems) => {
-        updateActionBarHandler(actionBarItems);
-      } : () => undefined,
-      setHeaderTabs: !forPreview ? (tabs) => {
-        setHeaderTabsHandler(tabs);
-      } : () => undefined,
-      setContextMenuFactory: !forPreview ? (factory) => {
-        setWidgetContextMenuFactoryHandler(factory);
-      } : () => undefined,
-      exposeApi: !forPreview ? (api) => {
-        exposeApiHandler(api)
-      } : () => undefined,
-      setDynamicTitle: !forPreview ? (title) => {
-        setDynamicTitleHandler(title);
-      } : () => undefined,
-      logActivity: !forPreview ? (type, payload) => {
-        logActivityHandler(type, payload);
-      } : () => undefined,
-      confirm: !forPreview ? (message, okLabel) => confirmDialog(dialogProvider, message, okLabel) : async () => false,
-      revealWidget: !forPreview ? () => {
+}: Deps) {
+  const widgetApiFactory = createWidgetApiFactory(
+    ({ widgetId, isPreview, handlers }) => ({
+      ...handlers,
+      confirm: !isPreview ? (message, okLabel) => confirmDialog(dialogProvider, message, okLabel) : async () => false,
+      revealWidget: !isPreview ? () => {
         const state = appStore.get();
         const workflowId = findWidgetWorkflowId(state, widgetId);
         const projectId = workflowId && findWorkflowProjectId(state, workflowId);
@@ -131,7 +113,7 @@ function _createWidgetApiFactory({
           switchProjectUseCase(projectId);
         }
         showBrowserWindowUseCase();
-      } : () => undefined,
+      } : noop,
     }),
     {
       clipboard: () => ({
@@ -139,45 +121,21 @@ function _createWidgetApiFactory({
         writeText: (text) => clipboardProvider.writeText(text),
         copyImageAt: (webContentsId, x, y) => clipboardProvider.copyImageAt(webContentsId, x, y)
       }),
-      dataStorage: (widgetId) => {
-        const initState = appStore.get();
-        const todoWorkflowId: EntityId | null | undefined = initState.entities.widgets[widgetId]?.type === todoListWidgetType
-          ? findWidgetWorkflowId(initState, widgetId)
-          : undefined;
-        let todoScope = todoWorkflowId ? findWorkflowProjectId(initState, todoWorkflowId) ?? appScope : appScope;
-        const resolveTodoScope = (state: AppState) => {
-          if (todoWorkflowId === null || todoWorkflowId === undefined) {
-            todoScope = appScope;
-          } else if (state.entities.workflows[todoWorkflowId]) {
-            todoScope = findWorkflowProjectId(state, todoWorkflowId) ?? appScope;
-          }
-          return todoScope;
-        };
+      dataStorage: ({ widgetId, dataScope }) => {
+        const widgetType = appStore.get().entities.widgets[widgetId]?.type;
+        const locate = () => locateWidgetData(appStore.get(), { widgetId, widgetType, scope: dataScope });
         const getStorage = () => {
-          const state = appStore.get();
-          const widget = state.entities.widgets[widgetId];
-          if (!widget) {
-            return todoWorkflowId !== undefined
-              ? sharedDataStorageManager.getObject(sharedStorageId(todoListWidgetType, resolveTodoScope(state)))
-              : widgetDataStorageManager.getObject(widgetId);
-          }
-          const sharedKey = resolveWidgetSharedKeyId(widget);
-          if (sharedKey) {
-            return sharedDataStorageManager.getObject(sharedStorageId(widget.type, sharedKey));
-          }
-          if (widget.type === todoListWidgetType) {
-            return sharedDataStorageManager.getObject(sharedStorageId(todoListWidgetType, resolveTodoScope(state)));
-          }
-          return widgetDataStorageManager.getObject(widgetId);
+          const { store, id } = locate();
+          return (store === 'shared' ? sharedDataStorageManager : widgetDataStorageManager).getObject(id);
         };
         return {
           captureTextWriter: () => {
-            const widget = appStore.get().entities.widgets[widgetId];
-            const sharedKey = widget && resolveWidgetSharedKeyId(widget);
+            const location = locate();
+            const sharedKeyId = location.store === 'shared' ? location.sharedKeyId : undefined;
             const storage = getStorage();
             return async (key, value) => {
               const target = await storage;
-              if (sharedKey && (deletingSharedDataKeys?.has(sharedKey) || !appStore.get().entities.sharedDataKeys[sharedKey])) {
+              if (sharedKeyId && (deletingSharedDataKeys?.has(sharedKeyId) || !appStore.get().entities.sharedDataKeys[sharedKeyId])) {
                 return;
               }
               await target.setText(key, value);
@@ -222,37 +180,10 @@ function _createWidgetApiFactory({
       pty: () => ptyProvider
     }
   )
-}
 
-export function createGetWidgetApiUseCase(deps: Deps) {
-  const widgetApiFactory = _createWidgetApiFactory(deps, false);
-  const widgetApiPreviewFactory = _createWidgetApiFactory(deps, true);
-
-  function getWidgetApiUseCase(
-    widgetId: EntityId,
-    forPreview: boolean,
-    updateActionBarHandler: WidgetApiUpdateActionBarHandler,
-    setContextMenuFactoryHandler: WidgetApiSetContextMenuFactoryHandler,
-    exposeApiHandler: WidgetApiExposeApiHandler,
-    setDynamicTitleHandler: WidgetApiSetDynamicTitleHandler,
-    logActivityHandler: WidgetApiLogActivityHandler,
-    setHeaderTabsHandler: WidgetApiSetHeaderTabsHandler,
-    requiredModules: WidgetApiModuleName[]
-  ) {
-    const factory = forPreview ? widgetApiPreviewFactory : widgetApiFactory;
-    return factory(
-      widgetId,
-      updateActionBarHandler,
-      setContextMenuFactoryHandler,
-      exposeApiHandler,
-      setDynamicTitleHandler,
-      logActivityHandler,
-      setHeaderTabsHandler,
-      requiredModules
-    );
+  return function getWidgetApiUseCase(target: WidgetApiTarget, requiredModules: WidgetApiModuleName[]) {
+    return widgetApiFactory(target.isPreview ? { ...target, handlers: previewHandlers } : target, requiredModules);
   }
-
-  return getWidgetApiUseCase;
 }
 
 export type GetWidgetApiUseCase = ReturnType<typeof createGetWidgetApiUseCase>;

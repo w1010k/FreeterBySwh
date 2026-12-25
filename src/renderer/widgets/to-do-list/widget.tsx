@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { ActionBar, ActionBarItems, ReactComponent, WidgetReactComponentProps, delete14Svg, moveItemInList } from '@/widgets/appModules';
+import { ActionBar, ActionBarItems, ReactComponent, WidgetReactComponentProps, delete14Svg, moveItemInList, widgetDataScope } from '@/widgets/appModules';
 import styles from './widget.module.scss';
 import { Settings } from './settings';
 import { DragEvent, memo, RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,10 +16,6 @@ import { focusItemInput, scrollToItemInput, selectAllInItemInput } from '@/widge
 import { getOrCreateTodoListSaver, getTodoListState, setTodoListState, useTodoListState } from '@/widgets/to-do-list/todoStore';
 
 const dataKey = 'todo';
-
-function scopeForEnv(env: WidgetReactComponentProps<Settings>['env']): string {
-  return env.area === 'workflow' ? env.projectId : 'app';
-}
 
 type ItemDragHandler = (evt: DragEvent<HTMLElement>, itemId: number) => void;
 
@@ -94,7 +90,7 @@ const ToDoItem = memo(function ToDoItem({
 });
 
 function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Settings>) {
-  const scope = scopeForEnv(env);
+  const scope = widgetDataScope(env);
   const addItemTopInputRef = useRef<HTMLInputElement>(null);
   const addItemBottomInputRef = useRef<HTMLInputElement>(null);
   const editItemInputRef = useRef<HTMLInputElement>(null);
@@ -365,7 +361,7 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
 }
 
 function WidgetComp(props: WidgetReactComponentProps<Settings>) {
-  return <ToDoInner key={scopeForEnv(props.env)} {...props} />;
+  return <ToDoInner key={widgetDataScope(props.env)} {...props} />;
 }
 
 export const widgetComp: ReactComponent<WidgetReactComponentProps<Settings>> = {

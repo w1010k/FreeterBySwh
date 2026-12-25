@@ -4,7 +4,7 @@
  */
 
 import { Settings, SettingsSessionPersist, SettingsSessionScope } from '@/widgets/webpage/settings';
-import { NOTIFICATION_CLICK_MARKER } from '@/widgets/webpage/widget'
+import { NOTIFICATION_CLICK_MARKER } from '@/widgets/webpage/guestPage'
 import widgetType from '@/widgets/webpage'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
@@ -687,6 +687,21 @@ describe('Webpage Widget', () => {
 
       act(() => lastHeaderTabs(setHeaderTabs)?.onSelect(0));
       expect(setJson).toHaveBeenCalledWith('activeTab', 0);
+    })
+
+    it('should keep the picked tab and go on saving it when the stored tab cannot be read', async () => {
+      const setHeaderTabs = jest.fn();
+      const setJson = jest.fn();
+      let failRead!: (error: Error) => void;
+      const getJson = jest.fn(() => new Promise((_resolve, reject) => { failRead = reject; }));
+      setupWebpageWidgetSut(fixtureSettings({ url: 'https://a/', tabs: [{ url: 'https://b/', name: '' }, { url: 'https://c/', name: '' }] }), {
+        mockWidgetApi: { setHeaderTabs, dataStorage: { getJson, setJson } }
+      });
+      act(() => lastHeaderTabs(setHeaderTabs)?.onSelect(2));
+      await act(async () => failRead(new Error('EBUSY')));
+      expect(lastHeaderTabs(setHeaderTabs)?.active).toBe(2);
+      act(() => lastHeaderTabs(setHeaderTabs)?.onSelect(1));
+      expect(setJson.mock.calls).toEqual([['activeTab', 2], ['activeTab', 1]]);
     })
     it('should ignore a stored tab index that is not a whole number, so a tab stays visible', async () => {
       const setHeaderTabs = jest.fn();

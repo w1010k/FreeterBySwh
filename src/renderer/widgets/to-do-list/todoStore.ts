@@ -70,10 +70,7 @@ export function useTodoListState(scope: string): {
  * racing each other.
  *
  * Each call passes the caller's own writer, and the debounce keeps the last
- * call's arguments, so the write goes through the widget that queued it. A
- * writer captured once per scope would keep routing through the first
- * widget's storage even after that widget's workflow moved to another
- * project, writing this scope's list into the other project's bucket.
+ * call's arguments, so the write goes through the widget that queued it.
  */
 export function getOrCreateTodoListSaver(scope: string): DebouncedFunc<[ToDoListState, TodoListWriter]> {
   let saver = savers.get(scope);

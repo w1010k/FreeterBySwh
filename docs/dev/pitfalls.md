@@ -400,7 +400,7 @@
 - 출처: `[upstream]`
 - 증상: 위젯, 워크플로우, 프로젝트를 지워도 `freeter-data/widgets/<widgetId>/` 폴더가 디스크에 남는다.
 - 원인: `createDeleteWidgetUseCase`, `deleteWorkflowsSubCase`, `createSaveChangesInProjectManagerUseCase`는 엔티티와 배치만 지운다.
-  위젯 데이터 저장소를 비우는 호출이 없다. 이유는 기록되지 않았다.
+  위젯을 지울 때 데이터 저장소를 비우는 호출이 없다. 이유는 기록되지 않았다. Project Manager가 비우는 것은 저장을 취소했을 때 방금 만든 복사본뿐이다 [fork #124].
 - 규칙: 삭제와 함께 데이터를 지우는 기능을 넣으려면 복사 목록 (`ui.copy.widgets`)을 함께 처리한다. 붙여넣기는 `cloneWidgetSubCase`가 원본 위젯 id의 폴더를
   `copyObjectData`로 복사하므로, 원본 폴더가 없으면 붙여넣은 위젯이 빈 데이터로 시작한다 (추정: 코드 경로에서 도출).
 - 근거: `src/renderer/application/useCases/widget/deleteWidget.ts`,
@@ -463,7 +463,7 @@
   팝업과 HTTP 인증 창도 있다.
 - 원인: 지금은 그 창들에 preload가 없어서 안전했다. 나중에 preload가 붙으면 웹 페이지가 다른 앱의 창 제목을 받는다.
 - 규칙: main → renderer 알림은 앱 창에만 보낸다 (`index.ts` `sendToAppWindow`).
-- 근거: `src/main/index.ts` `sendToAppWindow`, `src/main/controllers/sharedDataStorage.ts`
+- 근거: `src/main/index.ts` `sendToAppWindow`, `src/main/controllers/dataStorage.ts`
 
 #### 앱 링크가 막히는 두 경로
 
@@ -580,22 +580,22 @@
 - 마커 위조: 게스트 페이지는 아무 문자열이나 `console.log`로 찍을 수 있다. 그래서 마커를 받은 호스트의 동작이 위젯 밖 (앱 화면, 창 포커스)에 미치면
   마커에 실행마다 바뀌는 난수를 붙이고, 주입 스크립트는 주입 시점의 `console.log`를 잡아 둔다 (`NOTIFICATION_CLICK_MARKER`). 한계: dom-ready 전에
   `console.log`를 바꾼 페이지는 마커를 읽을 수 있다. 줌 마커는 영향이 위젯 안에 머물러 고정 문자열이다.
-- 근거: CHANGES #24, #36, #95, `src/renderer/widgets/webpage/widget.tsx`
+- 근거: CHANGES #24, #36, #95, `src/renderer/widgets/webpage/guestPage.ts`
 
 #### getWebContentsId 호출 시점
 
 - 출처: `[fork #24]`
 - 증상: attach 이전에 호출하면 예외가 난다.
 - 원인: webview가 아직 게스트 webContents에 붙지 않았다.
-- 규칙: `webviewIsReady`(dom-ready 이후)로 가드하고 try/catch로 한 번 더 감싼다. id는 한 번 읽어 클로저에 보관한다.
-- 근거: CHANGES #24, `src/renderer/widgets/webpage/widget.tsx`
+- 규칙: `webviewIsReady`(dom-ready 이후)로 가드하고 try/catch로 한 번 더 감싼다. id는 한 번 읽어 클로저에 보관한다. `useGuestPage`가 이미 이렇게 하므로, 새 이벤트는 그 안에 더한다.
+- 근거: CHANGES #24, `src/renderer/widgets/webpage/guestPage.ts`
 
 #### 여러 Webpage 위젯과 이벤트 라우팅
 
 - 출처: `[fork #24 #27]`
 - 증상: (회피) 한 위젯의 단축키가 다른 위젯에 적용된다.
 - 원인: main→renderer 신호는 `window` CustomEvent로 재발행되어 모든 Webpage 위젯이 받는다.
-- 규칙: main은 `wc.id`를 함께 보내고 (`ipcZoomWebpageChannel`, `ipcGoHomeWebpageChannel`, `ipcFindInWebpageChannel`, `ipcWebpageWindowBlockedChannel`), 위젯은 자기
+- 규칙: main은 `wc.id`를 함께 보내고 (`ipcZoomWebpageChannel`, `ipcGoHomeWebpageChannel`, `ipcFindInWebpageChannel`, `ipcWebpageWindowBlockedChannel`), 위젯은 (`useGuestPage`) 자기
   `getWebContentsId()`와 같을 때만 처리한다. 이벤트 이름과 detail 타입은 `zoomEvents.ts`, `homeEvents.ts`, `findEvents.ts`, `windowBlockedEvents.ts`에 모은다.
 - 근거: CHANGES #24, #27, `src/renderer/infra/widgetEventRelay/widgetEventRelay.ts`, `src/renderer/widgets/webpage/zoomEvents.ts`
 
@@ -769,13 +769,11 @@
 
 - 출처: `[upstream, fork #8 변경]`
 - 증상: 위젯 설정의 `sharedKeyId`를 바꿔도 이전 저장소를 계속 썼다.
-- 원인: `widgetApi`는 `widgetViewModel`의 `useMemo`(deps: `env.isPreview`, `widget.id`, `widgetType?.requiresApi`)로 고정된다.
+- 원인: `widgetApi`는 `widgetViewModel`의 `useMemo`(deps: `isPreview`, `widget.id`, `widgetDataScope(env)`, `widgetType?.requiresApi`)로 고정된다.
   설정 변경이나 최대화로는 다시 만들어지지 않는다. 최대화 버튼은 위젯 API 밖에서 액션 바에 붙인다 (2026-12-18).
 - 규칙: 설정에 따라 달라지는 동작은 호출 시점에 상태를 읽는다. `dataStorage` 모듈은 `getStorage()`가 매 호출마다 공유 키를 다시 판정한다.
-- 규칙: To-Do 스코프는 위젯 API를 만들 때 위젯이 있던 워크플로우로 고정하고, 프로젝트만 매 호출 그 워크플로우에서 다시 찾는다. 위젯을 옮기면 컴포넌트가 새로
-  마운트되어 새 API를 받는다. 옛 API는 언마운트 flush를 원래 스코프에 써야 한다. 고정을 첫 저장소 호출 때 하면 안 된다. 두 번째로 마운트된 위젯은 디스크를
-  읽지 않으므로 첫 호출이 이동 뒤의 flush일 수 있다. 워크플로우를 다른 프로젝트로 옮기면 컴포넌트는 그대로이고 저장은 새 프로젝트를 따른다. 이 경로의 남은 문제는
-  "두 가지 라이브 동기화 방식"에 있다.
+- 규칙: To-Do 스코프는 위젯 API를 만들 때의 `widgetDataScope(env)`로 고정한다. 위젯을 옮기면 컴포넌트가 새로 마운트되어 새 API를 받는다. 옛 API는 언마운트 flush를 원래 스코프에 써야 한다.
+  고정을 첫 저장소 호출 때 하면 안 된다. 두 번째로 마운트된 위젯은 디스크를 읽지 않으므로 첫 호출이 이동 뒤의 flush일 수 있다.
 - 근거: CHANGES #8, `src/renderer/ui/components/widget/widgetViewModel.ts`,
   `src/renderer/application/useCases/widget/getWidgetApi.ts` `getStorage`
 
@@ -791,8 +789,8 @@
   옮겨지면 스코프의 저장이 엉뚱한 버킷 (`widgets/<id>/todo` 또는 `shared/to-do-list/app`)으로 갔다. 저장소 쪽은 위젯 API를 만들 때의 워크플로우로 스코프를
   고정한다 ("widgetApi 메모이제이션").
 - 규칙: 워크플로우를 다른 프로젝트로 옮기는 코드는 Memory Saver의 `activeWorkflows[].prjId`도 함께 바꾼다. 위젯의 `env.projectId`는 이
-  `prjId`에서 오고 To-Do 저장소는 `projects[*].workflowIds`에서 프로젝트를 찾는다. 둘이 어긋나면 To-Do 화면은 옛 프로젝트 목록을 보이고, 편집할 때마다 그 목록이
-  새 프로젝트 버킷을 덮어쓴다. upstream의 `dropOnWorkflowSwitcherUseCase` 프로젝트 간 분기가 `workflowIds`만 바꿔서 이 상태를 만들 수 있었다. UI 진입 경로가
+  `prjId`에서 온다. 2026-12-25 이전에는 To-Do 저장소가 `projects[*].workflowIds`에서 프로젝트를 따로 찾아서, 둘이 어긋나면 옛 프로젝트의 목록이 새 프로젝트 버킷을 덮어썼다. 지금은
+  화면과 저장소가 모두 `env.projectId`를 쓰므로 (`widgetDataScope`) 어긋나도 옛 프로젝트의 목록에 저장된다. upstream의 `dropOnWorkflowSwitcherUseCase` 프로젝트 간 분기가 `workflowIds`만 바꿔서 이 상태를 만들 수 있었다. UI 진입 경로가
   없어서 (탭 바는 현재 프로젝트만 보여 준다) 2026-11-14에 분기를 지웠다. 지금은 워크플로우를 다른 프로젝트로 옮기는 경로가 없다.
 - 근거: CHANGES #10, #26, `src/renderer/widgets/sharedDataSync.ts`, `src/renderer/widgets/to-do-list/todoStore.ts`,
   `src/renderer/widgets/to-do-list/widget.tsx`
@@ -834,9 +832,10 @@
 - 출처: `[upstream, fork #11 #63 #67 변경]`
 - 증상: (회피) 팔레트 미리보기 위젯이 실제 store와 텔레메트리에 쓴다.
 - 원인: 미리보기도 같은 위젯 컴포넌트를 렌더한다.
-- 규칙: `WidgetApiCommon`에 메서드를 추가하면 `_createWidgetApiFactory`의 `forPreview` 분기에 no-op을 함께 넣는다 (`updateActionBar`,
-  `setHeaderTabs`, `setContextMenuFactory`, `exposeApi`, `setDynamicTitle`, `logActivity` 선례).
-- 근거: CHANGES #11, #63, `src/renderer/application/useCases/widget/getWidgetApi.ts`
+- 규칙: `WidgetApiCommon`에 셸로 가는 메서드를 추가하면 `WidgetApiHandlers`와 `previewHandlers`에 함께 넣는다. 빠뜨리면 타입 검사가 실패한다.
+- 규칙: 미리보기는 원래 위젯과 같은 위젯 id와 저장소를 쓴다. 미리보기가 저장하면 원래 위젯이 모르는 채 덮어쓴다. 2026-12-25 이전에는 Note 미리보기에 쓴 글과 Web Query 미리보기의
+  검색 기록이 이렇게 사라졌다. 값을 저장하는 위젯은 `src/renderer/widgets/storedValue.ts`를 쓰고 `isPreview`를 넘긴다. 저장하지 않는 입력란은 읽기 전용으로 둔다.
+- 근거: CHANGES #11, #63, #124, `src/renderer/application/useCases/widget/getWidgetApi.ts` `previewHandlers`
 
 #### 액션바와 컨텍스트 메뉴의 라벨 공유
 
@@ -1022,7 +1021,8 @@
 - 증상: Terminal 안에서 `claude`를 찾지 못한다. Terminal의 셸이 `C:\WINDOWS\system32`에서 시작한다.
 - 원인: MSI 설치 마지막의 실행으로 `msiexec.exe`가 띄운 앱은 사용자 PATH가 없는 환경과 `system32` 현재 폴더를 받는다 (실측: 부모 프로세스가 `msiexec.exe`, 셸에서 `claude` 없음). 시작 메뉴로 띄우면 정상이다. Freeter가 켜진 뒤 설치한 CLI도 PATH에 없다.
 - 규칙: Windows main은 시작할 때 레지스트리의 PATH (시스템 `HKLM\...\Session Manager\Environment`, 사용자 `HKCU\Environment`, `%VAR%` 펼침)를 `process.env.PATH`에 합친다 (없는 폴더만 뒤에). Terminal은 시작 폴더 설정이 비면 사용자 홈에서 셸을 띄운다 (`terminalHost`의 `defaultCwd`). `reg` 출력은 OEM 코드 페이지라 ASCII가 아닌 폴더 이름은 맞지 않을 수 있다.
-- 근거: `src/main/index.ts` (시작할 때의 Windows PATH 블록), `src/main/infra/env/windowsPath.ts` (`parseRegPath`, `expandEnvVars`, `mergePath`)
+- 규칙: 환경을 복사해서 `PATH`를 찾지 않는다. Windows의 키 이름은 `Path`일 수 있고, 대소문자를 가리지 않는 것은 `process.env` 자신뿐이다. 그래서 셸 목록은 살아 있는 `process.env`로 찾는다.
+- 근거: `src/main/infra/env/windowsPath.ts` (`prepareProgramEnv`), `src/main/infra/terminal/terminalRuntime.ts`
 
 #### PowerShell 출력 인코딩
 

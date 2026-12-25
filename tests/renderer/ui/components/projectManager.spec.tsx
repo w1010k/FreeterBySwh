@@ -4,7 +4,7 @@
  */
 
 import { AppState } from '@/base/state/app';
-import { createProjectManagerComponent, createProjectManagerViewModelHook} from '@/ui/components/projectManager';
+import { createProjectManagerComponent } from '@/ui/components/projectManager';
 import { createAppStateHook } from '@/ui/hooks/appState';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -21,27 +21,14 @@ async function setup(
   const [appStore, appStoreForUi] = await fixtureAppStore(appState);
   const useAppState = createAppStateHook(appStoreForUi);
 
-  const addProjectInProjectManagerUseCase = jest.fn();
-  const closeProjectManagerUseCase = jest.fn();
-  const saveChangesInProjectManagerUseCase = jest.fn();
-  const switchProjectInProjectManagerUseCase = jest.fn();
-  const toggleDeletionInProjectManagerUseCase = jest.fn();
-  const updateProjectSettingsInProjectManagerUseCase = jest.fn();
-  const updateProjectsOrderInProjectManagerUseCase = jest.fn();
-  const duplicateProjectInProjectManagerUseCase = jest.fn();
-  const useProjectManagerViewModel = createProjectManagerViewModelHook({
-    useAppState,
-    addProjectInProjectManagerUseCase,
-    closeProjectManagerUseCase,
-    saveChangesInProjectManagerUseCase,
-    switchProjectInProjectManagerUseCase,
-    toggleDeletionInProjectManagerUseCase,
-    updateProjectSettingsInProjectManagerUseCase,
-    updateProjectsOrderInProjectManagerUseCase,
-    duplicateProjectInProjectManagerUseCase,
-  })
+  const draft = {
+    add: jest.fn(), duplicate: jest.fn(), select: jest.fn(), toggleDeletion: jest.fn(), reorder: jest.fn(), updateSettings: jest.fn(), close: jest.fn(),
+  };
+  const saveChanges = jest.fn();
   const ProjectManager = createProjectManagerComponent({
-    useProjectManagerViewModel
+    useAppState,
+    projectDraftUseCases: draft,
+    saveChangesInProjectManagerUseCase: saveChanges,
   })
   const comp = render(
     <ProjectManager/>
@@ -50,13 +37,8 @@ async function setup(
   return {
     comp,
     appStore,
-    addProjectInProjectManagerUseCase,
-    closeProjectManagerUseCase,
-    saveChangesInProjectManagerUseCase,
-    switchProjectInProjectManagerUseCase,
-    toggleDeletionInProjectManagerUseCase,
-    updateProjectSettingsInProjectManagerUseCase,
-    updateProjectsOrderInProjectManagerUseCase,
+    saveChanges,
+    ...draft
   }
 }
 
@@ -69,9 +51,9 @@ describe('<ProjectManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              deleteProjectIds: null,
-              projects: {},
-              projectIds: []
+              deleteIds: null,
+              items: {},
+              ids: []
             })
           })
         })
@@ -87,9 +69,9 @@ describe('<ProjectManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              deleteProjectIds: {},
-              projects: null,
-              projectIds: []
+              deleteIds: {},
+              items: null,
+              ids: []
             })
           })
         })
@@ -105,9 +87,9 @@ describe('<ProjectManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              deleteProjectIds: {},
-              projects: {},
-              projectIds: null
+              deleteIds: {},
+              items: {},
+              ids: null
             })
           })
         })
@@ -123,9 +105,9 @@ describe('<ProjectManager />', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              deleteProjectIds: {},
-              projects: {},
-              projectIds: []
+              deleteIds: {},
+              items: {},
+              ids: []
             })
           })
         })
@@ -136,14 +118,14 @@ describe('<ProjectManager />', () => {
   })
 
   it('should call a right usecase when clicking the cancel button', async () => {
-    const {closeProjectManagerUseCase} = await setup(fixtureAppState({
+    const {close} = await setup(fixtureAppState({
       ui: {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              deleteProjectIds: {},
-              projects: {},
-              projectIds: []
+              deleteIds: {},
+              items: {},
+              ids: []
             })
           })
         })
@@ -154,22 +136,22 @@ describe('<ProjectManager />', () => {
       name: /cancel/i
     });
 
-    expect(closeProjectManagerUseCase).toHaveBeenCalledTimes( 0);
+    expect(close).toHaveBeenCalledTimes( 0);
 
     fireEvent.click(elButton);
 
-    expect(closeProjectManagerUseCase).toHaveBeenCalledTimes( 1);
+    expect(close).toHaveBeenCalledTimes( 1);
   })
 
   it('should call a right usecase with right params when clicking the ok button', async () => {
-    const {saveChangesInProjectManagerUseCase} = await setup(fixtureAppState({
+    const {saveChanges} = await setup(fixtureAppState({
       ui: {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              deleteProjectIds: {},
-              projects: {},
-              projectIds: []
+              deleteIds: {},
+              items: {},
+              ids: []
             })
           })
         })
@@ -180,11 +162,64 @@ describe('<ProjectManager />', () => {
       name: /ok/i
     });
 
-    expect(saveChangesInProjectManagerUseCase).toHaveBeenCalledTimes( 0);
+    expect(saveChanges).toHaveBeenCalledTimes( 0);
 
     fireEvent.click(elButton);
 
-    expect(saveChangesInProjectManagerUseCase).toHaveBeenCalledTimes( 1);
+    expect(saveChanges).toHaveBeenCalledTimes( 1);
+  })
+
+  it('should block editing, but not Cancel, while a save is running', async () => {
+    const { saveChanges, close } = await setup(fixtureAppState({
+      ui: {
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({
+            projectManager: fixtureProjectManager({ deleteIds: {}, items: {}, ids: [] })
+          })
+        })
+      }
+    }));
+    let finishSave!: () => void;
+    saveChanges.mockReturnValue(new Promise<void>(resolve => { finishSave = resolve; }));
+    const isBlocked = (el: HTMLElement) => el.closest('[inert]') !== null;
+    const addButton = screen.getByRole('button', { name: 'Add Project' });
+    const cancelButton = screen.getByRole('button', { name: 'Cancel' });
+    expect(isBlocked(addButton)).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'OK' }));
+    expect(isBlocked(addButton)).toBe(true);
+    expect(isBlocked(cancelButton)).toBe(false);
+    fireEvent.click(cancelButton);
+    expect(close).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishSave());
+    expect(isBlocked(addButton)).toBe(false);
+  })
+
+  it('should keep editing blocked when OK is clicked again while a save is running', async () => {
+    const { saveChanges } = await setup(fixtureAppState({
+      ui: {
+        modalScreens: fixtureModalScreens({
+          data: fixtureModalScreensData({
+            projectManager: fixtureProjectManager({ deleteIds: {}, items: {}, ids: [] })
+          })
+        })
+      }
+    }));
+    let finishSave!: () => void;
+    saveChanges.mockReturnValueOnce(new Promise<void>(resolve => { finishSave = resolve; })).mockResolvedValue(undefined);
+    const okButton = screen.getByRole('button', { name: 'OK' });
+    const isBlocked = () => screen.getByRole('button', { name: 'Add Project' }).closest('[inert]') !== null;
+
+    fireEvent.click(okButton);
+    await act(async () => { fireEvent.click(okButton); });
+    expect(isBlocked()).toBe(true);
+    expect(saveChanges).toHaveBeenCalledTimes(1);
+
+    await act(async () => finishSave());
+    expect(isBlocked()).toBe(false);
+    await act(async () => { fireEvent.click(okButton); });
+    expect(saveChanges).toHaveBeenCalledTimes(2);
   })
 
   describe('Project List', () => {
@@ -194,9 +229,9 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {},
-                projectIds: []
+                deleteIds: {},
+                items: {},
+                ids: []
               })
             })
           })
@@ -211,9 +246,9 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {},
-                projectIds: []
+                deleteIds: {},
+                items: {},
+                ids: []
               })
             })
           })
@@ -230,12 +265,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -254,12 +289,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: nameA})}),
                   ...fixtureProjectBInColl({id: idB, settings: fixtureProjectSettingsB({name: nameB})}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -275,9 +310,9 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {},
-                projectIds: []
+                deleteIds: {},
+                items: {},
+                ids: []
               })
             })
           })
@@ -295,12 +330,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: 'Work'})}),
                   ...fixtureProjectBInColl({id: idB, settings: fixtureProjectSettingsB({name: 'Home'})}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -325,13 +360,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                currentProjectId: idNew,
-                projects: {
+                deleteIds: {},
+                currentId: idNew,
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: 'Work'})}),
                   ...fixtureProjectBInColl({id: idNew, settings: fixtureProjectSettingsB({name: 'Project 2'})}),
                 },
-                projectIds: [idA, idNew]
+                ids: [idA, idNew]
               })
             })
           })
@@ -352,12 +387,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -375,12 +410,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -399,13 +434,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {[idA]: true, [idC]: true},
-                projects: {
+                deleteIds: {[idA]: true, [idC]: true},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                   ...fixtureProjectCInColl({id: idC}),
                 },
-                projectIds: [idA, idB, idC]
+                ids: [idA, idB, idC]
               })
             })
           })
@@ -421,17 +456,17 @@ describe('<ProjectManager />', () => {
     it('should call the toggle deletion usecase with right params, when clicking the Delete Project button', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
-      const {toggleDeletionInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {toggleDeletion} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -441,24 +476,24 @@ describe('<ProjectManager />', () => {
       const elButton = screen.queryAllByRole('button', {name: /delete project/i})[1];
       fireEvent.click(elButton);
 
-      expect(toggleDeletionInProjectManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(toggleDeletionInProjectManagerUseCase).toHaveBeenCalledWith(idB);
+      expect(toggleDeletion).toHaveBeenCalledTimes( 1);
+      expect(toggleDeletion).toHaveBeenCalledWith(idB);
     })
 
     it('should move a project up or down with its buttons, offering only the moves that exist', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
-      const {updateProjectsOrderInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {reorder} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -472,7 +507,7 @@ describe('<ProjectManager />', () => {
 
       fireEvent.click(downButtons[0]);
 
-      expect(updateProjectsOrderInProjectManagerUseCase).toHaveBeenCalledWith([idB, idA]);
+      expect(reorder).toHaveBeenCalledWith([idB, idA]);
 
       fireEvent.change(screen.getByRole('textbox', {name: /search projects/i}), {target: {value: 'PROJECT'}});
       screen.getAllByRole('button', {name: /Move (Up|Down)/}).forEach(button => expect(button).toBeDisabled());
@@ -488,12 +523,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: nameA})}),
                   ...fixtureProjectBInColl({id: idB, settings: fixtureProjectSettingsB({name: nameB})}),
                 },
-                projectIds: [idA, idB]
+                ids: [idA, idB]
               })
             })
           })
@@ -513,13 +548,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idB
+                ids: [idA, idB],
+                currentId: idB
               })
             })
           })
@@ -534,18 +569,18 @@ describe('<ProjectManager />', () => {
     it('should call a right usecase with right params, when clicking a project item', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
-      const {switchProjectInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {select} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -554,8 +589,8 @@ describe('<ProjectManager />', () => {
 
       fireEvent.click(screen.getAllByRole('tab')[1]);
 
-      expect(switchProjectInProjectManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(switchProjectInProjectManagerUseCase).toHaveBeenCalledWith(idB);
+      expect(select).toHaveBeenCalledTimes( 1);
+      expect(select).toHaveBeenCalledWith(idB);
     })
 
     it('should display Add Project button', async () => {
@@ -564,9 +599,9 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {},
-                projectIds: []
+                deleteIds: {},
+                items: {},
+                ids: []
               })
             })
           })
@@ -579,14 +614,14 @@ describe('<ProjectManager />', () => {
     });
 
     it('should call a right usecase with right params, when clicking Add Project button', async () => {
-      const {addProjectInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {add} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {},
-                projectIds: []
+                deleteIds: {},
+                items: {},
+                ids: []
               })
             })
           })
@@ -597,27 +632,27 @@ describe('<ProjectManager />', () => {
         name: /Add Project/i
       }));
 
-      expect(addProjectInProjectManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(addProjectInProjectManagerUseCase).toHaveBeenCalledWith();
+      expect(add).toHaveBeenCalledTimes( 1);
+      expect(add).toHaveBeenCalledWith();
     })
 
     it('should correctly set the is-drop-rea class and call the update projects order usecase when draging & dropping an item', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const idC = 'P-C';
-      const {updateProjectsOrderInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {reorder} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                   ...fixtureProjectCInColl({id: idC})
                 },
-                projectIds: [idA, idB, idC],
-                currentProjectId: idA
+                ids: [idA, idB, idC],
+                currentId: idA
               })
             })
           })
@@ -651,10 +686,10 @@ describe('<ProjectManager />', () => {
       expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
       expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
       expect(tabEls[2].parentElement).toHaveClass(classIsDropArea);
-      expect(updateProjectsOrderInProjectManagerUseCase).toHaveBeenCalledTimes( 0);
+      expect(reorder).toHaveBeenCalledTimes( 0);
       fireEvent.drop(tabEls[2]);
-      expect(updateProjectsOrderInProjectManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateProjectsOrderInProjectManagerUseCase).toHaveBeenCalledWith([idB, idC, idA]);
+      expect(reorder).toHaveBeenCalledTimes( 1);
+      expect(reorder).toHaveBeenCalledWith([idB, idC, idA]);
       fireEvent.dragEnd(tabEls[0]);
 
       expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
@@ -666,19 +701,19 @@ describe('<ProjectManager />', () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const idC = 'P-C';
-      const {updateProjectsOrderInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {reorder} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                   ...fixtureProjectCInColl({id: idC})
                 },
-                projectIds: [idA, idB, idC],
-                currentProjectId: idA
+                ids: [idA, idB, idC],
+                currentId: idA
               })
             })
           })
@@ -710,9 +745,9 @@ describe('<ProjectManager />', () => {
       expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
       expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
       expect(tabEls[2].parentElement).not.toHaveClass(classIsDropArea);
-      expect(updateProjectsOrderInProjectManagerUseCase).toHaveBeenCalledTimes( 0);
+      expect(reorder).toHaveBeenCalledTimes( 0);
       fireEvent.drop(tabEls[2]);
-      expect(updateProjectsOrderInProjectManagerUseCase).toHaveBeenCalledTimes( 0);
+      expect(reorder).toHaveBeenCalledTimes( 0);
 
       expect(tabEls[0].parentElement).not.toHaveClass(classIsDropArea);
       expect(tabEls[1].parentElement).not.toHaveClass(classIsDropArea);
@@ -730,13 +765,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: ''
+                ids: [idA, idB],
+                currentId: ''
               })
             })
           })
@@ -754,13 +789,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -780,13 +815,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: nameA})}),
                   ...fixtureProjectBInColl({id: idB, settings: fixtureProjectSettingsB({name: nameB})}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -806,13 +841,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: nameA})}),
                   ...fixtureProjectBInColl({id: idB, settings: fixtureProjectSettingsB({name: nameB})}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idB
+                ids: [idA, idB],
+                currentId: idB
               })
             })
           })
@@ -829,12 +864,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                 },
-                projectIds: [idA],
-                currentProjectId: idA
+                ids: [idA],
+                currentId: idA
               })
             })
           })
@@ -852,13 +887,13 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                   ...fixtureProjectBInColl({id: idB}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -877,7 +912,7 @@ describe('<ProjectManager />', () => {
                 ...initState.ui.modalScreens.data,
                 projectManager: {
                   ...initState.ui.modalScreens.data.projectManager,
-                  currentProjectId: idB
+                  currentId: idB
                 }
               }
             }
@@ -895,12 +930,12 @@ describe('<ProjectManager />', () => {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA}),
                 },
-                projectIds: [idA],
-                currentProjectId: idA
+                ids: [idA],
+                currentId: idA
               })
             })
           })
@@ -915,25 +950,25 @@ describe('<ProjectManager />', () => {
       expect(nameInput).toHaveFocus();
     })
 
-    it('should call updateProjectSettingsInProjectManagerUseCase with right args when editing the name of a first project', async () => {
+    it('should call updateSettings with right args when editing the name of a first project', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const nameA = 'PROJECT NAME A';
       const nameB = 'PROJECT NAME B';
       const addToName = '!';
       const settings = fixtureProjectSettingsA({ name: nameA });
-      const {updateProjectSettingsInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {updateSettings} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: nameA})}),
                   ...fixtureProjectBInColl({id: idB, settings: fixtureProjectSettingsB({name: nameB})}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idA
+                ids: [idA, idB],
+                currentId: idA
               })
             })
           })
@@ -943,32 +978,32 @@ describe('<ProjectManager />', () => {
 
       await userEvent.type(input, addToName);
 
-      expect(updateProjectSettingsInProjectManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateProjectSettingsInProjectManagerUseCase).toHaveBeenCalledWith(idA, {
+      expect(updateSettings).toHaveBeenCalledTimes( 1);
+      expect(updateSettings).toHaveBeenCalledWith(idA, {
         ...settings,
         name: nameA+addToName
       })
     })
 
-    it('should call updateProjectSettingsInProjectManagerUseCase with right args when editing the name of a second project', async () => {
+    it('should call updateSettings with right args when editing the name of a second project', async () => {
       const idA = 'P-A';
       const idB = 'P-B';
       const nameA = 'PROJECT NAME A';
       const nameB = 'PROJECT NAME B';
       const addToName = '!';
       const settings = fixtureProjectSettingsB({ name: nameB });
-      const {updateProjectSettingsInProjectManagerUseCase} = await setup(fixtureAppState({
+      const {updateSettings} = await setup(fixtureAppState({
         ui: {
           modalScreens: fixtureModalScreens({
             data: fixtureModalScreensData({
               projectManager: fixtureProjectManager({
-                deleteProjectIds: {},
-                projects: {
+                deleteIds: {},
+                items: {
                   ...fixtureProjectAInColl({id: idA, settings: fixtureProjectSettingsA({name: nameA})}),
                   ...fixtureProjectBInColl({id: idB, settings: fixtureProjectSettingsB({name: nameB})}),
                 },
-                projectIds: [idA, idB],
-                currentProjectId: idB
+                ids: [idA, idB],
+                currentId: idB
               })
             })
           })
@@ -978,8 +1013,8 @@ describe('<ProjectManager />', () => {
 
       await userEvent.type(input, addToName);
 
-      expect(updateProjectSettingsInProjectManagerUseCase).toHaveBeenCalledTimes( 1);
-      expect(updateProjectSettingsInProjectManagerUseCase).toHaveBeenCalledWith(idB, {
+      expect(updateSettings).toHaveBeenCalledTimes( 1);
+      expect(updateSettings).toHaveBeenCalledWith(idB, {
         ...settings,
         name: nameB+addToName
       })

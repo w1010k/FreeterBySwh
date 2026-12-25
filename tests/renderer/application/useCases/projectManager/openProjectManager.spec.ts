@@ -43,10 +43,10 @@ describe('openProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              currentProjectId: '',
-              deleteProjectIds: null,
-              projects: null,
-              duplicateProjectIds: null
+              currentId: '',
+              deleteIds: null,
+              items: null,
+              duplicateIds: null
             }),
           }),
           order: ['about']
@@ -66,15 +66,15 @@ describe('openProjectManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             projectManager: {
-              currentProjectId: projectId2,
-              deleteProjectIds: {},
-              duplicateProjectIds: {},
-              projects: {
+              currentId: projectId2,
+              deleteIds: {},
+              duplicateIds: {},
+              items: {
                 [projectA.id]: projectA,
                 [projectB.id]: projectB,
                 [projectC.id]: projectC
               },
-              projectIds: [projectId2, projectId1]
+              ids: [projectId2, projectId1]
             }
           },
           order: ['about', 'projectManager']
@@ -108,10 +108,10 @@ describe('openProjectManagerUseCase()', () => {
         modalScreens: fixtureModalScreens({
           data: fixtureModalScreensData({
             projectManager: fixtureProjectManager({
-              currentProjectId: '',
-              deleteProjectIds: null,
-              duplicateProjectIds: null,
-              projects: null
+              currentId: '',
+              deleteIds: null,
+              duplicateIds: null,
+              items: null
             }),
           }),
           order: ['projectManager', 'about']
@@ -131,15 +131,15 @@ describe('openProjectManagerUseCase()', () => {
           data: {
             ...initState.ui.modalScreens.data,
             projectManager: {
-              currentProjectId: projectId2,
-              deleteProjectIds: {},
-              duplicateProjectIds: {},
-              projects: {
+              currentId: projectId2,
+              deleteIds: {},
+              duplicateIds: {},
+              items: {
                 [projectA.id]: projectA,
                 [projectB.id]: projectB,
                 [projectC.id]: projectC
               },
-              projectIds: [projectId2, projectId1]
+              ids: [projectId2, projectId1]
             }
           },
           order: ['about', 'projectManager']

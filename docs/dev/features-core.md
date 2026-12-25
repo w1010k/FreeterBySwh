@@ -164,10 +164,10 @@
 | `src/renderer/base/project.ts`                                                | `Project` (`settings.name`, `settings.memSaver`, `workflowIds`, `currentWorkflowId`), `createProject`                   |
 | `src/renderer/application/useCases/projectSwitcher/switchProject.ts`          | `createSwitchProjectUseCase`                                                                                            |
 | `src/renderer/application/useCases/projectSwitcher/subs/setCurrentProject.ts` | `setCurrentProjectSubCase`. 현재 프로젝트 변경과 Memory Saver 처리                                                      |
-| `src/renderer/application/useCases/projectManager/`                           | 관리 모달: open, add, duplicate, toggleDeletion, updateProjectSettings, updateProjectsOrder, switch, saveChanges, close |
+| `src/renderer/application/useCases/projectManager/`                           | 관리 모달: open, 사본 편집 (`projectDraft.ts`), saveChanges                                                             |
 | `src/renderer/application/useCases/project/subs/deleteProjects.ts`            | `deleteProjectsSubCase`. 삭제할 workflow id와 widget id 계산, 현재 프로젝트 이동                                        |
 | `src/renderer/ui/components/projectSwitcher/`                                 | `<select>` 전환기                                                                                                       |
-| `src/renderer/ui/components/projectManager/`                                  | 관리 모달. 목록 검색과 빈 상태 안내 [fork #76]                                                                          |
+| `src/renderer/ui/components/projectManager/`                                  | 관리 모달의 설정 편집기. 목록은 `ui/components/listManager/` (Apps와 공용, 검색과 빈 상태 안내 [fork #76])             |
 | `src/renderer/ui/components/manageProjectsButton/`                            | 관리 모달 열기 버튼                                                                                                     |
 
 흐름:
@@ -176,12 +176,12 @@
   (`activateProjectWorkflowsSubCase`), 이전 프로젝트 workflow 비활성화 예약 (`scheduleProjectWorkflowsDeactivationSubCase`),
   `ui.projectSwitcher.currentProjectId` 갱신.
 - 관리 저장 (`createSaveChangesInProjectManagerUseCase`):
-  1. 초안 `projects`, `projectIds`를 반영하고 모달을 닫는다. 기존 프로젝트의 `workflowIds`와 `currentWorkflowId`는 초안이 아닌 지금 값을 쓴다 (창이 열린 동안 Ctrl+Tab 전환).
+  1. 초안 `items`, `ids`를 반영하고 모달을 닫는다. 기존 프로젝트의 `workflowIds`와 `currentWorkflowId`는 초안이 아닌 지금 값을 쓴다 (창이 열린 동안 Ctrl+Tab 전환).
   2. 복제가 아닌 새 프로젝트마다 빈 workflow 1개를 만든다.
-  3. 복제 표시 (`duplicateProjectIds`: 새 id → 원본 id)마다 `cloneWorkflowSubCase`로 workflow와 위젯 데이터를 복사한다. 삭제 표시한 복제본은 건너뛴다.
+  3. 복제 표시 (`duplicateIds`: 새 id → 원본 id)마다 `cloneWorkflowSubCase`로 workflow와 위젯 데이터를 복사한다. 삭제 표시한 복제본은 건너뛴다.
   4. 삭제 표시 프로젝트의 workflow와 widget 엔티티를 지우고 Memory Saver에서 비활성화한다. 복제가 먼저이므로 복제 직후 원본을 지워도 사본은 남는다.
   5. 현재 프로젝트가 목록에 없으면 첫 프로젝트로 전환한다.
-  - 저장 중에 다시 누른 OK는 무시한다. 복제본은 원본의 프로젝트 설정 (Memory Saver 포함)을 이어받는다.
+  - 저장 중에 다시 누른 OK는 무시한다. 저장 중에는 목록과 설정을 고칠 수 없고, Cancel을 누르면 저장하지 않고 이미 복사한 위젯 데이터를 비운다 (빈 폴더는 남는다) [fork #124]. 복제본은 원본의 프로젝트 설정 (Memory Saver 포함)을 이어받는다.
   - 이미 열린 설정 화면을 메뉴나 단축키로 다시 열면 초안을 두고 맨 위로만 올린다 (`openModalScreen`).
 
 상태: `entities.projects`, `ui.projectSwitcher.{projectIds, currentProjectId, pos}`, 초안
@@ -190,7 +190,7 @@
 주의점:
 
 - 프로젝트, workflow, 위젯 삭제는 엔티티만 지운다. main의 위젯 데이터 폴더 (`freeter-data/widgets/<widgetId>`)는 남는다. `deleteWidget.ts`,
-  `subs/deleteWorkflows.ts`, `saveChangesInProjectManager.ts`에 데이터 삭제 호출이 없다. (pitfalls: 삭제 후 남는 위젯 데이터)
+  `subs/deleteWorkflows.ts`, `saveChangesInProjectManager.ts`의 삭제 경로에 데이터 삭제 호출이 없다. (pitfalls: 삭제 후 남는 위젯 데이터)
 - 목록 검색 필터가 걸린 상태의 드래그 재정렬은 보이는 항목 기준으로만 동작한다 (CHANGES #76, 코드 주석).
 
 ### 워크플로우
@@ -396,7 +396,7 @@
 - 우클릭: 편집 모드면 고정 메뉴 (Widget Settings, Copy Widget, Delete Widget), 보기 모드면 위젯이 `setContextMenuFactory`로 등록한 factory를 쓴다.
   `data-widget-context` 속성을 가진 가장 가까운 조상의 값이 `contextId`로 전달된다.
 - `widgetApi`는 위젯마다 `useMemo`로 만든다 (`getWidgetApiUseCase`). 콜백이 액션바, 컨텍스트 메뉴, exposed API, 동적 제목, 활동 기록 [fork #63], 헤더
-  탭을 view model state나 store에 연결한다. 미리보기 (`isPreview`)에서는 이 콜백들이 no-op다 (`_createWidgetApiFactory`의 `forPreview` 분기,
+  탭을 view model state나 store에 연결한다. 미리보기 (`isPreview`)에서는 이 콜백들이 no-op다 (`previewHandlers`,
   `src/renderer/application/useCases/widget/getWidgetApi.ts`).
 - 활동 기록 콜백은 `widgetId`를 자동으로 붙여 `logTelemetryActivityUseCase`로 보낸다.
 - 액션바와 워크플로우 탭 액션바는 리사이즈나 드래그 중에 숨긴다 (`dontShowActionBar`).
@@ -589,10 +589,10 @@
 
 - `App { settings: { name, execPath, cmdArgs } }` (`src/renderer/base/app.ts`). 외부 실행 파일 정의다. File Opener 위젯이
   `requiresState: ['apps']`로 읽는다 (`src/renderer/widgets/file-opener/index.ts`).
-- 관리 모달 use case: `src/renderer/application/useCases/appManager/`. 프로젝트 관리와 같은 초안 패턴이다. 위젯 설정에서
+- 관리 모달 use case: `src/renderer/application/useCases/appManager/`. 초안 편집 (`createListDraftUseCases`)과 목록 화면 (`ui/components/listManager/`)을 프로젝트 관리와 함께 쓴다 [fork #124]. 위젯 설정에서
   `settingsApi.dialog.showAppManager()`로도 연다.
 - 상태: `entities.apps`, `ui.apps.appIds`, 초안 `ui.modalScreens.data.appManager`.
-- 목록 검색과 빈 상태 안내 [fork #76] (`src/renderer/ui/components/appManager/appManagerList/appManagerList.tsx`).
+- 목록 검색과 빈 상태 안내 [fork #76] (`src/renderer/ui/components/listManager/listManager.tsx`). 검색 중에도 편집 중인 앱은 보인다 [fork #124].
 
 ### 공유 데이터 키 관리
 
@@ -638,7 +638,7 @@
 | `src/renderer/application/telemetry/telemetryCollector.ts`                                                  | `createTelemetryCollector`. 포커스, 활성 구간, workflow 체류, 메모리 버퍼를 가진 수집기                                        |
 | `src/renderer/application/telemetry/startTelemetry.ts`                                                      | 수집 배선 (store 구독, DOM 리스너, IPC, 타이머)                                                                                |
 | `src/renderer/infra/telemetry/telemetryBuffer.ts`                                                           | 일자별 파일에 append. promise 체인으로 read-modify-write 직렬화                                                                |
-| `src/renderer/infra/dataStorage/telemetryDataStorage.ts`                                                    | telemetry 저장소 IPC 래퍼                                                                                                      |
+| `src/renderer/infra/dataStorage/dataStorage.ts`                                                             | 데이터 저장소 IPC 래퍼 (`{ kind: 'telemetry' }`)                                                                               |
 | `src/renderer/application/useCases/telemetry/`                                                              | `logTelemetryActivity` (위젯 활동), `flushTelemetry`, `getTelemetryEntities` (id→이름 스냅샷)                                  |
 | `src/renderer/application/useCases/analytics/openAnalytics.ts`                                              | 메뉴 동작: flush → 브라우저 열기                                                                                               |
 | `src/renderer/infra/analytics/analytics.ts`, `src/renderer/infra/osActivity/osMonitoring.ts`                | `ipcOpenAnalyticsChannel`, `ipcSetOsMonitoringChannel` 호출                                                                    |

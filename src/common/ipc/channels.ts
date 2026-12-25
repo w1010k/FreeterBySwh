@@ -11,89 +11,41 @@ import { TelemetryEntitiesSnapshot } from '@common/base/telemetry';
 import { makeIpcChannelName } from '@common/ipc/ipc';
 import { MessageBoxConfig, MessageBoxResult, OpenDialogResult, OpenDirDialogConfig, OpenFileDialogConfig, SaveDialogResult, SaveFileDialogConfig } from '@common/base/dialog';
 
-export const ipcAppDataStorageGetTextChannel = makeIpcChannelName('app-data-storage-get-text');
-export type IpcAppDataStorageGetTextArgs = [key: string];
-export type IpcAppDataStorageGetTextRes = string | undefined;
+/** One of the app's data storages. Main keeps each in its own folder. It refuses to delete from or clear `app` (projects, workflows, settings). */
+export type DataStorageRef = {
+  kind: 'app' | 'telemetry';
+} | {
+  kind: 'widget';
+  widgetId: string;
+} | {
+  kind: 'shared';
+  widgetType: string;
+  sharedKeyId: string;
+};
 
-export const ipcAppDataStorageSetTextChannel = makeIpcChannelName('app-data-storage-set-text');
-export type IpcAppDataStorageSetTextArgs = [key: string, text: string];
-export type IpcAppDataStorageSetTextRes = void;
+export const ipcDataStorageGetTextChannel = makeIpcChannelName('data-storage-get-text');
+export type IpcDataStorageGetTextArgs = [storage: DataStorageRef, key: string];
+export type IpcDataStorageGetTextRes = string | undefined;
 
-export const ipcAppDataStorageDeleteChannel = makeIpcChannelName('app-data-storage-delete');
-export type IpcAppDataStorageDeleteArgs = [key: string];
-export type IpcAppDataStorageDeleteRes = void;
+export const ipcDataStorageSetTextChannel = makeIpcChannelName('data-storage-set-text');
+export type IpcDataStorageSetTextArgs = [storage: DataStorageRef, key: string, text: string];
+export type IpcDataStorageSetTextRes = void;
 
-export const ipcAppDataStorageClearChannel = makeIpcChannelName('app-data-storage-clear');
-export type IpcAppDataStorageClearArgs = [];
-export type IpcAppDataStorageClearRes = void;
+export const ipcDataStorageDeleteChannel = makeIpcChannelName('data-storage-delete');
+export type IpcDataStorageDeleteArgs = [storage: DataStorageRef, key: string];
+export type IpcDataStorageDeleteRes = void;
 
-export const ipcAppDataStorageGetKeysChannel = makeIpcChannelName('app-data-storage-get-keys');
-export type IpcAppDataStorageGetKeysArgs = [];
-export type IpcAppDataStorageGetKeysRes = string[];
+export const ipcDataStorageClearChannel = makeIpcChannelName('data-storage-clear');
+export type IpcDataStorageClearArgs = [storage: DataStorageRef];
+export type IpcDataStorageClearRes = void;
 
-export const ipcWidgetDataStorageGetTextChannel = makeIpcChannelName('widget-data-storage-get-text');
-export type IpcWidgetDataStorageGetTextArgs = [widgetId: string, key: string];
-export type IpcWidgetDataStorageGetTextRes = string | undefined;
-
-export const ipcWidgetDataStorageSetTextChannel = makeIpcChannelName('widget-data-storage-set-text');
-export type IpcWidgetDataStorageSetTextArgs = [widgetId: string, key: string, text: string];
-export type IpcWidgetDataStorageSetTextRes = void;
-
-export const ipcWidgetDataStorageDeleteChannel = makeIpcChannelName('widget-data-storage-delete');
-export type IpcWidgetDataStorageDeleteArgs = [widgetId: string, key: string];
-export type IpcWidgetDataStorageDeleteRes = void;
-
-export const ipcWidgetDataStorageClearChannel = makeIpcChannelName('widget-data-storage-clear');
-export type IpcWidgetDataStorageClearArgs = [widgetId: string];
-export type IpcWidgetDataStorageClearRes = void;
-
-export const ipcWidgetDataStorageGetKeysChannel = makeIpcChannelName('widget-data-storage-get-keys');
-export type IpcWidgetDataStorageGetKeysArgs = [widgetId: string];
-export type IpcWidgetDataStorageGetKeysRes = string[];
+export const ipcDataStorageGetKeysChannel = makeIpcChannelName('data-storage-get-keys');
+export type IpcDataStorageGetKeysArgs = [storage: DataStorageRef];
+export type IpcDataStorageGetKeysRes = string[];
 
 export const ipcCopyWidgetDataStorageChannel = makeIpcChannelName('copy-widget-data-storage');
 export type IpcCopyWidgetDataStorageArgs = [srcWidgetId: string, toWidgetId: string];
 export type IpcCopyWidgetDataStorageRes = boolean;
-
-export const ipcTelemetryDataStorageGetTextChannel = makeIpcChannelName('telemetry-data-storage-get-text');
-export type IpcTelemetryDataStorageGetTextArgs = [key: string];
-export type IpcTelemetryDataStorageGetTextRes = string | undefined;
-
-export const ipcTelemetryDataStorageSetTextChannel = makeIpcChannelName('telemetry-data-storage-set-text');
-export type IpcTelemetryDataStorageSetTextArgs = [key: string, text: string];
-export type IpcTelemetryDataStorageSetTextRes = void;
-
-export const ipcTelemetryDataStorageDeleteChannel = makeIpcChannelName('telemetry-data-storage-delete');
-export type IpcTelemetryDataStorageDeleteArgs = [key: string];
-export type IpcTelemetryDataStorageDeleteRes = void;
-
-export const ipcTelemetryDataStorageClearChannel = makeIpcChannelName('telemetry-data-storage-clear');
-export type IpcTelemetryDataStorageClearArgs = [];
-export type IpcTelemetryDataStorageClearRes = void;
-
-export const ipcTelemetryDataStorageGetKeysChannel = makeIpcChannelName('telemetry-data-storage-get-keys');
-export type IpcTelemetryDataStorageGetKeysArgs = [];
-export type IpcTelemetryDataStorageGetKeysRes = string[];
-
-export const ipcSharedDataGetTextChannel = makeIpcChannelName('shared-data-get-text');
-export type IpcSharedDataGetTextArgs = [widgetType: string, sharedKeyId: string, key: string];
-export type IpcSharedDataGetTextRes = string | undefined;
-
-export const ipcSharedDataSetTextChannel = makeIpcChannelName('shared-data-set-text');
-export type IpcSharedDataSetTextArgs = [widgetType: string, sharedKeyId: string, key: string, text: string];
-export type IpcSharedDataSetTextRes = void;
-
-export const ipcSharedDataDeleteChannel = makeIpcChannelName('shared-data-delete');
-export type IpcSharedDataDeleteArgs = [widgetType: string, sharedKeyId: string, key: string];
-export type IpcSharedDataDeleteRes = void;
-
-export const ipcSharedDataClearChannel = makeIpcChannelName('shared-data-clear');
-export type IpcSharedDataClearArgs = [widgetType: string, sharedKeyId: string];
-export type IpcSharedDataClearRes = void;
-
-export const ipcSharedDataGetKeysChannel = makeIpcChannelName('shared-data-get-keys');
-export type IpcSharedDataGetKeysArgs = [widgetType: string, sharedKeyId: string];
-export type IpcSharedDataGetKeysRes = string[];
 
 /** main → renderer notification fired after any successful write to a shared
  *  data bucket, so widgets subscribing to the same key can reload. */

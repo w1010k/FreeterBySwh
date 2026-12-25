@@ -4553,6 +4553,48 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - **수정**: `src/common/base/menu.ts`, `src/common/ipc/channels.ts`, `src/main/infra/browserWindow/{browserWindow,guestKeyPolicy}.ts`, `src/main/infra/globalShortcut/globalShortcutProvider.ts`, `src/renderer/init.ts`, `src/renderer/application/useCases/appMenu/initAppMenu.ts`, `src/renderer/application/useCases/globalShortcut/initMainShortcut.ts`, `src/renderer/infra/widgetEventRelay/widgetEventRelay.ts`, `src/renderer/ui/components/app/app.tsx`, `src/renderer/ui/components/titleBar/titleBar.tsx`, `src/renderer/ui/components/widget/widget.tsx`, `src/renderer/ui/components/worktable/widgetLayout/widgetLayout.tsx`, `src/renderer/widgets/appModules.ts`, Calculator·Terminal·Webpage 위젯
 - **테스트**: 신규 `globalShortcutProvider.spec.ts`, `switchWorkflowByIndex.spec.ts`, `switchProjectByOffset.spec.ts`, 기존 spec 11개에 추가
 
+## 124. 위젯 저장 규칙 통합과 구조 정리 *(2026-12-25)*
+
+위젯마다 따로 있던 저장 규칙을 하나로 모으면서, 쓴 내용이 사라지던 경우를 고쳤다. 겹치던 내부 구조도 함께 정리했다.
+
+달라진 동작:
+
+- **설정 창의 미리보기**: Note는 읽기 전용이다. 전에는 미리보기에 쓴 글이 저장된 뒤, 원래 위젯을 편집하면 사라졌다. Web Query 미리보기에서 한 검색은 기록하지 않는다. 전에는 원래 위젯에서 다시 검색하면 사라졌다.
+- **공유 Note**: 다른 위젯이 바꾼 글을 다시 읽지 못하면 본문 대신 오류 문구를 보여 주고 저장을 막는다. 전에는 옛 글이 편집할 수 있는 채로 남아 다음 편집이 새 글을 덮어썼다. 다음에 읽기가 성공하면 돌아온다.
+- **Web Query**: 저장된 기록을 읽기 전에 한 검색도 기록에 남는다. 전에는 빠졌다. 기록을 읽지 못하면 그동안의 검색은 기록에도 제안에도 나오지 않는다 (전과 같다).
+- **App Manager**: 검색 중에도 편집 중인 앱은 목록에 남는다. Projects에만 있던 동작이다.
+- **Project Manager**: OK를 누른 뒤 복제가 끝나기 전에 Cancel을 누르면 저장하지 않는다. 전에는 창을 닫은 뒤에도 복제와 삭제가 적용됐다. 이미 복사한 위젯 데이터는 비운다. 저장하는 동안에는 목록과 설정을 고칠 수 없고, 다시 누른 OK는 무시한다.
+- **Webpage 사용자 CSS**: 설정에서 CSS를 연달아 바꿔도 앞의 CSS가 페이지에 남지 않는다.
+
+**구조**
+
+| 정리한 곳 | 전 | 후 |
+| --- | --- | --- |
+| 위젯이 저장하는 값 | 위젯 4종이 각자 구현 | `storedValue.ts` (`createStoredValue`, `useStoredValue`) |
+| 위젯 데이터의 위치 | 위젯 API와 To-Do가 따로 계산 | `widgetDataLocation.ts` |
+| 위젯 API의 셸 콜백 | 순서로 넘기는 인자 6개 | 이름이 있는 `WidgetApiHandlers` |
+| Webpage의 게스트 연결과 번역 | `widget.tsx` 안에 기능마다 한 벌 | `guestPage.ts`, `pageTranslation.ts` |
+| 터미널 시작 준비 | `main/index.ts` 안, 테스트 없음 | `terminalRuntime.ts`, `prepareProgramEnv` |
+| 데이터 저장소 IPC | 채널 22개, use case 19개, controller 4개 | 채널 7개, controller 1개 |
+| Projects와 Apps 관리 화면 | 목록과 초안이 두 벌 | `createListDraftUseCases`, `ListManager` |
+
+**까다로웠던 포인트**
+
+- 미리보기의 `dataStorage`를 통째로 읽기 전용으로 만들 수는 없다. To-Do는 미리보기와 원래 위젯이 같은 store를 쓰므로, 저장까지 막으면 화면에만 남은 항목이 재시작 뒤 사라진다.
+- 읽지 못한 값을 덮어쓰면 안 되는 것 (노트, 검색 기록, 타이머)과 덮어써도 되는 것 (활성 탭)이 다르다. 활성 탭은 읽기를 기다리지 않고 바로 저장하고, 읽기에 실패해도 고른 탭을 유지한다.
+- 첫 읽기를 기다리는 값은 그사이 위젯이 언마운트되어도 버리면 안 된다. 읽기가 끝난 뒤 저장된 값과 합쳐서 쓴다.
+- 첫 읽기 전에 검색 기록을 지우면 저장된 기록과 합치지 않고 저장된 기록도 지운다. 합치면 지운 기록이 돌아온다.
+- 저장소 통로를 합치면 앱 상태 저장소의 삭제와 비우기까지 열린다. main이 거부한다.
+- Windows 환경 변수를 복사하면 `PATH`를 찾지 못할 수 있다 (키 이름이 `Path`). 셸 목록은 살아 있는 `process.env`로 찾는다.
+- 관리 화면 목록의 색 변수는 `--freeter-listManager*` 한 벌이 됐다. 모든 테마에서 두 벌의 값이 같았다.
+
+**수정 파일**
+
+- **신규**: `src/renderer/widgets/storedValue.ts`, `src/renderer/base/widgetDataLocation.ts`, `src/renderer/widgets/webpage/{guestPage,pageTranslation,pageCss}.ts`, `src/main/infra/terminal/terminalRuntime.ts`, `src/main/infra/env/registry.ts`, `src/main/controllers/dataStorage.ts`, `src/renderer/infra/dataStorage/dataStorage.ts`, `src/renderer/application/useCases/listDraft/`, `src/renderer/application/useCases/{projectManager/projectDraft,appManager/appDraft}.ts`, `src/renderer/ui/components/listManager/`
+- **수정**: `src/main/index.ts`, `src/main/infra/env/windowsPath.ts`, `src/common/ipc/channels.ts`, `src/renderer/init.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/base/widgetApi.ts`, `src/renderer/base/state/ui.ts`, 위젯 5종 (Note, Timer, To-Do, Web Query, Webpage)의 `widget.tsx`, 두 관리 화면
+- **삭제**: 저장소별 use case, controller, adapter, 두 관리 화면의 목록과 초안 use case
+- **테스트**: 신규 spec 9개 (`storedValue`, `widgetDataLocation`, `guestPage`, `pageTranslation`, `pageCss`, `terminalRuntime`, main과 renderer의 `dataStorage`, `listDraft`). 지운 module의 spec은 함께 지웠다
+
 ## 부록: 참고 문서
 
 - `CLAUDE.md` — 이 저장소 구조·명령 가이드 (Claude Code용이지만 일반 참고용으로도 OK)

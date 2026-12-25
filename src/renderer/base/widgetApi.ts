@@ -160,58 +160,37 @@ export type WidgetApiModuleName = keyof WidgetApiModules;
 
 export interface WidgetApi extends WidgetApiCommon, WidgetApiModules { }
 
-export type WidgetApiUpdateActionBarHandler = (actionBarItems: ActionBarItems) => void;
-export type WidgetApiSetHeaderTabsHandler = (tabs: WidgetHeaderTabs | null) => void;
-export type WidgetApiSetContextMenuFactoryHandler = (factory: WidgetContextMenuFactory) => void;
-export type WidgetApiExposeApiHandler = (api: object) => void;
-export type WidgetApiSetDynamicTitleHandler = (title: string | null) => void;
-export type WidgetApiLogActivityHandler = (type: TelemetryActivityType, payload?: TelemetryActivityPayload) => void;
-export type WidgetApiCommonFactory = (
-  widgetId: EntityId,
-  updateActionBarHandler: WidgetApiUpdateActionBarHandler,
-  setContextMenuFactoryHandler: WidgetApiSetContextMenuFactoryHandler,
-  exposeApiHandler: WidgetApiExposeApiHandler,
-  setDynamicTitleHandler: WidgetApiSetDynamicTitleHandler,
-  logActivityHandler: WidgetApiLogActivityHandler,
-  setHeaderTabsHandler: WidgetApiSetHeaderTabsHandler
-) => WidgetApiCommon;
-type WidgetApiModuleFactory<N extends WidgetApiModuleName> = (widgetId: EntityId) => WidgetApiModules[N];
+/** What the widget shell does when a widget publishes something through the common part of its API. */
+export interface WidgetApiHandlers {
+  readonly updateActionBar: (actionBarItems: ActionBarItems) => void;
+  readonly setHeaderTabs: (tabs: WidgetHeaderTabs | null) => void;
+  readonly setContextMenuFactory: (factory: WidgetContextMenuFactory) => void;
+  readonly exposeApi: (api: object) => void;
+  readonly setDynamicTitle: (title: string | null) => void;
+  readonly logActivity: (type: TelemetryActivityType, payload?: TelemetryActivityPayload) => void;
+}
+
+/** The mounted widget an API object is made for. */
+export interface WidgetApiTarget {
+  readonly widgetId: EntityId;
+  /** The widgets that share project-wide data with it (`widgetDataScope`). */
+  readonly dataScope: string;
+  readonly isPreview: boolean;
+  readonly handlers: WidgetApiHandlers;
+}
+
+export type WidgetApiCommonFactory = (target: WidgetApiTarget) => WidgetApiCommon;
+type WidgetApiModuleFactory<N extends WidgetApiModuleName> = (target: WidgetApiTarget) => WidgetApiModules[N];
 export type WidgetApiModuleFactories = {
   [N in WidgetApiModuleName]: WidgetApiModuleFactory<N>;
 };
 
-export type WidgetApiFactory = (
-  widgetId: EntityId,
-  updateActionBarHandler: WidgetApiUpdateActionBarHandler,
-  setContextMenuFactoryHandler: WidgetApiSetContextMenuFactoryHandler,
-  exposeApiHandler: WidgetApiExposeApiHandler,
-  setDynamicTitleHandler: WidgetApiSetDynamicTitleHandler,
-  logActivityHandler: WidgetApiLogActivityHandler,
-  setHeaderTabsHandler: WidgetApiSetHeaderTabsHandler,
-  availableModules: WidgetApiModuleName[]
-) => WidgetApi;
+export type WidgetApiFactory = (target: WidgetApiTarget, availableModules: WidgetApiModuleName[]) => WidgetApi;
 
 export function createWidgetApiFactory(commonFactory: WidgetApiCommonFactory, moduleFactories: WidgetApiModuleFactories): WidgetApiFactory {
-  return (
-    widgetId: EntityId,
-    updateActionBarHandler: WidgetApiUpdateActionBarHandler,
-    setContextMenuFactoryHandler: WidgetApiSetContextMenuFactoryHandler,
-    exposeApiHandler: WidgetApiExposeApiHandler,
-    setDynamicTitleHandler: WidgetApiSetDynamicTitleHandler,
-    logActivityHandler: WidgetApiLogActivityHandler,
-    setHeaderTabsHandler: WidgetApiSetHeaderTabsHandler,
-    availableModules: WidgetApiModuleName[]
-  ) => ({
-    ...commonFactory(
-      widgetId,
-      updateActionBarHandler,
-      setContextMenuFactoryHandler,
-      exposeApiHandler,
-      setDynamicTitleHandler,
-      logActivityHandler,
-      setHeaderTabsHandler
-    ),
-    ...Object.fromEntries(availableModules.map(featName => ([featName, moduleFactories[featName](widgetId)])))
+  return (target, availableModules) => ({
+    ...commonFactory(target),
+    ...Object.fromEntries(availableModules.map(featName => ([featName, moduleFactories[featName](target)])))
   } as WidgetApi);
 }
 

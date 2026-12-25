@@ -4,4 +4,3 @@
  */
 
 export * from './projectManager';
-export * from './projectManagerViewModel';

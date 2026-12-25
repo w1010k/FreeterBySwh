@@ -14,7 +14,7 @@ import { PtyProvider } from '@/application/interfaces/ptyProvider';
 import { createGetWidgetApiUseCase } from '@/application/useCases/widget/getWidgetApi';
 import { ActionBarItems } from '@/base/actionBar';
 import { WidgetContextMenuFactory } from '@/base/widget';
-import { WidgetApi, WidgetApiModuleName } from '@/base/widgetApi';
+import { WidgetApi, WidgetApiModuleName, WidgetApiTarget } from '@/base/widgetApi';
 import { ObjectManager, createObjectManager } from '@common/base/objectManager';
 import { ProcessInfo } from '@common/base/process';
 import { mockShellProvider } from '@tests/infra/mocks/shellProvider';
@@ -24,12 +24,29 @@ import { fixtureAppStore } from '@tests/data/fixtures/appStore';
 import { fixtureAppState } from '@tests/base/state/fixtures/appState';
 import { fixtureWidgetA } from '@tests/base/fixtures/widget';
 import { fixtureWorkflowA } from '@tests/base/fixtures/workflow';
-import { fixtureProjectA, fixtureProjectB } from '@tests/base/fixtures/project';
+import { fixtureProjectA } from '@tests/base/fixtures/project';
 import { fixtureWidgetLayoutItemA } from '@tests/base/fixtures/widgetLayout';
 import { sharedStorageId } from '@common/base/sharedStorageId';
 import { createDeleteSharedDataKeyUseCase } from '@/application/useCases/sharedDataKey/deleteSharedDataKey';
 
 const widgetId = 'WIDGET-ID';
+
+function target(overrides?: Partial<WidgetApiTarget>): WidgetApiTarget {
+  return {
+    widgetId,
+    dataScope: 'app',
+    isPreview: false,
+    handlers: {
+      updateActionBar: jest.fn(),
+      setHeaderTabs: jest.fn(),
+      setContextMenuFactory: jest.fn(),
+      exposeApi: jest.fn(),
+      setDynamicTitle: jest.fn(),
+      logActivity: jest.fn(),
+    },
+    ...overrides
+  };
+}
 
 async function setup(deletingSharedDataKeys = new Set<string>()) {
   const clipboardProvider: jest.MockedObject<ClipboardProvider> = {
@@ -199,7 +216,7 @@ describe('getWidgetApiUseCase()', () => {
       getWidgetApiUseCase
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase('WIDGET-ID', false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, requiredModules);
+    const widgetApi = getWidgetApiUseCase(target(), requiredModules);
 
     expect(widgetApi).toEqual(expectWidgetApi);
   })
@@ -214,18 +231,19 @@ describe('getWidgetApiUseCase()', () => {
     const exposeApiHandler = jest.fn();
     const setDynamicTitleHandler = jest.fn();
     const setHeaderTabsHandler = jest.fn();
+    const logActivityHandler = jest.fn();
 
-    const widgetApi = getWidgetApiUseCase(
-      widgetId,
-      false,
-      updateWidgetActionBarHandler,
-      setContextMenuFactoryHandler,
-      exposeApiHandler,
-      setDynamicTitleHandler,
-      () => undefined,
-      setHeaderTabsHandler,
-      []
-    );
+    const widgetApi = getWidgetApiUseCase(target({
+      isPreview: false,
+      handlers: {
+        updateActionBar: updateWidgetActionBarHandler,
+        setHeaderTabs: setHeaderTabsHandler,
+        setContextMenuFactory: setContextMenuFactoryHandler,
+        exposeApi: exposeApiHandler,
+        setDynamicTitle: setDynamicTitleHandler,
+        logActivity: logActivityHandler,
+      }
+    }), []);
 
     widgetApi.setContextMenuFactory(testVal as unknown as WidgetContextMenuFactory);
     expect(setContextMenuFactoryHandler).toHaveBeenCalledTimes(1);
@@ -246,6 +264,10 @@ describe('getWidgetApiUseCase()', () => {
     widgetApi.setHeaderTabs(null);
     expect(setHeaderTabsHandler).toHaveBeenCalledTimes(1);
     expect(setHeaderTabsHandler).toHaveBeenCalledWith(null);
+
+    widgetApi.logActivity('web_search', { text: testVal });
+    expect(logActivityHandler).toHaveBeenCalledTimes(1);
+    expect(logActivityHandler).toHaveBeenCalledWith('web_search', { text: testVal });
   })
 
   it('should correctly setup common properties, when forPreview is true', async () => {
@@ -258,18 +280,19 @@ describe('getWidgetApiUseCase()', () => {
     const exposeApiHandler = jest.fn();
     const setDynamicTitleHandler = jest.fn();
     const setHeaderTabsHandler = jest.fn();
+    const logActivityHandler = jest.fn();
 
-    const widgetApi = getWidgetApiUseCase(
-      widgetId,
-      true,
-      updateWidgetActionBarHandler,
-      setContextMenuFactoryHandler,
-      exposeApiHandler,
-      setDynamicTitleHandler,
-      () => undefined,
-      setHeaderTabsHandler,
-      []
-    );
+    const widgetApi = getWidgetApiUseCase(target({
+      isPreview: true,
+      handlers: {
+        updateActionBar: updateWidgetActionBarHandler,
+        setHeaderTabs: setHeaderTabsHandler,
+        setContextMenuFactory: setContextMenuFactoryHandler,
+        exposeApi: exposeApiHandler,
+        setDynamicTitle: setDynamicTitleHandler,
+        logActivity: logActivityHandler,
+      }
+    }), []);
 
     widgetApi.setContextMenuFactory(testVal as unknown as WidgetContextMenuFactory);
     expect(setContextMenuFactoryHandler).not.toHaveBeenCalled();
@@ -285,6 +308,9 @@ describe('getWidgetApiUseCase()', () => {
 
     widgetApi.setHeaderTabs(null);
     expect(setHeaderTabsHandler).not.toHaveBeenCalled();
+
+    widgetApi.logActivity('web_search', { text: testVal });
+    expect(logActivityHandler).not.toHaveBeenCalled();
   })
 
   it('should correctly setup clipboard module', async () => {
@@ -293,7 +319,7 @@ describe('getWidgetApiUseCase()', () => {
       clipboardProvider
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['clipboard']);
+    const widgetApi = getWidgetApiUseCase(target(), ['clipboard']);
 
     widgetApi.clipboard.writeBookmark('title', 'url');
     expect(clipboardProvider.writeBookmark).toHaveBeenCalledTimes(1);
@@ -313,7 +339,7 @@ describe('getWidgetApiUseCase()', () => {
       widgetDataStorageManager
     } = await setup()
     const testVal = 'TEST-VALUE';
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['dataStorage']);
+    const widgetApi = getWidgetApiUseCase(target(), ['dataStorage']);
     const widgetDataStorage = await widgetDataStorageManager.getObject(widgetId);
 
     await widgetApi.dataStorage.clear();
@@ -339,7 +365,7 @@ describe('getWidgetApiUseCase()', () => {
     const widget = fixtureWidgetA({ id: widgetId, type: 'note', settings: { sharedKeyId: null } });
     let state = ctx.appStore.get();
     ctx.appStore.set({ ...state, entities: { ...state.entities, widgets: { [widgetId]: widget } } });
-    const api = ctx.getWidgetApiUseCase(widgetId, false, jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), ['dataStorage']);
+    const api = ctx.getWidgetApiUseCase(target(), ['dataStorage']);
     const writer = api.dataStorage.captureTextWriter!();
     state = ctx.appStore.get();
     ctx.appStore.set({ ...state, entities: { ...state.entities,
@@ -359,7 +385,7 @@ describe('getWidgetApiUseCase()', () => {
     ctx.appStore.set({ ...state, entities: { ...state.entities, widgets: { [widgetId]: widget },
       sharedDataKeys: { KEY: { id: 'KEY', widgetType: 'note', name: 'Shared' } },
     } });
-    const api = ctx.getWidgetApiUseCase(widgetId, false, jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), ['dataStorage']);
+    const api = ctx.getWidgetApiUseCase(target(), ['dataStorage']);
     const writer = api.dataStorage.captureTextWriter!();
     await ctx.sharedDataStorage.clear();
     state = ctx.appStore.get();
@@ -377,7 +403,7 @@ describe('getWidgetApiUseCase()', () => {
     ctx.appStore.set({ ...state, entities: { ...state.entities, widgets: { [widgetId]: widget },
       sharedDataKeys: { KEY: { id: 'KEY', widgetType: 'note', name: 'Shared' } },
     } });
-    const api = ctx.getWidgetApiUseCase(widgetId, false, jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), jest.fn(), ['dataStorage']);
+    const api = ctx.getWidgetApiUseCase(target(), ['dataStorage']);
     const writer = api.dataStorage.captureTextWriter!();
     let failClear!: (error: Error) => void;
     ctx.widgetDataStorage.clear.mockImplementation(() => new Promise((_resolve, reject) => { failClear = reject; }));
@@ -410,7 +436,7 @@ describe('getWidgetApiUseCase()', () => {
       processProvider
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['process']);
+    const widgetApi = getWidgetApiUseCase(target(), ['process']);
 
     const processInfo = { some: 'info' } as unknown as ProcessInfo;
     processProvider.getProcessInfo.mockReturnValue(processInfo)
@@ -425,7 +451,7 @@ describe('getWidgetApiUseCase()', () => {
       shellProvider
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['shell']);
+    const widgetApi = getWidgetApiUseCase(target(), ['shell']);
 
     widgetApi.shell.openApp('app/path', ['arg1', 'arg2']);
     expect(shellProvider.openApp).toHaveBeenCalledTimes(1);
@@ -446,7 +472,7 @@ describe('getWidgetApiUseCase()', () => {
       fsProvider
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['fs']);
+    const widgetApi = getWidgetApiUseCase(target(), ['fs']);
 
     widgetApi.fs.getHomeDir();
     expect(fsProvider.getHomeDir).toHaveBeenCalledTimes(1);
@@ -459,7 +485,7 @@ describe('getWidgetApiUseCase()', () => {
       iconProvider
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['icon']);
+    const widgetApi = getWidgetApiUseCase(target(), ['icon']);
 
     widgetApi.icon.getFileIcon('/some/path');
     expect(iconProvider.getFileIcon).toHaveBeenLastCalledWith('/some/path', undefined);
@@ -480,7 +506,7 @@ describe('getWidgetApiUseCase()', () => {
       terminalProvider
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['terminal']);
+    const widgetApi = getWidgetApiUseCase(target(), ['terminal']);
 
     widgetApi.terminal.execCmdLines(['cmd1', 'cmd2'], 'cwd');
     expect(terminalProvider.execCmdLines).toHaveBeenCalledTimes(1);
@@ -493,7 +519,7 @@ describe('getWidgetApiUseCase()', () => {
       getWidgetsInCurrentWorkflowUseCase
     } = await setup()
 
-    const widgetApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['widgets']);
+    const widgetApi = getWidgetApiUseCase(target(), ['widgets']);
 
     widgetApi.widgets.getWidgetsInCurrentWorkflow('widget-type');
     expect(getWidgetsInCurrentWorkflowUseCase).toHaveBeenCalledTimes(1);
@@ -501,9 +527,8 @@ describe('getWidgetApiUseCase()', () => {
   })
 
   it('confirm() asks through an OS message box and is true only for the OK button', async () => {
-    const noop = () => undefined;
     const { getWidgetApiUseCase, dialogProvider } = await setup();
-    const widgetApi = getWidgetApiUseCase('W', false, noop, noop, noop, noop, noop, noop, []);
+    const widgetApi = getWidgetApiUseCase(target(), []);
 
     dialogProvider.showMessageBox.mockResolvedValueOnce({ response: 0 });
     await expect(widgetApi.confirm('Delete 2 items?', 'Delete Items')).resolves.toBe(true);
@@ -516,7 +541,6 @@ describe('getWidgetApiUseCase()', () => {
   })
 
   describe('revealWidget', () => {
-    const noop = () => undefined;
     async function setupWidgetInProject() {
       const ctx = await setup();
       const workflow = fixtureWorkflowA({ layout: [fixtureWidgetLayoutItemA({ widgetId })] });
@@ -538,7 +562,7 @@ describe('getWidgetApiUseCase()', () => {
       const {
         getWidgetApiUseCase, switchProjectUseCase, switchWorkflowUseCase, showBrowserWindowUseCase, workflow, project
       } = await setupWidgetInProject();
-      const widgetApi = getWidgetApiUseCase(widgetId, false, noop, noop, noop, noop, noop, noop, []);
+      const widgetApi = getWidgetApiUseCase(target(), []);
 
       widgetApi.revealWidget();
 
@@ -552,7 +576,7 @@ describe('getWidgetApiUseCase()', () => {
     it('only shows the window for a widget in no workflow (shelf)', async () => {
       const { getWidgetApiUseCase, switchProjectUseCase, switchWorkflowUseCase, showBrowserWindowUseCase } = await setupWidgetInProject();
 
-      getWidgetApiUseCase('SHELF-WIDGET', false, noop, noop, noop, noop, noop, noop, []).revealWidget();
+      getWidgetApiUseCase(target({ widgetId: 'SHELF-WIDGET' }), []).revealWidget();
 
       expect(switchProjectUseCase).not.toHaveBeenCalled();
       expect(switchWorkflowUseCase).not.toHaveBeenCalled();
@@ -562,7 +586,7 @@ describe('getWidgetApiUseCase()', () => {
     it('does nothing in a preview', async () => {
       const { getWidgetApiUseCase, switchProjectUseCase, switchWorkflowUseCase, showBrowserWindowUseCase } = await setupWidgetInProject();
 
-      const previewApi = getWidgetApiUseCase(widgetId, true, noop, noop, noop, noop, noop, noop, []);
+      const previewApi = getWidgetApiUseCase(target({ isPreview: true }), []);
       previewApi.revealWidget();
 
       expect(switchProjectUseCase).not.toHaveBeenCalled();
@@ -587,7 +611,7 @@ describe('getWidgetApiUseCase()', () => {
         }
       });
       const getObject = jest.spyOn(ctx.sharedDataStorageManager, 'getObject');
-      const widgetApi = ctx.getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['dataStorage']);
+      const widgetApi = ctx.getWidgetApiUseCase(target({ dataScope: project.id }), ['dataStorage']);
       if (readFirst) {
         await widgetApi.dataStorage.getJson('todo');
         expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', project.id));
@@ -627,7 +651,7 @@ describe('getWidgetApiUseCase()', () => {
       await widgetApi.dataStorage.setJson('todo', { items: [] });
       expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', project.id));
 
-      const shelfApi = getWidgetApiUseCase(widgetId, false, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, () => undefined, ['dataStorage']);
+      const shelfApi = getWidgetApiUseCase(target(), ['dataStorage']);
       await shelfApi.dataStorage.setJson('todo', { items: [] });
       expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', 'app'));
     })
@@ -647,21 +671,15 @@ describe('getWidgetApiUseCase()', () => {
       expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', project.id));
     })
 
-    it('follows its workflow when the workflow moves to another project', async () => {
-      const { appStore, getObject, widgetApi, workflow, project } = await setupTodoInProject();
-      const projectB = fixtureProjectB({ workflowIds: [workflow.id] });
-      const state = appStore.get();
-      appStore.set({
-        ...state,
-        entities: {
-          ...state.entities,
-          projects: { [project.id]: { ...project, workflowIds: [] }, [projectB.id]: projectB },
-        }
-      });
+    it('keeps each instance on its own project when the workflow moves to another project', async () => {
+      const { getObject, getWidgetApiUseCase, widgetApi, project } = await setupTodoInProject();
+      const movedApi = getWidgetApiUseCase(target({ dataScope: 'PROJECT-B' }), ['dataStorage']);
+
+      await movedApi.dataStorage.setJson('todo', { items: [] });
+      expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', 'PROJECT-B'));
 
       await widgetApi.dataStorage.setJson('todo', { items: [] });
-
-      expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', projectB.id));
+      expect(getObject).toHaveBeenLastCalledWith(sharedStorageId('to-do-list', project.id));
     })
   })
 

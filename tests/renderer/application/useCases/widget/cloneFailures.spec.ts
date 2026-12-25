@@ -47,9 +47,9 @@ describe.each(actions)('%s copy failure', action => {
         modalScreens: {
           order: ['projectManager'],
           data: fixtureModalScreensData({ projectManager: {
-            projects: { [project.id]: project, [duplicate.id]: duplicate },
-            projectIds: [project.id, duplicate.id], duplicateProjectIds: { [duplicate.id]: project.id },
-            deleteProjectIds: {}, currentProjectId: project.id
+            items: { [project.id]: project, [duplicate.id]: duplicate },
+            ids: [project.id, duplicate.id], duplicateIds: { [duplicate.id]: project.id },
+            deleteIds: {}, currentId: project.id
           } })
         }
       }
@@ -77,7 +77,8 @@ describe.each(actions)('%s copy failure', action => {
       widget: () => createPasteWidgetToWorkflowUseCase({ appStore, cloneWidgetToWidgetLayoutSubCase })('widget-copy', workflow.id),
       workflow: () => createPasteWorkflowUseCase({ appStore, cloneWorkflowSubCase, deactivateWorkflowUseCase })('workflow-copy'),
       project: () => createSaveChangesInProjectManagerUseCase({
-        appStore, cloneWorkflowSubCase, deactivateWorkflowUseCase, createWorkflowSubCase: jest.fn()
+        appStore, cloneWorkflowSubCase, deactivateWorkflowUseCase, createWorkflowSubCase: jest.fn(),
+        widgetDataStorageManager: { getObject: jest.fn(), copyObjectData }
       })(),
       dropShelf: () => createDropOnTopBarListUseCase({
         appStore, idGenerator, cloneWidgetToWidgetListSubCase, createWidgetSubCase: jest.fn(), addItemToWidgetListSubCase: jest.fn()

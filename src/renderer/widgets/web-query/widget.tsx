@@ -6,7 +6,8 @@
 import { Button, ReactComponent, WidgetReactComponentProps } from '@/widgets/appModules';
 import { Settings, SettingsMode, QueryEntry, defaultEngine, enginesById, enginePlaceholder } from './settings';
 import styles from './widget.module.scss';
-import { SubmitEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { SubmitEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useStoredValue } from '@/widgets/storedValue';
 import { querySvg } from '@/widgets/web-query/icons';
 import { sanitizeUrl } from '@common/helpers/sanitizeUrl';
 import { WebpageExposedApi } from '@/widgets/interfaces';
@@ -126,52 +127,39 @@ function QueryRow({ entry, mode, widgetApi, historyListId, onSubmitted }: QueryR
   );
 }
 
-function WidgetComp({settings, widgetApi}: WidgetReactComponentProps<Settings>) {
-  const { dataStorage, setContextMenuFactory } = widgetApi;
-  const [history, setHistory] = useState<string[]>([]);
-  const historyRef = useRef<string[]>([]);
-  const historyLoaded = useRef(false);
-  const listId = useId();
+const noHistory: string[] = [];
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const data = await dataStorage.getJson(historyKey);
-      if (!cancelled) {
-        historyLoaded.current = true;
-      }
-      if (!cancelled && Array.isArray(data)) {
-        const loaded = data.filter((x): x is string => typeof x === 'string').slice(0, maxHistory);
-        historyRef.current = loaded;
-        setHistory(loaded);
-      }
-    })().catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [dataStorage]);
+const parseHistory = (stored: unknown) => (
+  Array.isArray(stored) ? stored.filter((x): x is string => typeof x === 'string').slice(0, maxHistory) : noHistory
+);
+
+/** The queries, newest first, without repeats and no longer than the history may be. */
+const joinHistory = (newer: string[], older: string[]) => [...new Set([...newer, ...older])].slice(0, maxHistory);
+
+function WidgetComp({env, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
+  const { dataStorage, setContextMenuFactory } = widgetApi;
+  const { value: history, setValue: setHistory, getValue: getHistory } = useStoredValue<string[]>({
+    dataStorage,
+    storageKey: historyKey,
+    isPreview: !!env.isPreview,
+    initial: noHistory,
+    parse: parseHistory,
+    merge: (stored, typed) => (typed.length === 0 ? typed : joinHistory(typed, stored)),
+  });
+  const listId = useId();
 
   const addToHistory = useCallback((typed: string) => {
     const query = typed.trim();
-    if (query === '' || !historyLoaded.current) {
-      return;
+    if (query !== '') {
+      setHistory(prev => joinHistory([query], prev));
     }
-    const next = [query, ...historyRef.current.filter(q => q !== query)].slice(0, maxHistory);
-    historyRef.current = next;
-    setHistory(next);
-    dataStorage.setJson(historyKey, next);
-  }, [dataStorage]);
+  }, [setHistory]);
 
-  const clearHistory = useCallback(() => {
-    if (!historyLoaded.current) {
-      return;
-    }
-    historyRef.current = [];
-    setHistory([]);
-    dataStorage.setJson(historyKey, []);
-  }, [dataStorage]);
+  const clearHistory = useCallback(() => setHistory(noHistory), [setHistory]);
 
   useEffect(() => {
-    setContextMenuFactory(createContextMenuFactory(() => historyRef.current.length > 0, clearHistory));
-  }, [setContextMenuFactory, clearHistory]);
+    setContextMenuFactory(createContextMenuFactory(() => getHistory().length > 0, clearHistory));
+  }, [setContextMenuFactory, getHistory, clearHistory]);
 
   return (
     <div className={styles['web-query']}>
