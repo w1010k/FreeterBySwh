@@ -85,6 +85,10 @@ describe('failed widget data copy', () => {
     } else {
       copy.mockRejectedValueOnce(new Error('Disk unavailable'));
     }
+    const clear = jest.fn();
+    jest.mocked(widgetDataStorageManagerMock.getObject).mockResolvedValue({ clear } as unknown as DataStorageRenderer);
     await expect(cloneWidgetSubCase(fixtureWidgetA())).rejects.toThrow();
+    expect(jest.mocked(widgetDataStorageManagerMock.getObject).mock.calls).toEqual([['SOME-ID']]);
+    expect(clear).toHaveBeenCalledTimes(1);
   });
 });

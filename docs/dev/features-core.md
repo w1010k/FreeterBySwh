@@ -181,7 +181,7 @@
   3. 복제 표시 (`duplicateIds`: 새 id → 원본 id)마다 `cloneWorkflowSubCase`로 workflow와 위젯 데이터를 복사한다. 삭제 표시한 복제본은 건너뛴다.
   4. 삭제 표시 프로젝트의 workflow와 widget 엔티티를 지우고 Memory Saver에서 비활성화한다. 복제가 먼저이므로 복제 직후 원본을 지워도 사본은 남는다.
   5. 현재 프로젝트가 목록에 없으면 첫 프로젝트로 전환한다.
-  - 저장 중에 다시 누른 OK는 무시한다. 저장 중에는 목록과 설정을 고칠 수 없고, Cancel을 누르면 저장하지 않고 이미 복사한 위젯 데이터를 비운다 (빈 폴더는 남는다) [fork #124]. 복제본은 원본의 프로젝트 설정 (Memory Saver 포함)을 이어받는다.
+  - 저장 중에 다시 누른 OK는 무시한다. 저장 중에는 목록과 설정을 고칠 수 없고, Cancel을 누르면 다음 위젯부터 복사를 멈추고 저장하지 않는다. 취소하거나 복사가 실패하면 이미 복사한 위젯 데이터를 비운다 (빈 폴더는 남는다) [fork #124]. 복제본은 원본의 프로젝트 설정 (Memory Saver 포함)을 이어받는다.
   - 이미 열린 설정 화면을 메뉴나 단축키로 다시 열면 초안을 두고 맨 위로만 올린다 (`openModalScreen`).
 
 상태: `entities.projects`, `ui.projectSwitcher.{projectIds, currentProjectId, pos}`, 초안

@@ -7,7 +7,7 @@ import { createPageCss } from '@/widgets/webpage/pageCss';
 
 const settle = async () => { for (let i = 0; i < 20; i++) { await Promise.resolve(); } };
 
-/** A page that inserts CSS only when `finishInsert` is called. */
+/** A page that inserts CSS only when `finishInserts` is called. */
 function setup() {
   const shown = new Map<string, string>();
   const waiting: (() => void)[] = [];
@@ -25,7 +25,14 @@ function setup() {
       await settle();
     }
   };
-  return { page, finishInserts, shown: () => [...shown.values()], navigate: () => shown.clear() };
+  /** A new page; in another process the keys start again. */
+  const navigate = (isNewProcess = false) => {
+    shown.clear();
+    if (isNewProcess) {
+      n = 0;
+    }
+  };
+  return { page, finishInserts, shown: () => [...shown.values()], navigate };
 }
 
 describe('createPageCss()', () => {
@@ -54,16 +61,49 @@ describe('createPageCss()', () => {
     expect(page.insertCSS).toHaveBeenCalledTimes(1);
   });
 
-  it('inserts the CSS again in a new page, without removing a key of the old one', async () => {
+  it.each([false, true])('inserts the CSS again in a new page (new process: %s)', async isNewProcess => {
+    const { page, finishInserts, shown, navigate } = setup();
+    const pageCss = createPageCss();
+    pageCss.pageReady(page, 'a{}');
+    await finishInserts();
+    navigate(isNewProcess);
+    pageCss.pageReady(page, 'a{}');
+    await finishInserts();
+    expect(shown()).toEqual(['a{}']);
+  });
+
+  it.each(['before', 'after'])('can remove CSS set while the new page was loading, when its insert ended %s dom-ready', async when => {
     const { page, finishInserts, shown, navigate } = setup();
     const pageCss = createPageCss();
     pageCss.pageReady(page, 'a{}');
     await finishInserts();
     navigate();
+    pageCss.set(page, 'b{}');
+    await (when === 'before' ? finishInserts() : settle());
+    pageCss.pageReady(page, 'b{}');
+    await finishInserts();
+    expect(shown()).toEqual(['b{}']);
+    pageCss.set(page, 'c{}');
+    await finishInserts();
+    expect(shown()).toEqual(['c{}']);
+    pageCss.set(page, '');
+    await finishInserts();
+    expect(shown()).toEqual([]);
+  });
+
+  it('keeps the CSS of a page in a new process when the old page answers late with the same key', async () => {
+    const { page, finishInserts, shown, navigate } = setup();
+    const pageCss = createPageCss();
+    let answerOldPage!: (key: string) => void;
+    page.insertCSS.mockImplementationOnce(() => new Promise(resolve => { answerOldPage = resolve; }));
     pageCss.pageReady(page, 'a{}');
+    await settle();
+    navigate(true);
+    pageCss.pageReady(page, 'a{}');
+    await settle();
+    answerOldPage('key1');
     await finishInserts();
     expect(shown()).toEqual(['a{}']);
-    expect(page.removeInsertedCSS).not.toHaveBeenCalled();
   });
 
   it('does not wait for an insert the old page never answered', async () => {

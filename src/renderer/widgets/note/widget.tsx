@@ -49,12 +49,39 @@ function limitUndoHistory(editor: Editor, length: number) {
   }
 }
 
+/** Shows `text` in the editor. When the caret is in it, the caret stays at its place, or (`setSelection` sees to that) at the nearest one left. */
+function setEditorText(editor: Editor, text: string) {
+  const focus = editor.e?.contains(document.activeElement) ? editor.getSelection() : null;
+  const anchor = focus && editor.getSelection(true);
+  editor.setContent(text);
+  if (focus) {
+    editor.setSelection(focus, anchor);
+  }
+}
+
+function setTextAreaText(textArea: HTMLTextAreaElement, text: string) {
+  const { selectionStart, selectionEnd } = textArea;
+  textArea.value = text;
+  if (document.activeElement === textArea) {
+    textArea.setSelectionRange(selectionStart, selectionEnd);
+  }
+}
+
+/** Turns off every way to change the text. TinyMDE's inline style wins over the attribute, and its click handler toggles task checkboxes regardless. */
+function makeReadOnly(editorEl: HTMLElement) {
+  editorEl.setAttribute('contenteditable', 'false');
+  editorEl.style.removeProperty('-webkit-user-modify');
+  editorEl.addEventListener('click', e => e.stopPropagation(), true);
+}
+
 function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Settings>) {
   const {updateActionBar, setContextMenuFactory, dataStorage} = widgetApi;
   const isPreview = !!env.isPreview;
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const loadedNote = useRef('');
   const pendingReload = useRef(false);
+  const hasOwnEdits = useRef(false);
+  const isShowingLoadedNote = useRef(false);
   const editorRef = useRef<Editor | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -70,17 +97,34 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
     }
   }, [isLoaded, updateActionBar, setContextMenuFactory, widgetApi]);
 
+  /** The user has typed here since the last read or blur, so a loaded text must wait for the blur. */
+  const isEditing = useCallback(() => {
+    const editorEl = editorRef.current?.e;
+    const isFocused = editorEl ? editorEl.contains(document.activeElement) : document.activeElement === textAreaRef.current;
+    return isFocused && hasOwnEdits.current;
+  }, []);
+
   const showLoadedNote = useEffectEvent((next: string) => {
+    if (isEditing()) {
+      pendingReload.current = true;
+      return;
+    }
     loadedNote.current = next;
+    hasOwnEdits.current = false;
     setLoadFailed(false);
     updateCounts.cancel();
     setCounts(computeCounts(next));
     if (editorRef.current) {
       if (editorRef.current.getContent() !== next) {
-        editorRef.current.setContent(next);
+        isShowingLoadedNote.current = true;
+        try {
+          setEditorText(editorRef.current, next);
+        } finally {
+          isShowingLoadedNote.current = false;
+        }
       }
     } else if (textAreaRef.current && textAreaRef.current.value !== next) {
-      textAreaRef.current.value = next;
+      setTextAreaText(textAreaRef.current, next);
     }
     setIsLoaded(true);
   });
@@ -92,6 +136,7 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
   const storedNote = useRef<StoredValue<string> | null>(null);
   const updNote = useCallback((note: string) => {
     loadedNote.current = note;
+    hasOwnEdits.current = true;
     storedNote.current?.save(note);
     updateCounts(note);
   }, [updateCounts])
@@ -108,6 +153,7 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
 
   const handleBlur = useCallback(() => {
     storedNote.current?.flush();
+    hasOwnEdits.current = false;
     if (pendingReload.current) {
       loadNote();
     }
@@ -142,11 +188,6 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
     }
   }, []);
 
-  const isEditing = useCallback(() => {
-    const editorEl = editorRef.current?.e;
-    return editorEl ? editorEl.contains(document.activeElement) : document.activeElement === textAreaRef.current;
-  }, []);
-
   useSharedDataChangedEffect(
     noteWidgetType,
     settings.sharedKeyId,
@@ -170,19 +211,24 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
     limitUndoHistory(editor, loadedNote.current.length);
     editor.addEventListener('change', e => {
       limitUndoHistory(editor, e.content.length);
-      updNote(e.content);
+      if (!isShowingLoadedNote.current) {
+        updNote(e.content);
+      }
     });
+    const handleInput = () => { hasOwnEdits.current = true; };
     const editorEl = editor.e;
     if (editorEl) {
       editorEl.spellcheck = settings.spellCheck;
       if (isPreview) {
-        editorEl.setAttribute('contenteditable', 'false');
+        makeReadOnly(editorEl);
       }
+      editorEl.addEventListener('input', handleInput);
       editorEl.addEventListener('focusout', handleBlur);
     }
     return () => {
       editorRef.current = null;
       if (editorEl) {
+        editorEl.removeEventListener('input', handleInput);
         editorEl.removeEventListener('focusout', handleBlur);
       }
       editor.destroy();

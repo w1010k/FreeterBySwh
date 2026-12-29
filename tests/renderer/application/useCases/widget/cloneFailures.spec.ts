@@ -59,8 +59,9 @@ describe.each(actions)('%s copy failure', action => {
     const copyObjectData = failure === 'false'
       ? jest.fn().mockResolvedValue(false) : jest.fn().mockRejectedValue(new Error('Disk failed'));
     const idGenerator = () => 'clone-id';
+    const widgetDataStorageManager = { copyObjectData, getObject: jest.fn() };
     const cloneWidgetSubCase = createCloneWidgetSubCase({
-      idGenerator, onCopyError, widgetDataStorageManager: { copyObjectData, getObject: jest.fn() }
+      idGenerator, onCopyError, widgetDataStorageManager
     });
     const cloneWidgetToWidgetListSubCase = createCloneWidgetToWidgetListSubCase({
       cloneWidgetSubCase, addItemToWidgetListSubCase: jest.fn()
@@ -69,7 +70,8 @@ describe.each(actions)('%s copy failure', action => {
       cloneWidgetSubCase, addItemToWidgetLayoutSubCase: jest.fn()
     });
     const cloneWorkflowSubCase = createCloneWorkflowSubCase({
-      idGenerator, cloneWidgetLayoutItemSubCase: createCloneWidgetLayoutItemSubCase({ idGenerator, cloneWidgetSubCase })
+      idGenerator, cloneWidgetLayoutItemSubCase: createCloneWidgetLayoutItemSubCase({ idGenerator, cloneWidgetSubCase }),
+      widgetDataStorageManager
     });
     const deactivateWorkflowUseCase = jest.fn();
     const run = {
@@ -78,7 +80,7 @@ describe.each(actions)('%s copy failure', action => {
       workflow: () => createPasteWorkflowUseCase({ appStore, cloneWorkflowSubCase, deactivateWorkflowUseCase })('workflow-copy'),
       project: () => createSaveChangesInProjectManagerUseCase({
         appStore, cloneWorkflowSubCase, deactivateWorkflowUseCase, createWorkflowSubCase: jest.fn(),
-        widgetDataStorageManager: { getObject: jest.fn(), copyObjectData }
+        widgetDataStorageManager
       })(),
       dropShelf: () => createDropOnTopBarListUseCase({
         appStore, idGenerator, cloneWidgetToWidgetListSubCase, createWidgetSubCase: jest.fn(), addItemToWidgetListSubCase: jest.fn()

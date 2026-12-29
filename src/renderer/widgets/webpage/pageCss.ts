@@ -8,7 +8,7 @@ export type StyledPage = Pick<Electron.WebviewTag, 'insertCSS' | 'removeInserted
 export interface PageCss {
   /** Shows the page with this CSS in place of the last one. */
   set: (page: StyledPage, css: string) => void;
-  /** Call on every dom-ready: a new page has none of the CSS inserted before. */
+  /** Call on every dom-ready. CSS set while the page was loading may already be in it: it is replaced, not added to. */
   pageReady: (page: StyledPage, css: string) => void;
 }
 
@@ -32,6 +32,7 @@ export function createPageCss(): PageCss {
       const old = inserted;
       const key = css === '' ? '' : await page.insertCSS(css);
       if (thisPage !== pageNumber) {
+        queue = queue.then(() => (inserted?.key === key ? undefined : page.removeInsertedCSS(key))).catch(() => undefined);
         return;
       }
       inserted = css === '' ? null : { key, css };
@@ -49,6 +50,9 @@ export function createPageCss(): PageCss {
     pageReady: (page, css) => {
       wanted = css.trim() === '' ? '' : css;
       pageNumber++;
+      if (inserted) {
+        page.removeInsertedCSS(inserted.key).catch(() => undefined);
+      }
       inserted = null;
       queue = Promise.resolve();
       update(page);

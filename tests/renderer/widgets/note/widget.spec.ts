@@ -263,7 +263,30 @@ describe('Note Widget', () => {
     expect(setText).toHaveBeenCalledWith('note', 'BYE');
   })
 
-  it('should defer a remote change while the note is focused and apply it on blur', async () => {
+  it('should apply a remote change at once while the note is focused without edits, and keep the caret', async () => {
+    const getText = jest.fn().mockResolvedValue('OLD');
+    const setText = jest.fn();
+    setupWidgetSut(widgetType, { spellCheck: false, markdown: false, sharedKeyId: 'K' }, {
+      mockWidgetApi: { dataStorage: { getText, setText } }
+    });
+    await waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>('textbox')).toHaveValue('OLD'));
+    const textbox = screen.getByRole<HTMLTextAreaElement>('textbox');
+    act(() => { textbox.focus(); });
+    textbox.setSelectionRange(1, 2);
+    getText.mockResolvedValue('OLD and a new paragraph');
+
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent(SHARED_DATA_CHANGED_EVENT, { detail: { widgetType: 'note', sharedKeyId: 'K' } }));
+    });
+
+    expect(textbox).toHaveValue('OLD and a new paragraph');
+    expect([textbox.selectionStart, textbox.selectionEnd]).toEqual([1, 2]);
+    fireEvent.change(textbox, { target: { value: 'OLD and a new paragraph!' } });
+    act(() => jest.advanceTimersByTime(800));
+    expect(setText.mock.calls).toEqual([['note', 'OLD and a new paragraph!']]);
+  })
+
+  it('should defer a remote change while the note is being edited and apply it on blur', async () => {
     const getText = jest.fn().mockResolvedValue('OLD');
     setupWidgetSut(widgetType, { spellCheck: false, markdown: false, sharedKeyId: 'K' }, {
       mockWidgetApi: { dataStorage: { getText } }
@@ -273,13 +296,14 @@ describe('Note Widget', () => {
     const textbox = screen.getByRole<HTMLTextAreaElement>('textbox');
 
     act(() => { textbox.focus(); });
+    fireEvent.change(textbox, { target: { value: 'OLD, edited' } });
     getText.mockResolvedValue('NEW');
 
-    act(() => {
+    await act(async () => {
       window.dispatchEvent(new CustomEvent(SHARED_DATA_CHANGED_EVENT, { detail: { widgetType: 'note', sharedKeyId: 'K' } }));
     });
 
-    expect(textbox).toHaveValue('OLD');
+    expect(textbox).toHaveValue('OLD, edited');
 
     act(() => { fireEvent.blur(textbox); });
     await waitFor(() => expect(textbox).toHaveValue('NEW'));

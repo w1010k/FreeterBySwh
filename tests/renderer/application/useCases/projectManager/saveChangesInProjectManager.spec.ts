@@ -42,9 +42,11 @@ async function setup(initState: AppState) {
     copyObjectData: jest.fn().mockResolvedValue(true),
     getObject: jest.fn(async (id: string) => ({ clear: async () => { clearedWidgetIds.push(id); } }) as DataStorageRenderer)
   };
+  const onCopyError = jest.fn();
   const cloneWidgetSubCase = createCloneWidgetSubCase({
     idGenerator: widgetIdGeneratorMock,
-    widgetDataStorageManager
+    widgetDataStorageManager,
+    onCopyError
   })
   const cloneWidgetLayoutItemSubCase = createCloneWidgetLayoutItemSubCase({
     cloneWidgetSubCase,
@@ -52,7 +54,8 @@ async function setup(initState: AppState) {
   })
   const cloneWorkflowSubCase = createCloneWorkflowSubCase({
     cloneWidgetLayoutItemSubCase,
-    idGenerator: workflowIdGeneratorMock
+    idGenerator: workflowIdGeneratorMock,
+    widgetDataStorageManager
   });
   const createWorkflowSubCase = createCreateWorkflowSubCase({
     idGenerator: workflowIdGeneratorMock
@@ -69,6 +72,7 @@ async function setup(initState: AppState) {
   return {
     appStore,
     clearedWidgetIds,
+    onCopyError,
     widgetDataStorageManager,
     saveChangesInProjectManagerUseCase,
     workflowIdGeneratorMock,
@@ -190,6 +194,72 @@ describe('saveChangesInProjectManagerUseCase()', () => {
     const copiedWidgetIds = widgetDataStorageManager.copyObjectData.mock.calls.map(([, toId]) => toId);
     expect(copiedWidgetIds).toHaveLength(1);
     expect(clearedWidgetIds).toEqual(copiedWidgetIds);
+  });
+
+  describe('when a duplicate project with two workflows of two widgets each is not saved', () => {
+    async function setupDuplicate() {
+      const widgets = [fixtureWidgetA(), fixtureWidgetB()];
+      const layout = [fixtureWidgetLayoutItemA({ widgetId: widgets[0].id }), fixtureWidgetLayoutItemB({ widgetId: widgets[1].id })];
+      const workflows = [fixtureWorkflowA({ layout }), fixtureWorkflowB({ layout })];
+      const source = fixtureProjectA({ workflowIds: workflows.map(({ id }) => id), currentWorkflowId: workflows[0].id });
+      const copy = fixtureProjectB({ workflowIds: [], currentWorkflowId: '' });
+      const sut = await setup(fixtureAppState({
+        entities: {
+          widgets: Object.fromEntries(widgets.map(widget => [widget.id, widget])),
+          workflows: Object.fromEntries(workflows.map(workflow => [workflow.id, workflow])),
+          projects: { [source.id]: source }
+        },
+        ui: {
+          projectSwitcher: fixtureProjectSwitcher({ projectIds: [source.id], currentProjectId: source.id }),
+          modalScreens: fixtureModalScreens({
+            data: fixtureModalScreensData({
+              projectManager: fixtureProjectManager({
+                items: { [source.id]: source, [copy.id]: copy },
+                currentId: copy.id,
+                ids: [source.id, copy.id],
+                deleteIds: {},
+                duplicateIds: { [copy.id]: source.id }
+              })
+            }),
+            order: ['projectManager']
+          })
+        }
+      }));
+      const { copyObjectData } = sut.widgetDataStorageManager;
+      return { ...sut, copyObjectData, copiedWidgetIds: () => copyObjectData.mock.calls.map(([, toId]) => toId as string) };
+    }
+
+    it.each([1, 2, 3, 4])('clears every copy when the copy of widget %d fails', async failing => {
+      const { appStore, saveChangesInProjectManagerUseCase, copyObjectData, copiedWidgetIds, clearedWidgetIds, onCopyError } = await setupDuplicate();
+      const before = appStore.get();
+      let n = 0;
+      copyObjectData.mockImplementation(async () => ++n !== failing);
+
+      await saveChangesInProjectManagerUseCase();
+
+      expect(appStore.get()).toBe(before);
+      expect(copiedWidgetIds()).toHaveLength(failing);
+      expect([...new Set(clearedWidgetIds)].sort()).toEqual(copiedWidgetIds().sort());
+      expect(onCopyError).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([1, 2, 3, 4])('stops copying and clears every copy, without an error, when the window is closed during the copy of widget %d', async last => {
+      const { appStore, saveChangesInProjectManagerUseCase, copyObjectData, copiedWidgetIds, clearedWidgetIds, onCopyError } = await setupDuplicate();
+      let n = 0;
+      copyObjectData.mockImplementation(async () => {
+        if (++n === last) {
+          appStore.set(modalScreensStateActions.closeModalScreen(appStore.get(), 'projectManager'));
+        }
+        return n <= last;
+      });
+
+      await saveChangesInProjectManagerUseCase();
+
+      expect(Object.keys(appStore.get().entities.projects)).toHaveLength(1);
+      expect(copiedWidgetIds()).toHaveLength(last);
+      expect([...new Set(clearedWidgetIds)].sort()).toEqual(copiedWidgetIds().sort());
+      expect(onCopyError).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps changes made while a duplicate project is being copied', async () => {

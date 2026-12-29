@@ -4442,7 +4442,7 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - 제거는 #96 (D63)과 같은 방식이다. 위젯 등록만 빼면 `initAppStateWidgets`가 미등록 타입의 설정을 보존하고 셸이 안내를 표시한다. 배치와 설정을 자동으로 지우지 않으므로 코드를 되돌리면 기존 File Explorer가 그대로 돌아온다.
 - IPC 채널은 앱 내부 전용이라 바깥 소비자가 없다. 그래서 두 단계로 나누지 않고 한 번에 제거했다.
 - 예전 활동 기록의 `file_open` 이벤트에는 File Explorer로 연 파일도 섞여 있다. 이벤트 형식은 바꾸지 않았고 설명만 고쳤다.
-- `@pierre/trees`는 File Explorer만 쓰던 의존성이지만 이번 변경에서는 남겼다.
+- `@pierre/trees`는 File Explorer만 쓰던 의존성이지만 이번 변경에서는 남겼다. 2026-12-30에 지웠다.
 
 **수정 파일**
 
@@ -4566,6 +4566,16 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - **Project Manager**: OK를 누른 뒤 복제가 끝나기 전에 Cancel을 누르면 저장하지 않는다. 전에는 창을 닫은 뒤에도 복제와 삭제가 적용됐다. 이미 복사한 위젯 데이터는 비운다. 저장하는 동안에는 목록과 설정을 고칠 수 없고, 다시 누른 OK는 무시한다.
 - **Webpage 사용자 CSS**: 설정에서 CSS를 연달아 바꿔도 앞의 CSS가 페이지에 남지 않는다.
 
+후속 수정 (2026-12-30):
+
+- **공유 Note에서 사라지던 글**: 같은 공유 키의 다른 노트로 옮겨 이어 써도 앞 노트에 쓴 글이 남는다. 옮긴 직후 앞 노트의 저장이 끝나기 전에 입력하는 경우는 여전히 예외다. 전에는 포커스만 받은 노트가 새 글 반영을 미뤄서, 옛 글에 이어 쓴 내용이 새 글을 덮어썼다. 마크다운 노트는 다시 읽은 글을 편집으로 잘못 보고 저장해, 그 사이 다른 노트에 쓴 글을 되돌릴 수 있었다.
+- **마크다운 노트의 설정 미리보기**: 이제 정말로 읽기 전용이다. 전에는 글을 쓰거나 체크박스를 누를 수 있었고, 그 내용은 저장되지 않았다.
+- **잠긴 파일 읽기**: 백신 같은 프로그램이 파일을 잠깐 잠그면 짧게 다시 시도한다. 전에는 한 번만 실패해도 방금 저장한 공유 노트가 오류 문구로 바뀌었다.
+- **손상된 위젯 데이터**: To-Do, Web Query, Timer의 파일이 깨져 있으면 원문을 `<키>-corrupt` 파일로 남긴다. 전에는 빈 목록으로 보이다가 다음 저장이 원문을 지웠다.
+- **실패하거나 취소한 복제**: 그때까지 복사한 위젯 데이터를 모두 비운다. Project Manager에서 취소하면 복사도 바로 멈춘다.
+- **Webpage 사용자 CSS**: 페이지를 불러오는 중에 바꾼 CSS도 나중에 고치거나 지울 수 있다.
+- **Web Query**: 첫 읽기 전에 기록을 지우고 다시 검색해도 지운 기록이 돌아오지 않는다.
+
 **구조**
 
 | 정리한 곳 | 전 | 후 |
@@ -4586,6 +4596,10 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - 첫 읽기 전에 검색 기록을 지우면 저장된 기록과 합치지 않고 저장된 기록도 지운다. 합치면 지운 기록이 돌아온다.
 - 저장소 통로를 합치면 앱 상태 저장소의 삭제와 비우기까지 열린다. main이 거부한다.
 - Windows 환경 변수를 복사하면 `PATH`를 찾지 못할 수 있다 (키 이름이 `Path`). 셸 목록은 살아 있는 `process.env`로 찾는다.
+- TinyMDE는 `setContent`에서도 `change`를 낸다. 글을 비교해서 거르면 `\r\n`이 든 글에서 어긋나므로, 읽은 글을 넣는 동안을 따로 표시한다.
+- TinyMDE의 읽기 전용은 contenteditable만으로 되지 않는다. 요소에 직접 넣은 `-webkit-user-modify`가 이긴다. 편집기를 mock한 테스트는 이것을 잡지 못했다.
+- `insertCSS`의 key는 페이지 프로세스마다 1부터 다시 시작한다. 옛 CSS를 새 CSS보다 나중에 지우면 새 CSS가 지워질 수 있다.
+- 손상 사본의 쓰기는 기다리지 않는다. 쓰기가 계속 실패하면 끝나지 않아 위젯이 읽기에서 멈춘다.
 - 관리 화면 목록의 색 변수는 `--freeter-listManager*` 한 벌이 됐다. 모든 테마에서 두 벌의 값이 같았다.
 
 **수정 파일**
@@ -4594,6 +4608,7 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - **수정**: `src/main/index.ts`, `src/main/infra/env/windowsPath.ts`, `src/common/ipc/channels.ts`, `src/renderer/init.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/base/widgetApi.ts`, `src/renderer/base/state/ui.ts`, 위젯 5종 (Note, Timer, To-Do, Web Query, Webpage)의 `widget.tsx`, 두 관리 화면
 - **삭제**: 저장소별 use case, controller, adapter, 두 관리 화면의 목록과 초안 use case
 - **테스트**: 신규 spec 9개 (`storedValue`, `widgetDataLocation`, `guestPage`, `pageTranslation`, `pageCss`, `terminalRuntime`, main과 renderer의 `dataStorage`, `listDraft`). 지운 module의 spec은 함께 지웠다
+- **후속 수정 (2026-12-30)**: `src/renderer/widgets/{note/widget,web-query/widget}.tsx`, `src/renderer/widgets/{storedValue,webpage/pageCss}.ts`, `src/common/infra/dataStorage/{withJson,withWriteRetry}.ts`, `src/main/infra/{utils/atomicFile,dataStorage/fileDataStorage}.ts`, `cloneWidget.ts`, `cloneWorkflow.ts`, `saveChangesInProjectManager.ts`. 신규 테스트는 `tests/renderer/widgets/note/markdownEditor.spec.ts` (실제 편집기)
 
 ## 부록: 참고 문서
 

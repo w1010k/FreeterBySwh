@@ -211,7 +211,7 @@
 
 - `useSharedDataChangedEffect(widgetType, scope, shouldSkip, reload)`: `scope`가 nullish면 구독하지 않는다. `shouldSkip`·`reload`
   는 `useEffectEvent`로 불러 호출부가 memoize하지 않아도 된다.
-- 같은 창의 위젯끼리는 sender로 자기 쓰기를 구분할 수 없다. Note는 포커스 중 도착한 변경을 보류했다가 blur 때 반영한다 (CHANGES #8, #39).
+- 같은 창의 위젯끼리는 sender로 자기 쓰기를 구분할 수 없다. Note는 편집 중 (포커스가 있고 입력한 뒤) 도착한 변경만 보류했다가 blur 때 반영한다 (CHANGES #8, #39, #124).
 - To-Do가 브로드캐스트 경로를 버린 이유: 7~8단계 체인 어딘가에서 알림이 조용히 유실되는 사례가 있었다 (상세: CHANGES #26).
 
 #### 위젯 간 연동
@@ -394,7 +394,7 @@
 - **주의점**:
   - textarea가 uncontrolled다. 첫 값은 ref 콜백 `attachTextArea`가 마운트 때 넣는다. 외부 변경은 `textAreaRef.current.value`나 마크다운 편집기의 `setContent()`로 직접 넣는다
     (CHANGES #8, #39).
-  - 포커스 중 도착한 공유 변경은 버리지 않고 보류했다가 blur 때 반영한다. 마크다운 모드의 포커스 대상은 편집기 요소 (`editor.e`)다 (CHANGES #39).
+  - 편집 중 도착한 공유 변경은 버리지 않고 보류했다가 blur 때 반영한다. 포커스만 있고 입력이 없으면 바로 반영한다 (`hasOwnEdits`). 마크다운 모드의 포커스 대상은 편집기 요소 (`editor.e`)다 (CHANGES #39).
   - 읽기와 쓰기 규칙은 `createStoredValue` (`src/renderer/widgets/storedValue.ts`)가 맡는다. 요청 뒤의 사용자 편집·새 요청·언마운트가 이전 결과를 무효화한다. 다시 읽기가 실패하면 본문을 숨기고 저장을 막는다 [fork #124]. 새 내용을 적용하거나 언마운트할 때 글자 수 디바운스도 취소한다.
   - 글자 수를 `setDynamicTitle`로 내보내면 키 입력마다 앱 store에 쓰게 된다. 그래서 위젯 내부 state로 표시한다 (CHANGES #50).
   - 마크다운 편집기 (tiny-markdown-editor)의 실행 취소는 스냅샷마다 문서 전체를 담는다. 문서 길이에 맞춰 단계 수를 줄이고 (`undoStepsFor`) 스택도 자른다. 공개되지 않은
@@ -580,5 +580,5 @@
 - 위젯·공유 저장소의 재시도·캐시 계약은 overview의 저장소 계층을 따른다. 영구적인 저장 오류에서 앱을 닫으면 메모리에만 남은 값을 잃을 수 있다.
 - Webpage가 전역 상태에 등록하는 API는 `createExposedApi(ref, url)`에서 만든다. 컴포넌트 안의 클로저는 공유 lexical context를 통해 이전 widget API와 React 트리까지 붙잡을 수 있다. 언마운트에는 빈 API를 등록하고 DOM ref도 React가 비운다. Memory Saver 반복 전환의 detached DOM 증가를 실제 heap에서 확인해 수정했다.
 
-- Note의 디바운스는 `widgetApi.dataStorage.captureTextWriter()`로 편집 시작 시 저장 목적지를 고정한다. 공유 키 변경 뒤 cleanup이 새 키의 내용을 덮지 않게 한다. 일반 get/set 및 To-Do의 프로젝트 추적은 동적 경로를 유지한다. 키 삭제 중에는 캡처한 쓰기를 무시하며, 삭제 실패 후에는 다시 허용한다. 삭제 완료로 키가 사라지면 기존 캡처 쓰기는 계속 무시한다.
+- Note의 디바운스는 `widgetApi.dataStorage.captureTextWriter()`로 편집 시작 시 저장 목적지를 고정한다. 공유 키 변경 뒤 cleanup이 새 키의 내용을 덮지 않게 한다. 일반 get/set은 호출마다 공유 키를 다시 판정하고, To-Do의 스코프는 위젯 API를 만들 때의 `widgetDataScope(env)`로 고정된다. 키 삭제 중에는 캡처한 쓰기를 무시하며, 삭제 실패 후에는 다시 허용한다. 삭제 완료로 키가 사라지면 기존 캡처 쓰기는 계속 무시한다.
 - Timer 복원 전에 사용자가 Start를 눌렀더라도 읽기가 실패하면 실행 상태를 지운다. 오류 화면에서 Pause/Reset이 사라진 뒤 숨은 타이머가 만료 알림을 울리지 않게 한다.

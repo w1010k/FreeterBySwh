@@ -34,7 +34,7 @@ describe('FileDataStorage', () => {
     const error = Object.assign(new Error('denied'), { code: 'EACCES' });
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
     if (method === 'getText') {
-      jest.spyOn(fs, 'readFile').mockRejectedValueOnce(error);
+      jest.spyOn(fs, 'readFile').mockRejectedValue(error);
       await expect(storage.getText('state')).rejects.toBe(error);
     } else {
       jest.spyOn(fs, 'readdir').mockRejectedValueOnce(error);

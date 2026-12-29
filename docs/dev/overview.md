@@ -36,7 +36,7 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
   - jest 30에서 사라진 `toBeCalled*` 별칭을 `toHaveBeenCalled*`로 바꿨다.
   - react-hooks@7의 새 규칙 `react-hooks/set-state-in-effect`, `react-hooks/refs`를 `warn`으로 낮췄다
     (`src/renderer/eslint.config.mjs`). 2026-12-13에 경고를 정리하고 preset 기본값인 error로 되돌렸다 (decisions.md D15).
-- CHANGES #2의 "Electron 36 → 41"은 2.8 병합 전 기록이다. 2.8 병합으로 `^42.1.0`이 되었고, 이후 포크가 `^45.4.1`로 올렸다 [fork #117]. 그 뒤 같은 메이저 패치로 `^45.7.0`이 되었다. 2026-12-17에 `yarn.lock`을 45.8.1 (보안 패치)로 다시 고정했다.
+- CHANGES #2의 "Electron 36 → 41"은 2.8 병합 전 기록이다. 2.8 병합으로 `^42.1.0`이 되었고, 이후 포크가 `^45.4.1`로 올렸다 [fork #117]. 그 뒤 같은 메이저 패치로 `^45.7.0`이 되었다. 2026-12-17에 `yarn.lock`을 45.8.1 (보안 패치)로, 2026-12-30에 45.8.2로 다시 고정했다.
 - `package.json` `resolutions`: `websocket-driver`를 `^0.8.3`으로 강제한다. `webpack-dev-server` → `sockjs` → `faye-websocket`이 `^0.7.4`를 요구해서 critical 취약점이 있는 0.7.x가 남기 때문이다. 0.8에서 바뀐 동작은 draft75/76 프로토콜 기본 비활성화뿐이다. `webpack-dev-server` 6 등으로 0.8 이상을 직접 받게 되면 이 항목을 지운다. 2026-12-18에 6.4.0을 시험했다가 5로 되돌렸다. 6은 첫 컴파일이 끝난 뒤에 포트를 열어서, `yarn dev`의 Electron이 먼저 떠 첫 로드가 `ERR_CONNECTION_REFUSED`로 실패했다. 6으로 올리려면 `dev:run`이 dev server 응답을 기다리게 해야 한다.
 - 2026-12-18에 react-devtools를 8로 올렸다. 7이 끌고 오던 Electron 23과 cross-spawn 5 취약점이 사라졌다 (8은 Electron 39).
 - preload `tsconfig.json`은 renderer·main처럼 `baseUrl` 없이 tsconfig 위치 기준 `paths`를 쓴다. TypeScript 6에서 `baseUrl`은 deprecated (TS5101)이고, fork-ts-checker 9.2.4에서 이 진단이 dev 빌드 (`dev:preload`)를 실패시켰다.
@@ -58,7 +58,6 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
 | svg-sprite-loader, svgo-loader        |                       | 앱 아이콘 sprite `appIcons.svg`, 위젯별 sprite `widgets/<name>/wgtIcons.svg`                       |
 | uuid                                  | ^14.0.0               | `uuidv4IdGenerator` (`src/renderer/infra/idGenerator/uuidv4IdGenerator.ts`)                        |
 | tiny-markdown-editor                  | ^0.2.28               | Note 위젯 편집기 (`src/renderer/widgets/note/widget.tsx`)                                          |
-| @pierre/trees                         | ^1.0.0-beta.4         | File Explorer 트리 [fork #31]. File Explorer는 #120에서 제거되어 쓰는 코드가 없고, 의존성만 따로 지울 때까지 남겨 둔다. ESM 전용이라 jest에서 수동 mock (`tests/__mocks__/pierreTrees*.js`) |
 | 패키지 매니저                         | Yarn 1 Classic        | upstream 2.8은 npm으로 전환했고 포크는 Yarn을 유지한다 [fork]                                      |
 | Node (CI)                             | 22                    | `.github/workflows/*.yml`. upstream은 20 [fork]                                                    |
 
@@ -376,10 +375,10 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 
 | 계층                  | 위치                                                                      | 동작                                                                                                                                                                                                    |
 |-----------------------|---------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 파일 저장소 (main) | `createFileDataStorage` (`src/main/infra/dataStorage/fileDataStorage.ts`) | 키별 파일, `.tmp` 쓰기·sync·rename. 일시적인 rename 잠금만 최대 4회 재시도하며 원본 직접 쓰기는 하지 않는다. ENOENT 외 읽기·쓰기·삭제 오류는 reject한다. 파일별 대기열과 폴더별 장벽을 모든 인스턴스가 공유한다. `clear`, `getKeys`, 복사는 앞선 작업을 기다리고 이후 작업을 막는다. 복사는 원본·대상 두 폴더를 함께 예약한다. `.tmp`는 키나 복사 대상에서 제외한다 [fork #97]. |
+| 파일 저장소 (main) | `createFileDataStorage` (`src/main/infra/dataStorage/fileDataStorage.ts`) | 키별 파일, `.tmp` 쓰기·sync·rename. 일시적인 잠금은 읽기와 rename만 최대 4회 시도하며 (`retryWhileLocked`) 원본 직접 쓰기는 하지 않는다. ENOENT 외 읽기·쓰기·삭제 오류는 reject한다. 파일별 대기열과 폴더별 장벽을 모든 인스턴스가 공유한다. `clear`, `getKeys`, 복사는 앞선 작업을 기다리고 이후 작업을 막는다. 복사는 원본·대상 두 폴더를 함께 예약한다. `.tmp`는 키나 복사 대상에서 제외한다 [fork #97]. |
 | 저장소 캐시           | `createObjectManager` (`src/common/base/objectManager.ts`)                | id별 저장소 인스턴스를 Promise로 캐시하고 복사 함수를 함께 둔다. main (위젯, 공유)과 renderer 양쪽에서 쓴다 [upstream]                                                                                  |
 | IPC 어댑터 (renderer) | `src/renderer/infra/dataStorage/*.ts`                                     | `DataStorage` 메서드를 IPC invoke로 옮긴다                                                                                                                                                              |
-| JSON, 중복 쓰기 생략 | `withJson`, `setTextOnlyIfChanged`, `withWriteRetry` (`src/common/infra/dataStorage/`) | 위젯·공유 저장소는 `withJson(withWriteRetry(setTextOnlyIfChanged(raw)))`. 앱 상태는 stateStorage 안에서 재시도하여 손상 원본 백업 실패가 숨겨지지 않게 한다. 캐시는 성공한 쓰기만 기억한다 [fork #97]. |
+| JSON, 중복 쓰기 생략 | `withJson`, `setTextOnlyIfChanged`, `withWriteRetry` (`src/common/infra/dataStorage/`) | 위젯·공유 저장소는 `withJson(withWriteRetry(setTextOnlyIfChanged(raw)))`. 앱 상태는 stateStorage 안에서 재시도하여 손상 원본 백업 실패가 숨겨지지 않게 한다. 캐시는 성공한 쓰기만 기억한다 [fork #97]. `withJson`은 해석하지 못한 원문을 `<키>-corrupt`에 남긴다 [fork #124 후속]. |
 
 #### 디스크 경로
 
@@ -414,7 +413,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 
 | 그룹                 | 역할                                                                                                                                                                        | 주요 파일                                                                                                                                      | 출처                            |
 |----------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------|
-| dataStorage          | 앱 상태, 위젯별, 공유 키, 사용 통계 저장소의 IPC. 공유 저장소를 바꾼 뒤 `shared-data-changed` 전송, 위젯 복제 시 폴더 복사. use case 없음 (D94) | `controllers/dataStorage.ts`, `infra/dataStorage/fileDataStorage.ts`, `src/common/base/sharedStorageId.ts` | [upstream, fork #8 #30 #63 #124 변경] |
+| dataStorage          | 앱 상태, 위젯별, 공유 키, 사용 통계 저장소의 IPC. 공유 저장소를 바꾼 뒤 `shared-data-changed` 전송, 위젯 복제 시 폴더 복사. use case 없음 (D94) | `controllers/dataStorage.ts`, `infra/dataStorage/fileDataStorage.ts`, `src/common/base/sharedStorageId.ts` | [upstream, fork #8 #30 #62 #124 변경] |
 | analytics            | 루프백 서버를 띄우고 기본 브라우저로 리포트 열기                                                                                                                            | `useCases/analytics/openAnalyticsInBrowser.ts`, `infra/analyticsServer/analyticsServer.ts` (`handleAnalyticsRequest`, `createAnalyticsServer`) | [fork #87]                      |
 | osActivity           | 동의 시 OS 전경 앱, 창 제목, 잠금, 절전 기록. 입력 없음 180초 이상이면 구간 종료. 전경 창 샘플은 Windows만 (다른 OS는 `powerMonitor` 이벤트만)                              | `application/osActivity/osActivityMonitor.ts`, `infra/osActivity/foregroundWindow.ts`, `useCases/osActivity/setOsMonitoring.ts`                | [fork #64]                      |
 | appMenu              | renderer가 보낸 메뉴로 앱 메뉴 구성, 메뉴 막대 자동 숨김                                                                                                                    | `useCases/appMenu/`, `infra/appMenuProvider/`, `infra/utils/menu.ts`                                                                           | [upstream]                      |
@@ -498,8 +497,7 @@ infra 전용 구성: `infra/protocolHandler/` (`freeter-file` 스킴 등록) [up
   로드), Common (node), Test Utils (node). `testMatch`는 `**/*.spec.(js|jsx|ts|tsx)`, 변환은 `@swc/jest` [upstream]
 - 별칭: `@/` (해당 surface), `@common/`, `@tests/` (`tests/<surface>/`), `@testscommon/` (`tests/common/`), `@utils/`
   (`tests/utils/`)
-- renderer 전용 매핑: 이미지, 폰트, 오디오 → `tests/__mocks__/fileMock.js`, scss → `tests/__mocks__/identity-obj-proxy.js`,
-  `@pierre/trees` → 수동 mock [fork #31], `@mdxeditor/editor` → 수동 mock [fork #91]
+- renderer 전용 매핑: 이미지, 폰트, 오디오 → `tests/__mocks__/fileMock.js`, scss → `tests/__mocks__/identity-obj-proxy.js`
 - 위치: spec은 `tests/<surface>/` 아래에 두고 대부분 src 경로를 그대로 따른다. UI 컴포넌트 spec은 한 단계 위 폴더에 있다 (예: `tests/renderer/ui/components/palette.spec.tsx`).
 - fixture: 범용 팩토리 `makeFixture` (`tests/utils/makeFixture/makeFixture.ts`, 결과를 `deepFreeze`)와 도메인 fixture
   `tests/<surface>/**/fixtures/` (예: `tests/renderer/base/fixtures/widget.ts`)

@@ -75,6 +75,7 @@ export function createStoredValue<T>({
           return;
         }
         status = 'failed';
+        writeLater.cancel();
         if (!closed) {
           onLoadFail();
         }

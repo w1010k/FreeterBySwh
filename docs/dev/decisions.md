@@ -299,7 +299,7 @@
   받는다.
 - 이유: `before-input-event`는 휠을 지원하지 않는다. preload 번들 없이 게스트에서 호스트로 신호를 보내는 가장 가벼운 방법이다.
 - 버린 대안: webview 전용 preload 번들 + `ipcRenderer.sendToHost`(빌드·설정 배선 비용이 큼, 필요해지면 후속 과제).
-- 근거: CHANGES #24, #36, #71, `src/renderer/widgets/webpage/widget.tsx`
+- 근거: CHANGES #24, #36, #71, `src/renderer/widgets/webpage/guestPage.ts`
 
 #### D23. 단축키 키 선택
 
@@ -446,9 +446,9 @@
 
 - 상태: 유효
 - 출처: `[fork #9]`
-- 결정: To-Do는 설정 없이 같은 프로젝트 (셸프는 `app`)의 모든 위젯이 하나의 저장소를 공유한다. 라우팅은 `getWidgetApi`의 `dataStorage` 분기에서 한다.
+- 결정: To-Do는 설정 없이 같은 프로젝트 (셸프는 `app`)의 모든 위젯이 하나의 저장소를 공유한다. 라우팅은 `locateWidgetData`가 정하고, `getWidgetApi`의 `dataStorage`가 호출마다 그 결과를 따른다.
 - 이유: Note의 세밀한 제어와 To-Do의 단순함을 각각 살리도록 독립 설계했다. 공유 인프라는 재사용한다.
-- 근거: CHANGES #9, `src/renderer/application/useCases/widget/getWidgetApi.ts`
+- 근거: CHANGES #9, `src/renderer/base/widgetDataLocation.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`
 
 #### D33. IPC broadcast 기반 라이브 동기화
 

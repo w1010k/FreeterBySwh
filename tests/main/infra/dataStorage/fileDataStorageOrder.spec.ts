@@ -22,6 +22,7 @@ jest.mock('node:fs/promises', () => ({
 }));
 jest.mock('node:original-fs', () => ({ existsSync: () => false }), { virtual: true });
 
+import { readFile } from 'node:fs/promises';
 import { createFileDataStorage } from '@/infra/dataStorage/fileDataStorage';
 
 describe('FileDataStorage operation order', () => {
@@ -35,5 +36,33 @@ describe('FileDataStorage operation order', () => {
     mockReleases[0]();
     await write;
     expect(await read).toBe('new');
+  });
+});
+
+describe('FileDataStorage reads of a locked file', () => {
+  const failWith = (code: string) => Object.assign(new Error(code), { code });
+  const readFileMock = jest.mocked(readFile);
+
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    readFileMock.mockClear();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('should read again after a temporary lock', async () => {
+    const storage = await createFileDataStorage('string', 'dir');
+    readFileMock.mockRejectedValueOnce(failWith('EBUSY')).mockRejectedValueOnce(failWith('EPERM')).mockResolvedValueOnce('text');
+    expect(await storage.getText('note')).toBe('text');
+    expect(readFileMock).toHaveBeenCalledTimes(3);
+  });
+
+  it.each([['EBUSY', 4], ['EIO', 1]])('should pass a lasting %s on after %d reads', async (code, reads) => {
+    const storage = await createFileDataStorage('string', 'dir');
+    const error = failWith(code);
+    for (let i = 0; i < reads; i++) {
+      readFileMock.mockRejectedValueOnce(error);
+    }
+    await expect(storage.getText('note')).rejects.toBe(error);
+    expect(readFileMock).toHaveBeenCalledTimes(reads);
   });
 });

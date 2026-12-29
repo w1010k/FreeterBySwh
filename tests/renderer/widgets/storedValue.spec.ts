@@ -112,6 +112,25 @@ describe('createStoredValue()', () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it('drops a delayed save when a reload fails before it was written', async () => {
+    jest.useFakeTimers();
+    try {
+      const { stored, reads, write } = setup({ saveDelay: 800 });
+      stored.load();
+      reads[0].resolve('one');
+      await tick();
+      stored.save('two');
+      stored.load();
+      reads[1].reject(new Error('EBUSY'));
+      await tick();
+      jest.advanceTimersByTime(800);
+      stored.close();
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('ignores a read outdated by a newer read or by a save', async () => {
     const { stored, reads, write, onLoad, onLoadFail } = setup();
     stored.load();

@@ -53,20 +53,23 @@ describe('createPageTranslation()', () => {
     expect(translate).toHaveBeenLastCalledWith(['Later']);
   });
 
-  it('goes round once more for text reported during a run', async () => {
-    let answer!: (texts: string[]) => void;
-    const { translation, batches, translate } = setup(() => new Promise(resolve => { answer = resolve; }));
+  it('goes round once more for text reported while the last collect of a run is out', async () => {
+    const { translation, page, translate } = setup();
+    const collects: ((texts: string[]) => void)[] = [];
+    page.executeJavaScript.mockImplementation(js => (
+      js === translateCollectJs ? new Promise(resolve => { collects.push(resolve); }) : Promise.resolve(undefined)
+    ));
     translation.toggle();
+    collects.shift()!(['Hello']);
     await settle();
     translation.textChanged();
     translation.textChanged();
-    answer(['KO:Hello']);
+    collects.shift()!([]);
     await settle();
-    expect(translate).toHaveBeenCalledTimes(1);
-    batches.push(['Later']);
-    translation.textChanged();
+    expect(collects).toHaveLength(1);
+    collects.shift()!(['Later']);
     await settle();
-    expect(translate).toHaveBeenCalledTimes(2);
+    expect(translate.mock.calls).toEqual([[['Hello']], [['Later']]]);
   });
 
   it('keeps console.log for the page on every dom-ready, and goes on after a load on the same site', async () => {

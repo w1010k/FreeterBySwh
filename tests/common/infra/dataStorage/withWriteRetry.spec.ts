@@ -20,6 +20,17 @@ describe('withWriteRetry', () => {
     await storage.clear();
   });
 
+  it('gives a read the text saved while that read was under way', async () => {
+    let finishRead!: (text: string) => void;
+    const getText = jest.fn(() => new Promise<string>(resolve => { finishRead = resolve; }));
+    const setText = jest.fn(() => new Promise<void>(() => undefined));
+    const storage = withWriteRetry({ ...createInMemoryDataStorage(), getText, setText }, jest.fn());
+    const read = storage.getText('key');
+    void storage.setText('key', 'new');
+    finishRead('old');
+    expect(await read).toBe('new');
+  });
+
   it('retains failed data, limits timers, and resumes on flush', async () => {
     const raw = createInMemoryDataStorage();
     const setText = jest.fn().mockRejectedValue(new Error('full'));

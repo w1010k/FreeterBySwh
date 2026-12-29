@@ -27,12 +27,13 @@ async function setup(initState: AppState) {
   const workflowIdGeneratorMock: jest.MockedFn<IdGenerator> = jest.fn().mockImplementation(() => 'SOME-WFL-ID')
   const widgetLayoutItemIdGeneratorMock: jest.MockedFn<IdGenerator> = jest.fn().mockImplementation(() => 'SOME-WL-ID')
   const widgetIdGeneratorMock: jest.MockedFn<IdGenerator> = jest.fn().mockImplementation(() => 'SOME-WGT-ID')
+  const widgetDataStorageManager = {
+    copyObjectData: jest.fn().mockResolvedValue(true),
+    getObject: jest.fn()
+  };
   const cloneWidgetSubCase = createCloneWidgetSubCase({
     idGenerator: widgetIdGeneratorMock,
-    widgetDataStorageManager: {
-      copyObjectData: jest.fn().mockResolvedValue(true),
-      getObject: jest.fn()
-    }
+    widgetDataStorageManager
   })
   const cloneWidgetLayoutItemSubCase = createCloneWidgetLayoutItemSubCase({
     cloneWidgetSubCase,
@@ -40,7 +41,8 @@ async function setup(initState: AppState) {
   })
   const cloneWorkflowSubCase = createCloneWorkflowSubCase({
     cloneWidgetLayoutItemSubCase,
-    idGenerator: workflowIdGeneratorMock
+    idGenerator: workflowIdGeneratorMock,
+    widgetDataStorageManager
   })
   const deactivateWorkflowUseCase = createDeactivateWorkflowUseCase({ appStore });
   const pasteWorkflowUseCase = createPasteWorkflowUseCase({

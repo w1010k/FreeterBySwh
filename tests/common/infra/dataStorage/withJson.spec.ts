@@ -27,6 +27,25 @@ describe('withJson', () => {
       expect(gotItem).toBeUndefined();
     })
 
+    it('should keep a copy of a text that cannot be parsed, so that the next save does not lose it', async () => {
+      const dataStorage = createInMemoryDataStorage({ 'key': '["alpha","be', 'blank': ' ' });
+      const dataStorageJson = withJson(dataStorage);
+
+      await dataStorageJson.getJson('key');
+      await dataStorageJson.getJson('blank');
+      await dataStorageJson.setJson('key', []);
+
+      expect(await dataStorage.getText('key-corrupt')).toBe('["alpha","be');
+      expect(await dataStorage.getKeys()).toEqual(['key', 'blank', 'key-corrupt']);
+    })
+
+    it('should not wait for the copy, and not fail with it', async () => {
+      const dataStorage = createInMemoryDataStorage({ 'key': 'invalid data' });
+
+      expect(await withJson({ ...dataStorage, setText: () => new Promise(() => undefined) }).getJson('key')).toBeUndefined();
+      expect(await withJson({ ...dataStorage, setText: async () => { throw new Error('full'); } }).getJson('key')).toBeUndefined();
+    })
+
     it('should return undefined, when the dataStorage does not have the item', async () => {
       const dataStorageJson = withJson(createInMemoryDataStorage({ 'key': '{}' }));
 

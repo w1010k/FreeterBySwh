@@ -6,8 +6,22 @@
 import { open, rename } from 'node:fs/promises';
 
 export const tmpSuffix = '.tmp';
-const renameAttempts = 4;
-const transientRenameErrors = new Set(['EBUSY', 'EACCES', 'EPERM']);
+const lockAttempts = 4;
+const lockErrors = new Set(['EBUSY', 'EACCES', 'EPERM']);
+
+/** Runs a file operation again, up to four times in all, while another program (a virus scanner, an indexer) briefly locks the file. */
+export async function retryWhileLocked<T>(op: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await op();
+    } catch (err) {
+      if (attempt === lockAttempts || !lockErrors.has((err as NodeJS.ErrnoException).code ?? '')) {
+        throw err;
+      }
+      await new Promise<void>(resolve => setTimeout(resolve, 25 * attempt));
+    }
+  }
+}
 
 /**
  * Write `data` to `filePath` so an app crash, power loss or full disk never
@@ -31,17 +45,7 @@ export async function writeFileAtomic(filePath: string, data: string, mode?: num
   } finally {
     await tmpFile.close();
   }
-  for (let attempt = 1; attempt <= renameAttempts; attempt++) {
-    try {
-      await rename(tmpPath, filePath);
-      return;
-    } catch (err) {
-      if (attempt === renameAttempts || !transientRenameErrors.has((err as NodeJS.ErrnoException).code ?? '')) {
-        throw err;
-      }
-      await new Promise<void>(resolve => setTimeout(resolve, 25 * attempt));
-    }
-  }
+  await retryWhileLocked(() => rename(tmpPath, filePath));
 }
 
 /**

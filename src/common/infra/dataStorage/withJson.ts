@@ -5,7 +5,16 @@
 
 import { DataStorage as DataStorageCommon, DataStorageJson } from '@common/application/interfaces/dataStorage';
 
+/**
+ * Adds JSON access to a text storage. A text that is not JSON reads as `undefined`, like a missing one, and the next save
+ * overwrites it. So `getJson` first copies it to the key `<key>-corrupt`, for repair by hand.
+ */
 export function withJson<T extends DataStorageCommon>(dataStorage: T): T & DataStorageJson {
+  const backUpDamagedText = async (key: string, text: string) => {
+    if (text.trim() !== '') {
+      await dataStorage.setText(`${key}-corrupt`, text);
+    }
+  };
   return {
     ...dataStorage,
     getJson: async (key) => {
@@ -14,6 +23,7 @@ export function withJson<T extends DataStorageCommon>(dataStorage: T): T & DataS
         try {
           return JSON.parse(stringItem)
         } catch {
+          backUpDamagedText(key, stringItem).catch(error => console.error(`Could not back up damaged data of "${key}".`, error));
           return undefined;
         }
       }

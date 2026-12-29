@@ -85,7 +85,10 @@ export function withWriteRetry<T extends DataStorage>(
   };
   return {
     ...storage,
-    getText: async (key: string) => pending.get(key)?.text ?? storage.getText(key),
+    getText: async (key: string) => {
+      const text = pending.get(key)?.text ?? await storage.getText(key);
+      return pending.get(key)?.text ?? text;
+    },
     setText: (key: string, text: string): Promise<void> => {
       let entry = pending.get(key);
       if (entry) {

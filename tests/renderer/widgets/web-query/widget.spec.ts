@@ -626,7 +626,10 @@ describe('Web Query Widget', () => {
       expect(setJson.mock.calls).toEqual([['history', ['new', 'old']]]);
     });
 
-    it('keeps the history cleared when it was cleared before the stored one was read', async () => {
+    it.each([
+      ['nothing else', '', []],
+      ['another query', 'newer[enter]', ['newer']]
+    ])('keeps the history cleared when it was cleared before the stored one was read, followed by %s', async (_name, typed, expected) => {
       const setJson = jest.fn();
       const setContextMenuFactory = jest.fn();
       let resolveRead!: (history: string[]) => void;
@@ -640,9 +643,12 @@ describe('Web Query Widget', () => {
       await userEvent.type(screen.getByRole('combobox'), 'new[enter]');
       const items = setContextMenuFactory.mock.calls.at(-1)[0]('', undefined) as { label?: string; doAction?: () => Promise<void> }[];
       await act(async () => items.find(item => /clear/i.test(item.label ?? ''))?.doAction?.());
+      if (typed) {
+        await userEvent.type(screen.getByRole('combobox'), typed);
+      }
       await act(async () => resolveRead(['old']));
-      expect(historyOptions()).toEqual([]);
-      expect(setJson).toHaveBeenLastCalledWith('history', []);
+      expect(historyOptions()).toEqual(expected);
+      expect(setJson).toHaveBeenLastCalledWith('history', expected);
     });
 
     it('offers no history, and nothing to clear, after a read failure', async () => {

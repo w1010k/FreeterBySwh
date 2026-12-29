@@ -7,7 +7,7 @@ import { mkdir, rm, readFile, readdir, stat, unlink, cp } from 'node:fs/promises
 import { join, resolve } from 'node:path';
 
 import { DataStorage } from '@common/application/interfaces/dataStorage';
-import { createInOrder, tmpSuffix, writeFileAtomic } from '@/infra/utils/atomicFile';
+import { createInOrder, retryWhileLocked, tmpSuffix, writeFileAtomic } from '@/infra/utils/atomicFile';
 
 interface StorageQueue {
   inOrder: ReturnType<typeof createInOrder>;
@@ -134,7 +134,7 @@ export async function createFileDataStorage(dataType: 'string', storageDirPath: 
       try {
         const filePath = storageKeyToFilePath(normStorageDirPath, key);
         if (filePath) {
-          return await run(filePath, () => readFile(filePath, { encoding: 'utf-8' }))
+          return await run(filePath, () => retryWhileLocked(() => readFile(filePath, { encoding: 'utf-8' })))
         } else {
           return undefined;
         }

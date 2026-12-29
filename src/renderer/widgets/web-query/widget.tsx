@@ -6,7 +6,7 @@
 import { Button, ReactComponent, WidgetReactComponentProps } from '@/widgets/appModules';
 import { Settings, SettingsMode, QueryEntry, defaultEngine, enginesById, enginePlaceholder } from './settings';
 import styles from './widget.module.scss';
-import { SubmitEvent, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { SubmitEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useStoredValue } from '@/widgets/storedValue';
 import { querySvg } from '@/widgets/web-query/icons';
 import { sanitizeUrl } from '@common/helpers/sanitizeUrl';
@@ -138,13 +138,14 @@ const joinHistory = (newer: string[], older: string[]) => [...new Set([...newer,
 
 function WidgetComp({env, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { dataStorage, setContextMenuFactory } = widgetApi;
+  const wasCleared = useRef(false);
   const { value: history, setValue: setHistory, getValue: getHistory } = useStoredValue<string[]>({
     dataStorage,
     storageKey: historyKey,
     isPreview: !!env.isPreview,
     initial: noHistory,
     parse: parseHistory,
-    merge: (stored, typed) => (typed.length === 0 ? typed : joinHistory(typed, stored)),
+    merge: (stored, typed) => (wasCleared.current ? typed : joinHistory(typed, stored)),
   });
   const listId = useId();
 
@@ -155,7 +156,10 @@ function WidgetComp({env, settings, widgetApi}: WidgetReactComponentProps<Settin
     }
   }, [setHistory]);
 
-  const clearHistory = useCallback(() => setHistory(noHistory), [setHistory]);
+  const clearHistory = useCallback(() => {
+    wasCleared.current = true;
+    setHistory(noHistory);
+  }, [setHistory]);
 
   useEffect(() => {
     setContextMenuFactory(createContextMenuFactory(() => getHistory().length > 0, clearHistory));

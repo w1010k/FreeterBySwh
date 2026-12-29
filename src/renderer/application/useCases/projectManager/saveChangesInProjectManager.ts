@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { stopOnWidgetCloneError } from '@/application/useCases/widget/subs/cloneWidget';
+import { clearWidgetCopies, stopOnWidgetCloneError, WidgetCloneError } from '@/application/useCases/widget/subs/cloneWidget';
 import { DataStorageManagerRenderer } from '@/application/interfaces/dataStorage';
 import { AppStore } from '@/application/interfaces/store';
 import { DeactivateWorkflowUseCase } from '@/application/useCases/memSaver/deactivateWorkflow';
@@ -23,7 +23,6 @@ import { Project } from '@/base/project';
 import { entityStateActions, modalScreensStateActions } from '@/base/state/actions';
 import { AppState } from '@/base/state/app';
 import { ProjectManagerState } from '@/base/state/ui';
-import { Widget } from '@/base/widget';
 import { generateWorkflowName } from '@/base/workflow';
 
 function withLiveWorkflows(draftProjects: EntityCollection<Project>, liveProjects: EntityCollection<Project>): EntityCollection<Project> {
@@ -77,10 +76,9 @@ export function createSaveChangesInProjectManagerUseCase({
 }: Deps) {
   let savingDraft: ProjectManagerState | null = null;
   const getDraft = () => appStore.get().ui.modalScreens.data.projectManager;
-  const clearCopiedData = (before: EntityCollection<Widget>, after: EntityCollection<Widget>) => Promise.allSettled(
-    Object.keys(after).filter(id => !(id in before)).map(async id => (await widgetDataStorageManager.getObject(id)).clear())
-  );
-  const save = async (draft: ProjectManagerState) => {
+  /** Adds the ids of the widgets it copies to `copiedWidgetIds`. Throws a `WidgetCloneError` when a copy fails or the window is closed meanwhile. */
+  const save = async (draft: ProjectManagerState, copiedWidgetIds: EntityId[]) => {
+    const isCancelled = () => getDraft() !== draft;
     const stateBeforeCopy = appStore.get();
     let state = stateBeforeCopy;
     const prevProjects = state.entities.projects;
@@ -128,7 +126,8 @@ export function createSaveChangesInProjectManagerUseCase({
             for (const wflId of fromPrj.workflowIds) {
               const wfl = workflows[wflId];
               if (wfl) {
-                const [newWfl, newWgts] = await cloneWorkflowSubCase(wfl, state.entities);
+                const [newWfl, newWgts] = await cloneWorkflowSubCase(wfl, state.entities, isCancelled);
+                copiedWidgetIds.push(...newWgts.map(({ id }) => id));
                 newWorkflowIds.push(newWfl.id);
                 state = {
                   ...state,
@@ -159,9 +158,8 @@ export function createSaveChangesInProjectManagerUseCase({
         }
       }
 
-      if (getDraft() !== draft) {
-        await clearCopiedData(stateBeforeCopy.entities.widgets, state.entities.widgets);
-        return;
+      if (isCancelled()) {
+        throw new WidgetCloneError('Save cancelled');
       }
       state = applySavedDraft(appStore.get(), stateBeforeCopy, state, projectIds);
 
@@ -223,8 +221,14 @@ export function createSaveChangesInProjectManagerUseCase({
       return;
     }
     savingDraft = draft;
+    const copiedWidgetIds: EntityId[] = [];
     try {
-      await save(draft);
+      await save(draft, copiedWidgetIds);
+    } catch (error) {
+      if (error instanceof WidgetCloneError) {
+        await clearWidgetCopies(widgetDataStorageManager, copiedWidgetIds);
+      }
+      throw error;
     } finally {
       if (savingDraft === draft) {
         savingDraft = null;

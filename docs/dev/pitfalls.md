@@ -235,8 +235,9 @@
 - 완화: `loadState`는 기본값으로 돌아가기 전에 비어 있지 않은 원본 텍스트를 `<키>-corrupt-<밀리초 시각>` 파일 (예: 데이터 폴더의 `app-corrupt-...`)로 남긴다
   [fork #30 후속]. 복구는 이 파일을 원래 이름으로 바꿔 수동으로 한다. 백업 파일은 자동으로 지우지 않는다.
 - 규칙: 검증기는 형태만 느슨하게 본다 (`isPersistentAppState`는 `entities`, `ui`가 plain object인지만 본다). 창 상태 형태를 바꾸면
-  `isPersistentWindowState`(숫자 4개 + 불리언 3개)를 함께 고친다. 읽기 오류 (파일 잠금 등)는 `fileDataStorage.getText`가 `undefined`로 바꾸므로 "파일 없음"과 구분되지
-  않고 백업도 생기지 않는다.
+  `isPersistentWindowState`(숫자 4개 + 불리언 3개)를 함께 고친다. 읽기 오류 (파일 잠금 등)는 `fileDataStorage.getText`가 던지므로 "파일 없음"과 구분된다.
+  이때 store는 저장을 막는다 (`loadFailed`).
+- 위젯과 공유 저장소의 JSON도 해석하지 못하면 `withJson`이 원문을 `<키>-corrupt`로 남긴다 [fork #124 후속]. 시각을 붙이지 않으므로 사본은 하나다.
 - 규칙: 버전 사본 (`-newer-`, `-old-`)의 쓰기는 손상 데이터를 처리하는 try 안에 넣지 않는다. 넣으면 쓰기가 한 번 실패했을 때 멀쩡한 데이터가 손상된 것으로 처리되어 빈 상태가 원본을 덮는다.
 - 근거: CHANGES #49, `src/common/data/stateStorage.ts` `createStateStorage`, `src/main/base/state/window.ts`
   `isPersistentWindowState`
@@ -308,7 +309,7 @@
   `setText`가 임시 파일에 쓴 뒤 `rename`하므로 빈 파일은 보이지 않는다. 하지만 대기열이 없으면 읽기가 쓰기보다 먼저 끝나 이전 내용을 읽을 수 있으므로 대기열은 여전히 필요하다.
   대기열은 두 쓰기가 같은 `.tmp` 파일을 동시에 쓰는 것도 막는다.
 - 규칙: `createFileDataStorage`의 `getText`, `setText`, `deleteItem`은 파일 경로별 대기열 (`inOrder`, `src/main/infra/utils/atomicFile.ts` `createInOrder`)을 거친다. 같은 파일을 읽고 쓰는 새 경로도 이 대기열을 거치게 한다. 렌더러의 flush 쓰기와 재마운트 읽기는 같은 깊이의 호출 경로로 IPC를 보내고, main의
-  use case도 같은 깊이라서 쓰기가 대기열에 먼저 들어간다 (코드 경로 기준, 앱 실행으로는 확인하지 않음).
+  `createDataStorageControllers`도 읽기와 쓰기의 깊이가 같아서 쓰기가 대기열에 먼저 들어간다 (코드 경로 기준, 앱 실행으로는 확인하지 않음).
   `clear`, `getKeys`, `copyFileDataStorage`는 폴더 장벽을 사용한다. 복사는 원본·대상을 동시에 예약하고, 같은 폴더를 연 여러 인스턴스도 정규화한 절대 경로로 큐를 공유한다 [fork #97]. 삭제 일부가 실패하더라도 다른 삭제가 모두 끝난 뒤 장벽을 풀어야 이후 쓰기를 지우지 않는다.
   `.tmp`는 미완료 데이터이므로 목록과 복사에서 제외한다. `rename` 실패 때 원본 직접 쓰기로 대체하면 원자적 저장이 무너진다. 일시적인 Windows 잠금만 제한적으로 재시도하고, 실패는 호출자에게 전달한다. Analytics도 같은 저장소 대기열을 거친다.
 - 근거: CHANGES #30 후속, `src/main/infra/dataStorage/fileDataStorage.ts` `createFileDataStorage`, `tests/main/infra/dataStorage/fileDataStorageOrder.spec.ts`
@@ -383,7 +384,7 @@
 
 - 출처: `[fork #63]`
 - 증상: (잠재, 2026-10-05 이전) 하루 파일을 읽다가 실패하거나 내용이 깨져 있으면, 그날 기록 전체를 새 묶음만으로 덮어썼다.
-- 원인: `getText`는 모든 읽기 오류를 "파일 없음"과 같은 `undefined`로 돌려주고, `getJson`은 파싱 실패도 `undefined`로 돌려준다. 버퍼는 그 위에서
+- 원인: 그때 `getText`는 모든 읽기 오류를 "파일 없음"과 같은 `undefined`로 돌려줬다 (지금은 던진다 [fork #97]). `getJson`은 파싱 실패도 `undefined`로 돌려준다. 버퍼는 그 위에서
   read-modify-write를 한다.
 - 규칙: `telemetryBuffer`는 원문을 읽는다. 공용 `getText` 계약은 바꾸지 않는다.
   - 키가 있는데 읽기가 `undefined`면 그날은 쓰지 않는다. 그날 이벤트만 `TelemetryAppendError.failed`로 돌려주고, collector가 그것만 다시 대기열에 넣는다.
@@ -400,7 +401,7 @@
 - 출처: `[upstream]`
 - 증상: 위젯, 워크플로우, 프로젝트를 지워도 `freeter-data/widgets/<widgetId>/` 폴더가 디스크에 남는다.
 - 원인: `createDeleteWidgetUseCase`, `deleteWorkflowsSubCase`, `createSaveChangesInProjectManagerUseCase`는 엔티티와 배치만 지운다.
-  위젯을 지울 때 데이터 저장소를 비우는 호출이 없다. 이유는 기록되지 않았다. Project Manager가 비우는 것은 저장을 취소했을 때 방금 만든 복사본뿐이다 [fork #124].
+  위젯을 지울 때 데이터 저장소를 비우는 호출이 없다. 이유는 기록되지 않았다. 비우는 것은 복제가 실패하거나 취소됐을 때 방금 만든 복사본뿐이다 (`clearWidgetCopies`) [fork #124].
 - 규칙: 삭제와 함께 데이터를 지우는 기능을 넣으려면 복사 목록 (`ui.copy.widgets`)을 함께 처리한다. 붙여넣기는 `cloneWidgetSubCase`가 원본 위젯 id의 폴더를
   `copyObjectData`로 복사하므로, 원본 폴더가 없으면 붙여넣은 위젯이 빈 데이터로 시작한다 (추정: 코드 경로에서 도출).
 - 근거: `src/renderer/application/useCases/widget/deleteWidget.ts`,
@@ -701,7 +702,7 @@
 - 출처: `[fork #104]`
 - 증상: (회피) 번역 결과를 넣으면 `MutationObserver`가 그 변경을 다시 신호로 보내 번역이 끝없이 반복될 수 있다. Google은 앞뒤 공백을 잘라 돌려주고, 입력을 HTML로 읽어 `<b>` 같은 글자를 지운다.
 - 원인: 자기 변경도 mutation record가 된다. 엔드포인트는 입력을 HTML로 해석한다.
-- 규칙: apply 끝에 `takeRecords()`로 자기 변경 기록을 버린다. 노드의 앞뒤 공백은 페이지 쪽에서 따로 붙인다. 요청은 `format=html`에 `&`, `<`, `>`를 escape해 보내고 응답 엔티티를 푼다. 번역 서비스 실패를 알리기 전에 사용자가 이미 껐는지 (`translatedRef`) 확인한다.
+- 규칙: apply 끝에 `takeRecords()`로 자기 변경 기록을 버린다. 노드의 앞뒤 공백은 페이지 쪽에서 따로 붙인다. 요청은 `format=html`에 `&`, `<`, `>`를 escape해 보내고 응답 엔티티를 푼다. 번역 서비스 실패를 알리기 전에 사용자가 이미 껐는지 (`createPageTranslation`의 `state.on`) 확인한다.
 - 근거: CHANGES #104, `src/renderer/widgets/webpage/translate.ts`, `src/main/infra/translateProvider/translateProvider.ts`
 
 ### 단축키와 포커스
@@ -760,8 +761,8 @@
 - 원인: beta.6의 `resetPaths`는 첫 인자가 배열이 아니면 그 인자를 options로 읽는다. `resetPaths(undefined, { preparedInput })`가 깨졌다. Jest는
   수동 mock을 쓰므로 실제 라이브러리 동작을 확인하지 않는다.
 - 규칙: 라이브러리가 타입으로 선언한 오버로드만 쓴다 (`resetPaths({ preparedInput })`). `undefined as unknown as ...` 같은 캐스트로 시그니처를 우회하지 않는다.
-  `@pierre/trees`를 올린 뒤에는 그 라이브러리를 쓰는 화면을 앱에서 직접 열어 확인한다.
-- 근거: CHANGES #31 (이 라이브러리를 쓰던 File Explorer는 #120에서 제거됨)
+  mock으로 테스트하는 라이브러리를 올린 뒤에는 그 라이브러리를 쓰는 화면을 앱에서 직접 열어 확인한다.
+- 근거: CHANGES #31 (이 라이브러리를 쓰던 File Explorer는 #120에서 제거됐고, 의존성은 2026-12-30에 지웠다)
 
 ### 위젯 간 공유 데이터 동기화
 
@@ -786,7 +787,7 @@
   `useSyncExternalStore`)를 쓴다. Note가 쓰므로 `ipcSharedDataChangedChannel`, `init.ts` 재발행, main broadcast는 지우지 않는다. 첫 디스크
   로드는 `await` 뒤에 store가 이미 채워졌는지 다시 확인한다 (경합 가드). To-Do 디스크 저장은 스코프별 하나의 saver (`getOrCreateTodoListSaver`)로 모은다.
 - 규칙: saver는 호출마다 호출한 위젯의 writer를 받는다. 2026-10-05 이전에는 스코프에서 처음 렌더링된 위젯의 `doSave`를 계속 썼다. 그 위젯이 삭제되거나 셸프로
-  옮겨지면 스코프의 저장이 엉뚱한 버킷 (`widgets/<id>/todo` 또는 `shared/to-do-list/app`)으로 갔다. 저장소 쪽은 위젯 API를 만들 때의 워크플로우로 스코프를
+  옮겨지면 스코프의 저장이 엉뚱한 버킷 (`widgets/<id>/todo` 또는 `shared/to-do-list/app`)으로 갔다. 저장소 쪽은 위젯 API를 만들 때의 `widgetDataScope(env)`로 스코프를
   고정한다 ("widgetApi 메모이제이션").
 - 규칙: 워크플로우를 다른 프로젝트로 옮기는 코드는 Memory Saver의 `activeWorkflows[].prjId`도 함께 바꾼다. 위젯의 `env.projectId`는 이
   `prjId`에서 온다. 2026-12-25 이전에는 To-Do 저장소가 `projects[*].workflowIds`에서 프로젝트를 따로 찾아서, 둘이 어긋나면 옛 프로젝트의 목록이 새 프로젝트 버킷을 덮어썼다. 지금은
@@ -800,7 +801,11 @@
 - 출처: `[fork #8 #39]`
 - 증상: 커서만 있어도 다른 노트의 변경을 버려 옛 내용이 남았다. 마크다운 모드에서는 외부 변경이 화면에 보이지 않았다.
 - 원인: 같은 창의 위젯들은 발신자를 구분할 수 없다. 마크다운 모드에서 화면에 보이는 요소는 TinyMDE contenteditable이다. 숨은 textarea 값을 바꿔도 화면은 바뀌지 않는다.
-- 규칙: 포커스 중 도착한 변경은 보류 플래그 (`pendingReload`)만 세우고, blur에서 대기 저장을 flush한 뒤 반영한다. 마크다운 모드는 `editor.setContent()`로 갱신하고 포커스
+- 규칙: 편집 중 (`hasOwnEdits`) 도착한 변경은 보류 플래그 (`pendingReload`)만 세우고, blur에서 대기 저장을 flush한 뒤 반영한다. 포커스만 있고 입력이 없으면 바로 반영하고 커서를 지킨다.
+  2026-12-30 이전에는 포커스만 있어도 미뤄서, 다른 노트에서 옮겨 와 이어 쓰면 방금 쓴 글이 사라졌다.
+- 규칙: 읽은 글을 편집기에 넣을 때 나는 TinyMDE의 `change`는 편집이 아니다 (`isShowingLoadedNote`). 저장하면 옛 글이 다른 노트의 새 글을 덮어쓴다.
+- 규칙: TinyMDE를 읽기 전용으로 만들 때 contenteditable만 끄면 안 된다 (`makeReadOnly`). 편집기를 mock한 테스트는 이런 문제를 잡지 못하므로 `tests/renderer/widgets/note/markdownEditor.spec.ts`처럼 실제 편집기로 확인한다.
+- 규칙: 마크다운 모드는 `editor.setContent()`로 갱신하고 포커스
   판정은 `editor.e` 기준으로 한다.
 - 근거: CHANGES #39, `src/renderer/widgets/note/widget.tsx`
 
@@ -924,9 +929,9 @@
 - 증상: `@pierre/trees`를 Jest (CJS)가 읽지 못했다. 전역 `customExportConditions`로 풀자 다른 ESM 의존성이 연쇄로 깨졌다. `jest.requireMock`으로
   mock에 접근하자 automock이 되어 값이 `undefined`였다.
 - 원인: 패키지가 ESM 전용이다.
-- 규칙: Renderer Jest 프로젝트의 `moduleNameMapper`에서만 수동 mock (`tests/__mocks__/pierreTrees*.js`)으로 매핑한다. 스펙에서는 일반 `import`로
+- 규칙: Renderer Jest 프로젝트의 `moduleNameMapper`에서만 수동 mock (`tests/__mocks__/` 아래)으로 매핑한다. 스펙에서는 일반 `import`로
   같은 mock 인스턴스를 받는다.
-- 근거: CHANGES #31, `jest.config.js`
+- 근거: CHANGES #31, `jest.config.js` (`@pierre/trees`와 그 mock은 2026-12-30에 지웠다)
 
 #### Electron 전용 모듈과 Jest
 

@@ -411,6 +411,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const cloneWorkflowSubCase = createCloneWorkflowSubCase({
     ...deps,
     cloneWidgetLayoutItemSubCase,
+    widgetDataStorageManager,
   })
 
   const projectDraftUseCases = createProjectDraftUseCases(deps);
