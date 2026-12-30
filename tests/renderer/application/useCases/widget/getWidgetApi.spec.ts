@@ -176,6 +176,7 @@ describe('getWidgetApiUseCase()', () => {
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
+      updateSettings: expect.any(Function),
     }],
     [['clipboard'], {
       updateActionBar: expect.any(Function),
@@ -186,6 +187,7 @@ describe('getWidgetApiUseCase()', () => {
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
+      updateSettings: expect.any(Function),
       clipboard: expect.any(Object)
     }],
     [['dataStorage', 'shell'], {
@@ -197,6 +199,7 @@ describe('getWidgetApiUseCase()', () => {
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
+      updateSettings: expect.any(Function),
       dataStorage: expect.any(Object),
       shell: expect.any(Object)
     }],
@@ -209,6 +212,7 @@ describe('getWidgetApiUseCase()', () => {
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
+      updateSettings: expect.any(Function),
       icon: expect.any(Object)
     }],
   ])('should correctly add common properties and required modules to WidgetApi, when requiredModules = %j', async (requiredModules, expectWidgetApi) => {
@@ -592,6 +596,38 @@ describe('getWidgetApiUseCase()', () => {
       expect(switchProjectUseCase).not.toHaveBeenCalled();
       expect(switchWorkflowUseCase).not.toHaveBeenCalled();
       expect(showBrowserWindowUseCase).not.toHaveBeenCalled();
+    })
+  })
+
+  describe('updateSettings', () => {
+    async function setupWithWidget() {
+      const ctx = await setup();
+      const state = ctx.appStore.get();
+      const widget = fixtureWidgetA({ id: widgetId, settings: { a: 1 } });
+      ctx.appStore.set({ ...state, entities: { ...state.entities, widgets: { [widgetId]: widget } } });
+      return ctx;
+    }
+
+    it('changes the current settings of the widget', async () => {
+      const { getWidgetApiUseCase, appStore } = await setupWithWidget();
+      const { updateSettings } = getWidgetApiUseCase(target(), []);
+
+      updateSettings(settings => ({ ...settings, b: 2 }));
+      updateSettings(settings => ({ ...settings, c: 3 }));
+
+      expect(appStore.get().entities.widgets[widgetId]?.settings).toEqual({ a: 1, b: 2, c: 3 });
+    })
+
+    it('does nothing in a preview or for a widget that is gone', async () => {
+      const { getWidgetApiUseCase, appStore } = await setupWithWidget();
+      const state = appStore.get();
+      const update = jest.fn();
+
+      getWidgetApiUseCase(target({ isPreview: true }), []).updateSettings(update);
+      getWidgetApiUseCase(target({ widgetId: 'GONE' }), []).updateSettings(update);
+
+      expect(update).not.toHaveBeenCalled();
+      expect(appStore.get()).toBe(state);
     })
   })
 

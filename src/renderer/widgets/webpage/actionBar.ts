@@ -4,8 +4,8 @@
  */
 
 import { ActionBarItem, ActionBarItems } from '@/base/actionBar';
-import { canGoBack, canGoForward, canGoHome, canReload, copyCurrentAddress, goBack, goForward, goHome, labelAutoReloadStart, labelAutoReloadStop, labelCopyCurrentAddress, labelFindInPage, labelGoBack, labelGoForward, labelGoHome, labelMuteAudio, labelOpenInBrowser, labelReload, labelTranslatePage, labelUnmuteAudio, labelZoomIn, labelZoomOut, openCurrentInBrowser, reload, zoomReset, zoomStepIn, zoomStepOut } from './actions';
-import { backSvg, copyUrlSvg, forwardSvg, homeSvg, openInBrowserSvg, reloadSvg, reloadStartSvg, reloadStopSvg, runScriptSvg, searchSvg, translateSvg, volumeOffSvg, volumeOnSvg, zoomInSvg, zoomOutSvg } from './icons';
+import { canAddTab, canGoBack, canGoForward, canGoHome, canReload, copyCurrentAddress, goBack, goForward, goHome, isTabUrl, labelAddTab, labelAlreadyTab, labelAutoReloadStart, labelAutoReloadStop, labelCopyCurrentAddress, labelFindInPage, labelGoBack, labelGoForward, labelGoHome, labelMuteAudio, labelOpenInBrowser, labelReload, labelTranslatePage, labelUnmuteAudio, labelZoomIn, labelZoomOut, openCurrentInBrowser, reload, zoomReset, zoomStepIn, zoomStepOut } from './actions';
+import { addTabSvg, backSvg, copyUrlSvg, forwardSvg, homeSvg, openInBrowserSvg, reloadSvg, reloadStartSvg, reloadStopSvg, runScriptSvg, searchSvg, translateSvg, volumeOffSvg, volumeOnSvg, zoomInSvg, zoomOutSvg } from './icons';
 import { WidgetApi } from '@/base/widgetApi';
 import type { CustomActionSettings } from './settings';
 import { ActionBarLayout, applyActionBarLayout } from '@/widgets/actionLayout';
@@ -24,6 +24,7 @@ export const builtinActionsBeforeCustom: readonly BuiltinActionInfo[] = [
 ];
 export const builtinActionsAfterCustom: readonly BuiltinActionInfo[] = [
   { id: 'MUTE', label: 'Mute or unmute audio' },
+  { id: 'ADD-TAB', label: labelAddTab },
   { id: 'COPY-URL', label: labelCopyCurrentAddress },
   { id: 'OPEN-IN-BROWSER', label: labelOpenInBrowser },
 ];
@@ -41,7 +42,9 @@ export function createActionBarItems(
   customActions: CustomActionSettings[] = [],
   translated = false,
   onToggleTranslate?: () => void,
-  layout: ActionBarLayout = { hidden: [], order: [] }
+  layout: ActionBarLayout = { hidden: [], order: [] },
+  tabUrls: readonly string[] = [],
+  onAddTab?: (url: string) => void
 ): ActionBarItems {
   if (!elWebview || !homeUrl) {
     return []
@@ -136,6 +139,13 @@ export function createActionBarItems(
       id: 'MUTE',
       title: audioMuted ? labelUnmuteAudio : labelMuteAudio,
       doAction: async () => onToggleMute()
+    }] : []),
+    ...(onAddTab ? [{
+      enabled: canAddTab(elWebview) && !isTabUrl(tabUrls, elWebview.getURL()),
+      icon: addTabSvg,
+      id: 'ADD-TAB',
+      title: isTabUrl(tabUrls, elWebview.getURL()) ? labelAlreadyTab : labelAddTab,
+      doAction: async () => onAddTab(elWebview.getURL())
     }] : []),
     {
       enabled: true,

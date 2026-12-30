@@ -75,6 +75,16 @@
   cursor: pointer;
   opacity: 0.7;
 }
+.widget-header-tab-movable {
+  cursor: grab;
+}
+.widget-header-tab-drop-area {
+  opacity: 1;
+  background: var(--freeter-workflowSwitcherDropAreaBackground);
+}
+.widget-header-tab-icon-only {
+  flex: 0 0 auto;
+}
 .widget-header-tab-label {
   min-width: 0;
   overflow: hidden;
@@ -183,6 +193,13 @@
     position: static;
     flex: 0 0 auto;
     margin-left: auto;
+    max-width: 50%;
+    display: flex;
+    justify-content: flex-end;
+    overflow: hidden;
+    &:hover, &:focus-within {
+      max-width: none;
+    }
   }
 }
 .dont-show-action-bar .widget-header-action-bar {

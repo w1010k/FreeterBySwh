@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { createSettingsState, settingsEditorComp } from '@/widgets/webpage/settings';
+import { createSettingsState, getTabDups, settingsEditorComp, withMovedTab } from '@/widgets/webpage/settings';
 import { actionPresets } from '@/widgets/webpage/actionPresets';
 import { act, screen } from '@testing-library/react';
 import { setupSettingsSut } from '@tests/widgets/setupSut'
@@ -134,20 +134,20 @@ describe('Webpage Widget Settings', () => {
     await user.click(screen.getByRole('button', { name: /add tab/i }));
     expect(getSettings()).toEqual({
       ...settings,
-      tabs: [{ url: 'https://a/', name: '' }, { url: '', name: '' }]
+      tabs: [{ url: 'https://a/', name: '', titleMode: 'page' }, { url: '', name: '', titleMode: 'page' }]
     });
 
     await user.click(screen.getAllByRole('button', { name: /delete tab/i })[0]);
     expect(getSettings()).toEqual({
       ...settings,
-      tabs: [{ url: '', name: '' }]
+      tabs: [{ url: '', name: '', titleMode: 'page' }]
     });
   })
 
   it('should move tab rows up and down, updating the setting immediately', async () => {
-    const a = { url: 'https://a/', name: 'A' };
-    const b = { url: 'https://b/', name: '' };
-    const c = { url: 'https://c/', name: 'C' };
+    const a = { url: 'https://a/', name: 'A', titleMode: 'custom' } as const;
+    const b = { url: 'https://b/', name: '', titleMode: 'page' } as const;
+    const c = { url: 'https://c/', name: 'C', titleMode: 'icon' } as const;
     const settings = fixtureSettings({ tabs: [a, b, c] });
     const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
     const user = userEvent.setup({ delay: null });
@@ -159,25 +159,84 @@ describe('Webpage Widget Settings', () => {
     expect(getSettings()).toEqual({ ...settings, tabs: [b, c, a] });
   })
 
+  it('should show the title mode of tabs saved before the setting by their name', () => {
+    setupSettingsSut(settingsEditorComp, fixtureSettings({ tabs: [{ url: 'https://a/', name: 'A' }, { url: 'https://b/', name: '' }] }));
+
+    expect(screen.getByRole('combobox', { name: 'Tab Title' })).toHaveDisplayValue('Page Title');
+    expect(screen.getByRole('combobox', { name: 'Tab Title 1' })).toHaveDisplayValue('Custom Name');
+    expect(screen.getByRole('combobox', { name: 'Tab Title 2' })).toHaveDisplayValue('Page Title');
+  })
+
+  it('should change what one tab shows and keep its name', async () => {
+    const settings = fixtureSettings({ tabs: [{ url: 'https://a/', name: 'A' }, { url: 'https://b/', name: 'B' }] });
+    const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+    const user = userEvent.setup({ delay: null });
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tab Title 2' }), 'Icon Only');
+    expect(getSettings()).toEqual({ ...settings, tabs: [{ ...settings.tabs[0], titleMode: 'custom' }, { ...settings.tabs[1], titleMode: 'icon' }] });
+    expect(screen.getByRole('textbox', { name: 'Tab Name 2' })).toBeEnabled();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tab Title' }), 'Icon Only');
+    expect(getSettings()).toMatchObject({ urlTitleMode: 'icon' });
+  })
+
+  it('should set all tabs at once, keeping a name that was just typed', async () => {
+    const settings = fixtureSettings({ tabs: [{ url: 'https://a/', name: 'A' }, { url: 'https://b/', name: '' }] });
+    const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+    const user = userEvent.setup({ delay: null });
+
+    await user.type(screen.getByRole('textbox', { name: /tab name 1/i }), '!');
+    await user.click(screen.getByRole('button', { name: 'Set all tabs to Icon Only' }));
+
+    expect(getSettings()).toEqual({
+      ...settings,
+      urlTitleMode: 'icon',
+      tabs: [{ url: 'https://a/', name: 'A!', titleMode: 'icon' }, { url: 'https://b/', name: '', titleMode: 'icon' }]
+    });
+  })
+
+  it('should let a name saved before the title modes be cleared and typed again', async () => {
+    const settings = fixtureSettings({ urlName: 'First', tabs: [{ url: 'https://a/', name: 'A' }] });
+    const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+    const user = userEvent.setup({ delay: null });
+
+    for (const name of ['Tab Name', 'Tab Name 1']) {
+      const input = screen.getByRole('textbox', { name });
+      await user.clear(input);
+      expect(input).toBeEnabled();
+      await user.type(input, 'New');
+    }
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tab Title' }), 'Icon Only');
+    act(() => { jest.runAllTimers(); });
+
+    expect(getSettings()).toEqual({
+      ...settings,
+      urlName: 'New',
+      urlTitleMode: 'icon',
+      tabs: [{ url: 'https://a/', name: 'New', titleMode: 'custom' }]
+    });
+  })
+
   it('should update a tab url and name on blur', async () => {
     const settings = fixtureSettings({ tabs: [{ url: '', name: '' }] });
     const { fireEvent, userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
     const user = userEvent.setup({ delay: null });
     const urlInput = screen.getAllByRole('textbox', { name: /tab url/i })[0];
     const nameInput = screen.getByRole('textbox', { name: /tab name 1/i });
+    expect(nameInput).toBeDisabled();
 
     await user.type(urlInput, 'https://a/');
     expect(getSettings()).toEqual(settings);
     fireEvent.blur(urlInput);
-    expect(getSettings()).toEqual({ ...settings, tabs: [{ url: 'https://a/', name: '' }] });
+    expect(getSettings()).toEqual({ ...settings, tabs: [{ url: 'https://a/', name: '', titleMode: 'page' }] });
 
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Tab Title 1' }), 'Custom Name');
     await user.type(nameInput, 'My Tab');
     fireEvent.blur(nameInput);
-    expect(getSettings()).toEqual({ ...settings, tabs: [{ url: 'https://a/', name: 'My Tab' }] });
+    expect(getSettings()).toEqual({ ...settings, tabs: [{ url: 'https://a/', name: 'My Tab', titleMode: 'custom' }] });
   })
 
   it('should update the "urlName" setting on blur of the tab name input next to the url', async () => {
-    const settings = fixtureSettings({ urlName: '' });
+    const settings = fixtureSettings({ urlName: '', urlTitleMode: 'custom' });
     const { fireEvent, userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
     const user = userEvent.setup({ delay: null });
     const input = screen.getByRole('textbox', { name: /^tab name$/i });
@@ -211,8 +270,8 @@ describe('Webpage Widget Settings', () => {
     const settings = fixtureSettings({ customActions: [{ id: 'a1', name: 'Mine', js: 'x()' }] });
     setupSettingsSut(settingsEditorComp, settings);
 
-    const showBoxes = screen.getAllByRole('checkbox');
-    expect(showBoxes).toHaveLength(13);
+    const showBoxes = screen.getAllByRole('checkbox', { name: /^(?!New-Tab)/ });
+    expect(showBoxes).toHaveLength(14);
     expect(showBoxes.every(box => (box as HTMLInputElement).checked)).toBe(true);
     const names = showBoxes.map(box => box.getAttribute('aria-label') ?? box.parentElement!.textContent!.trim());
     expect(names.indexOf('Show Action 1')).toBe(names.indexOf('Translate to Korean') + 1);
@@ -238,8 +297,8 @@ describe('Webpage Widget Settings', () => {
 
     await user.click(screen.getAllByRole('button', { name: /move down/i })[0]);
     expect(getSettings().actionBar.order.slice(0, 3)).toEqual(['BACK', 'HOME', 'FORWARD']);
-    expect(getSettings().actionBar.order).toHaveLength(12);
-    const names = screen.getAllByRole('checkbox').map(box => box.parentElement!.textContent!.trim());
+    expect(getSettings().actionBar.order).toHaveLength(13);
+    const names = screen.getAllByRole('checkbox', { name: /^(?!New-Tab)/ }).map(box => box.parentElement!.textContent!.trim());
     expect(names.slice(0, 2)).toEqual(['Go Back', 'Go to start page']);
   })
 
@@ -408,7 +467,83 @@ describe('Webpage Widget Settings', () => {
     });
   })
 
+  it('should turn on opening new-tab links in a temporary tab', async () => {
+    const settings = fixtureSettings({});
+    const { userEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+
+    await userEvent.setup({ delay: null }).click(screen.getByRole('checkbox', { name: /new-tab links/i }));
+
+    expect(getSettings()).toEqual({ ...settings, openLinksInTab: true });
+    expect(createSettingsState({}).openLinksInTab).toBe(false);
+  })
+
+  describe('withMovedTab()', () => {
+    const [a, b, c] = ['a', 'b', 'c'].map(id => ({ url: `https://${id}/`, name: id.toUpperCase(), titleMode: 'custom' as const }));
+    const settings = fixtureSettings({ url: a.url, urlName: a.name, urlTitleMode: 'icon', tabs: [b, { url: '', name: 'blank' }, c] });
+
+    it('should move the first tab, which is kept in its own fields', () => {
+      expect(withMovedTab(settings, 0, 2)).toEqual({
+        ...settings, url: b.url, urlName: b.name, urlTitleMode: 'custom', tabs: [c, { ...a, titleMode: 'icon' }, { url: '', name: 'blank' }]
+      });
+    })
+
+    it('should move a tab to the first place, counting only the tabs with a url', () => {
+      expect(withMovedTab(settings, 2, 0)).toEqual({
+        ...settings, url: c.url, urlName: c.name, urlTitleMode: 'custom', tabs: [{ ...a, titleMode: 'icon' }, b, { url: '', name: 'blank' }]
+      });
+    })
+  })
+
+  describe('tabs with the same URL', () => {
+    const [first, other, second] = [{ url: 'https://a/', name: 'Work' }, { url: 'https://b/', name: '' }, { url: ' https://a/ ', name: 'Personal' }];
+
+    it('should be numbered by their place until one is saved', () => {
+      expect(getTabDups([first, other, second, first])).toEqual([0, 0, 1, 2]);
+      expect(getTabDups([{ ...first, dup: 2 }, first, { ...second, dup: 2 }])).toEqual([2, 0, 1]);
+      expect(getTabDups([{ ...first, dup: 1 }, other])).toEqual([1, 0]);
+    })
+
+    it('should drop the saved number when the url is edited', async () => {
+      const settings = fixtureSettings({ url: 'https://a/', urlDup: 1, tabs: [{ url: 'https://b/', name: '', dup: 2 }] });
+      const { userEvent, fireEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
+      const user = userEvent.setup({ delay: null });
+      const [urlInput, tabInput] = [screen.getByRole('textbox', { name: 'URL' }), screen.getByRole('textbox', { name: 'Tab URL 1' })];
+
+      fireEvent.blur(urlInput);
+      fireEvent.blur(tabInput);
+      expect(getSettings()).toMatchObject({ urlDup: 1, tabs: [{ dup: 2 }] });
+
+      await user.type(urlInput, 'c');
+      await user.type(tabInput, 'd');
+      fireEvent.blur(tabInput);
+      expect(getSettings().url).toBe('https://a/c');
+      expect(getSettings().urlDup).toBeUndefined();
+      expect(getSettings().tabs[0]).toMatchObject({ url: 'https://b/d', dup: undefined });
+    })
+
+    it('should keep their number, and so their login session, when moved past each other', () => {
+      const settings = fixtureSettings({ url: first.url, urlName: first.name, tabs: [other, second] });
+      const numberOf = ({ url, urlName, urlDup, tabs }: typeof settings) => {
+        const all = [{ url, name: urlName, dup: urlDup }, ...tabs];
+        return Object.fromEntries(getTabDups(all).map((dup, i) => [all[i].name, dup]));
+      };
+      const moved = createSettingsState(withMovedTab(settings, 2, 0) as unknown as Parameters<typeof createSettingsState>[0]);
+
+      expect(moved.urlName).toBe('Personal');
+      expect(numberOf(moved)).toEqual({ Personal: 1, Work: 0, '': 0 });
+      expect(numberOf(withMovedTab(moved, 0, 2))).toEqual({ Personal: 1, Work: 0, '': 0 });
+    })
+  })
+
   describe('createSettingsState()', () => {
+    it('should keep only known title modes', () => {
+      const { urlTitleMode, tabs } = createSettingsState({ url: 'https://a/', urlName: '', urlTitleMode: 'icon', tabs: [
+        { url: 'https://b/', name: '', titleMode: 'page' }, { url: 'https://c/', name: '', titleMode: 'big' }
+      ] } as unknown as Parameters<typeof createSettingsState>[0]);
+
+      expect(urlTitleMode).toBe('icon');
+      expect(tabs).toStrictEqual([{ url: 'https://b/', name: '', titleMode: 'page' }, { url: 'https://c/', name: '' }]);
+    })
     it.each([
       [3000000, 0],
       [0.01, 0],

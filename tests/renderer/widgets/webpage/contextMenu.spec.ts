@@ -14,7 +14,7 @@ function setup() {
   const clipboard = { writeText: jest.fn(), writeBookmark: jest.fn(), copyImageAt: jest.fn() };
   const widgetApi = { clipboard } as unknown as WidgetApi;
   const factory = createContextMenuFactory(elWebview, widgetApi, 'https://home.test/', 0, false, jest.fn());
-  return { factory, clipboard };
+  return { factory, clipboard, elWebview, widgetApi };
 }
 
 const imageParams = {
@@ -23,6 +23,22 @@ const imageParams = {
 };
 
 describe('webpage context menu', () => {
+  it('opens a web link in a temporary tab', async () => {
+    const onOpenTempTab = jest.fn();
+    const { elWebview, widgetApi } = setup();
+    const labelsOf = (linkURL: string, open?: (url: string) => void) => {
+      const factory = createContextMenuFactory(elWebview, widgetApi, 'https://home.test/', 0, false, jest.fn(), false, undefined, open);
+      return factory('', { ...imageParams, mediaType: 'none', linkURL });
+    };
+    const find = (items: ReturnType<typeof labelsOf>) => items.find(item => item.label === 'Open link in temporary tab');
+
+    await find(labelsOf('https://a.test/', onOpenTempTab))?.doAction?.();
+
+    expect(onOpenTempTab).toHaveBeenCalledWith('https://a.test/');
+    expect(find(labelsOf('mailto:a@b.c', onOpenTempTab))).toBeUndefined();
+    expect(find(labelsOf('https://a.test/'))).toBeUndefined();
+  })
+
   it('copies the image at the clicked point of the page from the image menu', async () => {
     const { factory, clipboard } = setup();
 

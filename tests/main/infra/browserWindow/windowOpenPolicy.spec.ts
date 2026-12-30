@@ -3,9 +3,20 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { decideWindowOpen } from '@/infra/browserWindow/windowOpenPolicy';
+import { decideWindowOpen, isWidgetTabRequest } from '@/infra/browserWindow/windowOpenPolicy';
 
 const req = (url: string, disposition = 'foreground-tab', features = '', openPopups = 0) => ({ url, disposition, features, openPopups, maxPopups: 5 });
+
+describe('isWidgetTabRequest()', () => {
+  it.each([
+    ['a web link of the widget page', 'https://example.com/a', true, true],
+    ['a web link of an in-app popup', 'https://example.com/a', false, false],
+    ['a mail link', 'mailto:a@b.c', true, false],
+    ['a blocked link', 'file:///C:/a', true, false],
+  ])('%s: %s', (_name, url, isWidgetPage, expected) => {
+    expect(isWidgetTabRequest(decideWindowOpen(req(url)), isWidgetPage)).toBe(expected);
+  });
+});
 
 describe('decideWindowOpen()', () => {
   it('sends a "new tab" web link to the default browser', () => {

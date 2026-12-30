@@ -10,8 +10,11 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
 import { fixtureSettings } from './fixtures';
 import { WidgetEnv, EntityId } from '@/widgets/appModules';
+import { ActionBarItem } from '@/base/actionBar';
 import { TRANSLATE_MUTATION_MARKER, translateApplyJs, translateCollectJs, translateRestoreJs } from '@/widgets/webpage/translate';
 import { WEBPAGE_FIND_EVENT } from '@/widgets/webpage/findEvents';
+import { WEBPAGE_NEW_TAB_EVENT } from '@/widgets/webpage/newTabEvents';
+import { forgetTempTabs } from '@/widgets/webpage/tempTabs';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT } from '@/widgets/webpage/windowBlockedEvents';
 
 function setupWebpageWidgetSut(settings: Settings, optional?: SetupWidgetSutOptional) {
@@ -611,6 +614,307 @@ describe('Webpage Widget', () => {
 
       act(() => lastHeaderTabs(setHeaderTabs)?.onSelect(1));
       expect(document.body).toHaveFocus();
+    })
+    it('should keep the open page when a second tab is added to a widget with one', () => {
+      const { comp, setSettings } = setupWebpageWidgetSut(fixtureSettings({ url: 'https://a/' }));
+      const first = comp.container.getElementsByTagName('webview')[0];
+
+      setSettings(fixtureSettings({ url: 'https://new/' }));
+      setSettings(fixtureSettings({ url: 'https://new/', tabs: [{ url: 'https://a/', name: '' }] }));
+
+      const webviews = comp.container.getElementsByTagName('webview');
+      expect(webviews).toHaveLength(2);
+      expect(webviews[0]).toBe(first);
+      expect(webviews[1]).toHaveAttribute('src', 'https://a/');
+    })
+    it('should keep the page title in the header when the url is only written differently', () => {
+      const setDynamicTitle = jest.fn();
+      const { webview, setSettings } = setupWebpageWidgetSut(fixtureSettings({ url: 'a.com' }), { mockWidgetApi: { setDynamicTitle } });
+      Object.assign(webview, { getURL: () => 'https://a.com/', getTitle: () => 'A' });
+      act(() => { webview.dispatchEvent(new Event('page-title-updated')); });
+      expect(setDynamicTitle.mock.lastCall).toEqual(['A — https://a.com/']);
+      setDynamicTitle.mockClear();
+
+      setSettings(fixtureSettings({ url: 'https://a.com' }));
+
+      expect(setDynamicTitle).not.toHaveBeenCalled();
+    })
+    it('should add the open page as the last tab, say so, and stay on the page', () => {
+      jest.useFakeTimers();
+      const updateActionBar = jest.fn();
+      const setHeaderTabs = jest.fn();
+      let settings = fixtureSettings({ url: 'https://a/', tabs: [{ url: 'https://b/', name: 'B' }] });
+      const updateSettings = jest.fn(update => { settings = update(settings); });
+      const { webview } = setupWebpageWidgetSut(settings, { mockWidgetApi: { updateActionBar, setHeaderTabs, updateSettings } });
+      Object.assign(webview, {
+        getURL: () => 'https://a/found',
+        canGoBack: () => false,
+        canGoForward: () => false,
+        setAudioMuted: jest.fn(),
+        stopFindInPage: jest.fn(),
+        insertCSS: jest.fn(async () => 'key'),
+        executeJavaScript: jest.fn(async () => undefined),
+      });
+      act(() => { webview.dispatchEvent(new Event('dom-ready')); });
+
+      const lastItems: ActionBarItem[] = updateActionBar.mock.calls[updateActionBar.mock.calls.length - 1][0];
+      act(() => { lastItems.find(({ id }) => id === 'ADD-TAB')?.doAction(); });
+
+      expect(settings.tabs).toEqual([{ url: 'https://b/', name: 'B' }, { url: 'https://a/found', name: '', titleMode: 'page' }]);
+      expect(lastHeaderTabs(setHeaderTabs)?.active).toBe(0);
+      expect(screen.getByText('Added as the last fixed tab')).toBeInTheDocument();
+      act(() => { jest.advanceTimersByTime(2000); });
+      expect(screen.queryByText('Added as the last fixed tab')).not.toBeInTheDocument();
+      jest.useRealTimers();
+    })
+    it('should stay on the page when a tab is added and a higher tab was active before', async () => {
+      const setHeaderTabs = jest.fn();
+      const updateActionBar = jest.fn();
+      let settings = fixtureSettings({ url: 'https://a/' });
+      const updateSettings = jest.fn(update => { settings = update(settings); });
+      const setJson = jest.fn(async () => undefined);
+      const { webview, setSettings } = setupWebpageWidgetSut(settings, {
+        mockWidgetApi: { setHeaderTabs, updateActionBar, updateSettings, dataStorage: { getJson: async () => 3, setJson } }
+      });
+      await act(async () => undefined);
+      Object.assign(webview, {
+        getURL: () => 'https://a/found',
+        canGoBack: () => false,
+        canGoForward: () => false,
+        setAudioMuted: jest.fn(),
+        stopFindInPage: jest.fn(),
+        insertCSS: jest.fn(async () => 'key'),
+        executeJavaScript: jest.fn(async () => undefined),
+      });
+      act(() => { webview.dispatchEvent(new Event('dom-ready')); });
+
+      act(() => { updateActionBar.mock.lastCall[0].find(({ id }: ActionBarItem) => id === 'ADD-TAB').doAction(); });
+      setSettings(settings);
+
+      expect(lastHeaderTabs(setHeaderTabs)?.tabs).toHaveLength(2);
+      expect(lastHeaderTabs(setHeaderTabs)?.active).toBe(0);
+      expect(setJson).toHaveBeenLastCalledWith('activeTab', 0);
+    })
+    describe('temporary tabs', () => {
+      afterEach(() => forgetTempTabs('WIDGET-ID'));
+
+      function setupTemp(override: Partial<Settings> = {}) {
+        const setHeaderTabs = jest.fn();
+        const updateActionBar = jest.fn();
+        const setJson = jest.fn(async () => undefined);
+        let settings = fixtureSettings({ url: 'https://a/', openLinksInTab: true, ...override });
+        const applied = { settings: (_settings: Settings): void => undefined };
+        const updateSettings = jest.fn(update => {
+          settings = update(settings);
+          applied.settings(settings);
+        });
+        const exposeApi = jest.fn();
+        const sut = setupWebpageWidgetSut(settings, {
+          mockWidgetApi: { exposeApi, setHeaderTabs, updateActionBar, updateSettings, dataStorage: { getJson: async () => undefined, setJson } }
+        });
+        applied.settings = sut.setSettings;
+        const webviews = () => Array.from(sut.comp.container.getElementsByTagName('webview'));
+        const load = (idx: number, url: string) => {
+          const el = webviews()[idx];
+          Object.assign(el, {
+            getWebContentsId: () => idx + 1,
+            getURL: () => url,
+            getTitle: () => url,
+            canGoBack: () => false,
+            canGoForward: () => false,
+            getZoomFactor: () => 1,
+            setAudioMuted: jest.fn(),
+            stopFindInPage: jest.fn(),
+            insertCSS: jest.fn(async () => 'key'),
+            removeInsertedCSS: jest.fn(async () => undefined),
+            executeJavaScript: jest.fn(async () => undefined),
+          });
+          act(() => {
+            el.dispatchEvent(new Event('dom-ready'));
+            el.dispatchEvent(new Event('did-navigate'));
+          });
+          return el;
+        };
+        const link = (idx: number, url: string, background = false) => {
+          const e = new CustomEvent(WEBPAGE_NEW_TAB_EVENT, { detail: { webContentsId: idx + 1, url, background }, cancelable: true });
+          act(() => { window.dispatchEvent(e); });
+          return e.defaultPrevented;
+        };
+        const header = () => {
+          const tabs = setHeaderTabs.mock.lastCall[0];
+          return tabs && {
+            ...tabs,
+            urls: tabs.tabs.map((tab: { title: string }) => tab.title),
+            closable: tabs.tabs.map((tab: { closable: boolean }) => tab.closable)
+          };
+        };
+        const homeEnabled = () => updateActionBar.mock.lastCall[0].find(({ id }: ActionBarItem) => id === 'HOME').enabled;
+        const addFixed = () => {
+          act(() => { updateActionBar.mock.lastCall[0].find(({ id }: ActionBarItem) => id === 'ADD-TAB').doAction(); });
+        };
+        return { ...sut, webviews, load, link, header, homeEnabled, addFixed, getSettings: () => settings, setJson, exposeApi };
+      }
+
+      it('opens a new-tab link after the fixed tabs, and closing it goes back to the tab it came from', () => {
+        const { load, link, header, webviews, getSettings } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+        const first = load(0, 'https://a/');
+
+        expect(link(0, 'https://x/')).toBe(true);
+
+        expect(header()).toMatchObject({ urls: ['https://a/', 'https://b/', 'https://x/'], closable: [false, false, true], active: 2 });
+        expect(webviews()[2]).toHaveAttribute('partition', first.getAttribute('partition'));
+        act(() => header().onClose(2));
+        expect(header()).toMatchObject({ urls: ['https://a/', 'https://b/'], active: 0 });
+        expect(webviews()[0]).toBe(first);
+        expect(getSettings().tabs).toHaveLength(1);
+      })
+
+      it('stays on the page for a middle-click, and leaves the link to the web browser when the setting is off', () => {
+        const { load, link, header } = setupTemp();
+        load(0, 'https://a/');
+        expect(link(0, 'https://x/', true)).toBe(true);
+        expect(header()).toMatchObject({ urls: ['https://a/', 'https://x/'], active: 0 });
+        forgetTempTabs('WIDGET-ID');
+
+        const off = setupTemp({ openLinksInTab: false });
+        off.load(0, 'https://a/');
+        expect(off.link(4, 'https://x/')).toBe(false);
+        expect(off.header()).toBeNull();
+      })
+
+      it('opens the current page with +, and does not close a fixed tab', () => {
+        const { load, header } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+        load(0, 'https://a/deep');
+
+        act(() => header().onAdd());
+        expect(header()).toMatchObject({ urls: ['https://a/', 'https://b/', 'https://a/deep'], active: 2 });
+        act(() => header().onClose(1));
+        expect(header().urls).toHaveLength(3);
+      })
+
+      it('makes a temporary tab fixed without loading its page again', () => {
+        const { load, link, header, webviews, addFixed, getSettings, setJson } = setupTemp();
+        load(0, 'https://a/');
+        link(0, 'https://x/');
+        link(0, 'https://y/', true);
+        const temp = load(1, 'https://x/read');
+
+        addFixed();
+
+        expect(getSettings().tabs).toEqual([{ url: 'https://x/read', name: '', titleMode: 'page' }]);
+        expect(header()).toMatchObject({ urls: ['https://a/', 'https://x/read', 'https://y/'], closable: [false, false, true], active: 1 });
+        expect(webviews()[1]).toBe(temp);
+        expect(temp).toHaveAttribute('src', 'https://x/');
+        expect(setJson).toHaveBeenLastCalledWith('activeTab', 1);
+      })
+
+      it('loads the fixed page, not the first page of the temporary tab, after a restart of the webviews', () => {
+        const { load, link, addFixed, webviews, getSettings, setSettings } = setupTemp();
+        load(0, 'https://a/');
+        link(0, 'https://x/');
+        load(1, 'https://x/read');
+        addFixed();
+
+        setSettings({ ...getSettings(), userAgent: 'other' });
+
+        expect(webviews()[1]).toHaveAttribute('src', 'https://x/read');
+      })
+
+      it('keeps the login session of the tab it was opened from when it is made fixed', () => {
+        const { load, link, addFixed, webviews, getSettings } = setupTemp({ tabs: [{ url: 'https://a/', name: 'Second account' }] });
+        load(0, 'https://a/');
+        const second = load(1, 'https://a/');
+        link(1, 'https://x/');
+        const temp = load(2, 'https://x/');
+        expect(temp).toHaveAttribute('partition', second.getAttribute('partition'));
+
+        addFixed();
+
+        expect(getSettings().tabs[1]).toEqual({ url: 'https://x/', name: '', titleMode: 'page', dup: 1 });
+        expect(webviews()[2]).toBe(temp);
+      })
+
+      it('opens at most 20, also when a page asks for many at once', () => {
+        const { load, header } = setupTemp();
+        load(0, 'https://a/');
+        const events = Array.from({ length: 25 }, (_, i) => new CustomEvent(WEBPAGE_NEW_TAB_EVENT, {
+          detail: { webContentsId: 1, url: `https://x/${i}`, background: true }, cancelable: true
+        }));
+
+        act(() => events.forEach(e => window.dispatchEvent(e)));
+
+        expect(events.filter(e => e.defaultPrevented)).toHaveLength(20);
+        expect(header().urls).toHaveLength(21);
+        expect(header().onAdd).toBeUndefined();
+      })
+
+      it('lets another widget open a page in the last fixed tab while a temporary one is shown', () => {
+        const { load, link, header, exposeApi } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+        const first = load(0, 'https://a/');
+        Object.assign(first, { loadURL: jest.fn(async () => undefined) });
+        link(0, 'https://x/');
+        const api = exposeApi.mock.lastCall[0];
+        expect(api.getUrl()).toBe('https://a/');
+
+        act(() => api.openUrl('https://a/?q=1'));
+
+        expect(header().active).toBe(0);
+        expect((first as unknown as Electron.WebviewTag).loadURL).toHaveBeenCalledWith('https://a/?q=1');
+      })
+
+      it('comes back with the page it showed after the widget was unmounted, until the widget is deleted', () => {
+        const before = setupTemp();
+        before.load(0, 'https://a/');
+        before.link(0, 'https://x/');
+        before.load(1, 'https://x/read');
+        before.comp.unmount();
+
+        const after = setupTemp();
+        expect(after.header()).toMatchObject({ urls: ['https://a/', 'https://x/read'], active: 1 });
+        expect(after.webviews()[1]).toHaveAttribute('src', 'https://x/read');
+        after.load(1, 'https://x/read');
+        expect(after.homeEnabled()).toBe(true);
+        after.comp.unmount();
+
+        widgetType.onDeleted?.('WIDGET-ID');
+        expect(setupTemp().header()).toBeNull();
+      })
+    })
+    it('should move a tab, keeping the pages and the active tab', () => {
+      const setHeaderTabs = jest.fn();
+      let settings = fixtureSettings({ url: 'https://a/', tabs: [{ url: 'https://b/', name: '' }, { url: 'https://c/', name: '' }] });
+      const updateSettings = jest.fn(update => { settings = update(settings); });
+      const { comp, setSettings } = setupWebpageWidgetSut(settings, { mockWidgetApi: { setHeaderTabs, updateSettings } });
+      const before = Array.from(comp.container.getElementsByTagName('webview'));
+
+      act(() => setHeaderTabs.mock.lastCall[0].onMove(0, 2));
+      setSettings(settings);
+
+      expect(settings).toMatchObject({ url: 'https://b/', tabs: [{ url: 'https://c/' }, { url: 'https://a/' }] });
+      expect(lastHeaderTabs(setHeaderTabs)?.active).toBe(2);
+      expect(Array.from(comp.container.getElementsByTagName('webview'))).toEqual(before);
+    })
+    it('should follow the page title in page mode even when a name is saved', () => {
+      const setHeaderTabs = jest.fn();
+      setupWebpageWidgetSut(
+        fixtureSettings({ url: 'https://a/', urlName: 'A', urlTitleMode: 'page', tabs: [{ url: 'https://b/', name: 'B' }] }),
+        { mockWidgetApi: { setHeaderTabs } }
+      );
+
+      expect(setHeaderTabs).toHaveBeenLastCalledWith(expect.objectContaining({
+        tabs: [expect.objectContaining({ label: 'a' }), expect.objectContaining({ label: 'B' })]
+      }));
+    })
+    it('should pass which tabs show only their icon', () => {
+      const setHeaderTabs = jest.fn();
+      setupWebpageWidgetSut(
+        fixtureSettings({ url: 'https://a/', urlTitleMode: 'icon', tabs: [{ url: 'https://b/', name: '' }, { url: 'https://c/', name: 'C', titleMode: 'icon' }] }),
+        { mockWidgetApi: { setHeaderTabs } }
+      );
+
+      expect(setHeaderTabs).toHaveBeenLastCalledWith(expect.objectContaining({
+        tabs: [expect.objectContaining({ iconOnly: true }), expect.objectContaining({ iconOnly: false }), expect.objectContaining({ iconOnly: true, label: 'C' })]
+      }));
     })
     it('should label tabs with the url hostname until a page title is known', () => {
       const setHeaderTabs = jest.fn();

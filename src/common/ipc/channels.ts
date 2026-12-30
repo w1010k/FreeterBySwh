@@ -90,6 +90,8 @@ export type IpcZoomWebpageDirection = typeof ipcZoomWebpageDirections[number];
 export const ipcWebpageWindowBlockedChannel = makeIpcChannelName('webpage-window-blocked');
 export const ipcWebpageWindowBlockedReasons = ['popupLimit', 'scheme'] as const;
 export type IpcWebpageWindowBlockedReason = typeof ipcWebpageWindowBlockedReasons[number];
+/** main → app page: a guest asks for a new tab with a web page. Args: guest webContentsId, url, whether to stay on the page. */
+export const ipcWebpageNewTabChannel = makeIpcChannelName('webpage-new-tab');
 /** In-app popups open at once under one Webpage widget webview (main enforces it; the notice names it). */
 export const maxPopupsPerGuest = 5;
 

@@ -6,14 +6,14 @@
 import {BrowserWindow} from '@/application/interfaces/browserWindow'
 import {GetWindowStateUseCase} from '@/application/useCases/browserWindow/getWindowState';
 import {SetWindowStateUseCase} from '@/application/useCases/browserWindow/setWindowState';
-import {decideWindowOpen} from '@/infra/browserWindow/windowOpenPolicy';
+import {decideWindowOpen, isWidgetTabRequest} from '@/infra/browserWindow/windowOpenPolicy';
 import {decideGuestKey} from '@/infra/browserWindow/guestKeyPolicy';
 import {
   ipcAppFocusChangedChannel,
   ipcFindInWebpageChannel,
   ipcGoHomeWebpageChannel,
   ipcSwitchWorkflowByOffsetChannel,
-  ipcWebpageWindowBlockedChannel,
+  ipcWebpageNewTabChannel, ipcWebpageWindowBlockedChannel,
   IpcWebpageWindowBlockedReason,
   maxPopupsPerGuest,
   ipcZoomWebpageChannel
@@ -193,6 +193,10 @@ export function createRendererWindow(
   const attachWindowOpenHandler = (opener: Electron.WebContents, popups: {open: number}, guestId: number) => {
     opener.setWindowOpenHandler(({url, disposition, features}) => {
       const decision = decideWindowOpen({url, disposition, features, openPopups: popups.open, maxPopups: maxPopupsPerGuest});
+      if (decision.kind === 'external' && isWidgetTabRequest(decision, opener.id === guestId)) {
+        win.webContents.send(ipcWebpageNewTabChannel, guestId, decision.url, disposition === 'background-tab');
+        return {action: 'deny'};
+      }
       if (decision.kind === 'external') {
         shell.openExternal(decision.url);
         return {action: 'deny'};

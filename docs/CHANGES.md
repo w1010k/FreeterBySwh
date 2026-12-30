@@ -4610,6 +4610,51 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - **테스트**: 신규 spec 9개 (`storedValue`, `widgetDataLocation`, `guestPage`, `pageTranslation`, `pageCss`, `terminalRuntime`, main과 renderer의 `dataStorage`, `listDraft`). 지운 module의 spec은 함께 지웠다
 - **후속 수정 (2026-12-30)**: `src/renderer/widgets/{note/widget,web-query/widget}.tsx`, `src/renderer/widgets/{storedValue,webpage/pageCss}.ts`, `src/common/infra/dataStorage/{withJson,withWriteRetry}.ts`, `src/main/infra/{utils/atomicFile,dataStorage/fileDataStorage}.ts`, `cloneWidget.ts`, `cloneWorkflow.ts`, `saveChangesInProjectManager.ts`. 신규 테스트는 `tests/renderer/widgets/note/markdownEditor.spec.ts` (실제 편집기)
 
+## 125. Webpage 탭 강화: 임시 탭, 고정하기, 끌어서 이동, 제목 선택 *(2026-12-30)*
+
+탭을 두 가지로 나눴다.
+
+| | 고정 탭 | 임시 탭 |
+| --- | --- | --- |
+| 추가 | 위젯 설정, 핀 버튼 | 탭 줄의 +, 링크 오른쪽 클릭, 새 탭 링크 (설정을 켰을 때) |
+| 삭제 | 위젯 설정 | 탭의 x |
+| 순서 | 편집 모드에서 끌기 | 고정 탭 뒤에 연 순서대로 |
+| 앱을 다시 켜면 | 그대로 | 사라짐 |
+
+**임시 탭**: 설정이나 편집 모드 없이 열고 닫는다. +는 보던 페이지를 하나 더 연다. 링크를 오른쪽 클릭하면 Open link in temporary tab이 있다. 위젯 설정의 New-Tab Links를 켜면, 새 탭으로 열리는 링크가 기본 브라우저로 나가지 않고 임시 탭으로 열린다 (기본은 꺼짐). 가운데 클릭이나 Ctrl/Cmd+클릭은 보던 탭에 머문다. 임시 탭은 연 탭의 로그인을 그대로 쓰고, 닫으면 연 탭으로 돌아간다. 위젯 하나에 20개까지다.
+
+**고정하기**: 액션 바의 핀 버튼 (Add this page as a fixed tab)을 누르면 보던 페이지가 마지막 고정 탭이 된다. 임시 탭에서 누르면 그 탭이 페이지를 다시 열지 않고 고정된다. 전에는 주소를 복사해 위젯 설정에 붙여 넣어야 했다. 보던 탭에 그대로 머물고, 이미 탭인 페이지에서는 버튼이 꺼진다. Actions 설정에서 숨기거나 옮길 수 있다.
+
+**끌어서 이동**: 편집 모드에서 탭을 끌어 놓으면 순서가 바뀐다. 워크플로우 탭과 같은 방식이다. 페이지는 다시 열리지 않는다. 위젯 자체는 탭 밖의 헤더나 본문을 끌어 옮긴다.
+
+**제목 선택**: Webpage 위젯의 탭마다 무엇을 보일지 고른다. 탭이 많으면 이름이 자리를 차지해 탭이 잘렸고, 이름을 비워도 페이지 제목이 나와서 아이콘만 남길 방법이 없었다.
+
+| 설정 | 탭에 보이는 것 |
+| --- | --- |
+| Page Title | 지금 열린 페이지의 제목 (원본 동작) |
+| Custom Name | 직접 쓴 이름 |
+| Icon Only | favicon만. 마우스를 올리면 직접 쓴 이름 (없으면 페이지 제목)이 툴팁에 나온다 |
+
+- 위젯 설정의 URL과 Tabs 줄마다 선택 상자가 있다. "Set all tabs to" 버튼 세 개는 모든 탭을 한 번에 바꾼다.
+- 기존 탭은 그대로 보인다. 이름이 있으면 Custom Name, 없으면 Page Title로 읽는다.
+- 방식을 바꿔도 쓴 이름은 지우지 않는다.
+
+**까다로웠던 포인트**
+
+- main은 위젯 설정을 모른다. 그래서 새 탭 요청을 렌더러에 알리고, 위젯이 받지 않으면 렌더러가 기본 브라우저로 연다. 받을 위젯이 없어도 링크가 사라지지 않는다.
+- 탭이 여러 개면 헤더가 한 줄로 놓인다 (탭, +, 액션 바). 액션 바가 마지막 탭과 +를 덮지 않는 대신, 숨어 있을 때도 자리를 차지한다. 좁은 위젯에서 탭이 눌리지 않도록 헤더의 절반까지만 차지하고, 마우스를 올리면 왼쪽으로 펼쳐진다.
+- 탭이 하나인 위젯은 `<webview>`를 다른 구조로 그려서, 탭을 더하면 보던 페이지가 처음 주소로 다시 열렸다. 하나일 때도 같은 구조로 그린다.
+- 같은 URL의 탭은 세션이 갈라진다 (#67). 그래서 이미 있는 페이지는 더하지 않는다. 같은 URL의 탭을 끌어 순서를 바꿀 때는 세션 번호를 저장한다. 저장하지 않으면 두 탭의 로그인 계정이 뒤바뀐다.
+- 첫 탭은 설정의 다른 필드에 있다. 옮길 때 한 목록으로 합쳤다가 나눈다.
+- favicon이 없거나 불러오지 못한 페이지를 Icon Only로 두면 빈 탭이 된다. 이때는 이름을 보인다. 불러오는 동안에는 로딩 표시가 아이콘을 대신한다.
+- 이름을 숨겨도 화면 낭독기가 탭을 구별하도록 접근성 이름은 남긴다.
+
+**수정 파일**
+
+- **신규**: `src/renderer/widgets/webpage/{tempTabs,newTabEvents}.ts`, `src/renderer/widgets/webpage/icons/add-tab.svg`
+- **수정**: `src/main/infra/browserWindow/{browserWindow,windowOpenPolicy}.ts`, `src/common/ipc/channels.ts`, `src/renderer/infra/widgetEventRelay/widgetEventRelay.ts`, `src/renderer/widgets/webpage/{settings,widget}.tsx`, `src/renderer/widgets/webpage/{actions,actionBar,contextMenu,guestPage,index}.ts`, `src/renderer/base/widgetApi.ts` (`iconOnly`, `closable`, `movable`, `onMove`, `updateSettings`), `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/ui/components/widget/{widget.tsx,widget.module.scss}`, `settingsScreen.module.scss` (꺼진 입력을 흐리게)
+- **테스트**: `tests/renderer/widgets/webpage/{settings,widget,actionBar,contextMenu}.spec.ts`, `getWidgetApi.spec.ts`, `widgetEventRelay.spec.ts`, `windowOpenPolicy.spec.ts`, `tests/renderer/ui/components/widget/widget.spec.tsx`
+
 ## 부록: 참고 문서
 
 - `CLAUDE.md` — 이 저장소 구조·명령 가이드 (Claude Code용이지만 일반 참고용으로도 OK)

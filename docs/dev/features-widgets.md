@@ -86,7 +86,7 @@
 - **편집 모드 본문**: `inert`로 상호작용을 막는다 [upstream]. 리사이즈나 드래그 중에는 액션바를 숨긴다 (`dontShowActionBar`). 숨은 액션바는
   `visibility: hidden` 대신 `opacity: 0` + `pointer-events: none`이다: 버튼이 Tab 순서에 남아 포커스가 가면 `:focus-within`으로 보이고 (본문이 inert인
   편집 모드, 포커스 받을 내용이 없는 Clock 등도 키보드로 간다), 숨은 동안 마우스를 받지 않아 리사이즈 핸들을 가리지 않는다 [fork #103].
-- **헤더 탭**: 위젯이 `setHeaderTabs`로 탭을 넘기고 편집 모드가 아니면, 헤더가 이름 대신 탭 바를 그린다. 선택적으로 `onAdd` (탭 끝의 +, 이름은 `addTitle`), `addMenu` (+ 옆 ▾가 띄우는 OS 메뉴)와 `onClose` (탭마다 x; 버튼 안에 버튼을 둘 수 없어 탭과 x를 `widget-header-tab-wrap`으로 나란히 둔다)를 넘긴다. 숨은 스크롤바 대신 세로 휠을 가로 스크롤로 바꾸고, 활성 탭을
+- **헤더 탭**: 위젯이 `setHeaderTabs`로 탭을 넘기고 편집 모드가 아니면 (`onMove`를 주면 편집 모드에서도, 끌어 옮길 수 있게), 헤더가 이름 대신 탭 바를 그린다. 선택적으로 `onAdd` (탭 끝의 +, 이름은 `addTitle`), `addMenu` (+ 옆 ▾가 띄우는 OS 메뉴)와 `onClose` (탭마다 x; 버튼 안에 버튼을 둘 수 없어 탭과 x를 `widget-header-tab-wrap`으로 나란히 둔다)를 넘긴다. 숨은 스크롤바 대신 세로 휠을 가로 스크롤로 바꾸고, 활성 탭을
   `scrollIntoView`로 보이게 한다 (편집 모드가 끝나 탭 목록이 다시 마운트될 때도) [fork #67 #69]. 탭과 +가 있으면 (`onAdd`) 헤더가 flex 줄이 된다
   (`widget-header-with-tabs`, 탭 바는 `display: contents`): 탭 목록, +, ▾, 액션바 순서이고 액션바는 숨어도 자리를 차지해 hover 때 + 와 ▾를 가리지 않는다.
   탭 목록 (`min-width: 0`)이 먼저 준다. +가 없는 탭 (Webpage)은 전처럼 전체 폭을 쓰고 hover 때 액션바가 끝을 덮는다. 탭의 `title`이 없으면 라벨을 툴팁으로 쓰고, tablist와 액션바는 `<위젯 이름> tabs`/`actions`로 이름 붙는다 [fork #103].
@@ -113,6 +113,7 @@
 | `setHeaderTabs(tabs \| null)`    | 헤더를 탭 바로 교체          | 셸 로컬 state                                                                                                        | [fork #67 #69] |
 | `logActivity(type, payload)`     | 활동 타임라인 기록           | `logTelemetryActivityUseCase`. 셸이 `widgetId`를 붙인다. 동의가 꺼져 있으면 collector에서 무시                       | [fork #63]     |
 | `confirm(message, okLabel)`      | 되돌릴 수 없는 동작 전 확인  | `getWidgetApi.ts`가 `dialogProvider.showMessageBox` (OS 메시지 상자, 버튼 `okLabel`/Cancel)로 묻고 OK면 true. `window.confirm`은 renderer를 막으므로 쓰지 않는다. 미리보기는 false | [fork #103]    |
+| `updateSettings(update)`         | 위젯이 자기 설정을 바꿈      | `getWidgetApi.ts` → `entities.widgets[id].settings`. 미리보기에서는 no-op                                            | [fork #125]    |
 | `revealWidget()`                 | 위젯이 있는 곳으로 화면 전환 | `getWidgetApi.ts`가 호출 시점의 위치를 찾아 `switchWorkflowUseCase` → `switchProjectUseCase` (워크플로우 먼저) → `showBrowserWindowUseCase`로 창 표시. 셸프나 어느 워크플로우에도 없는 위젯은 창 표시만 | [fork #95]     |
 
 #### 위젯 API 모듈
@@ -305,7 +306,7 @@
   `wgt`, 기본 `prj`), `sessionPersist`(`persist`/`temp`, 기본 `persist`), `autoReload`(초, 0이면 끔), `injectedCSS`,
   `injectedJS`, `userAgent`.
 - **세션 파티션**: `createPartition`이 `persist:` 접두사 + 범위 + id로 만든다. 셸프에서는 `prj`/`wfl`이 `shlf`로 합쳐진다 [upstream]. 멀티탭에서 같은
-  URL이 두 번 이상 나오면 두 번째부터 `:dup1`, `:dup2` 접미사로 세션을 분리한다 [fork #67 후속].
+  URL이 두 번 이상 나오면 두 번째부터 `:dup1`, `:dup2` 접미사로 세션을 분리한다 [fork #67 후속]. 끌어서 순서를 바꾸면 번호를 저장해 (`dup`, `urlDup`) 세션이 탭을 따라간다 (`getTabDups`) [fork #125].
 - **재시작 조건**: 파티션, `injectedJS`, `userAgent`가 바뀌면 `onRequireRestart`가 `requireRestart` 카운터를 올려 webview를 key로 다시 마운트한다.
   `injectedCSS`는 `insertCSS`/`removeInsertedCSS`로 즉시 바꾼다. 삽입이 비동기라서 변경을 차례로 처리한다 (`pageCss.ts`) [fork #124].
 - **게스트 연결** [fork #124]: main이 보낸 window 이벤트와 console 마커는 `guestPage.ts` (`useGuestPage`)가 받아 뜻이 있는 콜백 (확대, 시작 페이지, 찾기, 막힌 창, 알림 클릭, 글자 변경)으로 바꾼다. 새 webview 단축키는 여기에 이벤트를 하나 더한다.
@@ -344,20 +345,23 @@
 | Ctrl/Cmd+Shift+= (`+`), Ctrl/Cmd+-, Ctrl/Cmd+0 | main → `ipcZoomWebpageChannel` → `WEBPAGE_ZOOM_EVENT` → 위젯                                                                          | [fork #24] |
 | Ctrl/Cmd+F                                     | main → `ipcFindInWebpageChannel` → `WEBPAGE_FIND_EVENT` → 찾기 바. iframe 포커스에서도 동작                                         | [fork #36 #123] |
 
-- **링크와 팝업**: `setWindowOpenHandler`가 새 탭 성격 요청 (`target="_blank"`, 기능 문자열 없는 `window.open`)은 기본 브라우저로, 팝업 성격 요청은 앱 내부
+- **링크와 팝업**: `setWindowOpenHandler`가 새 탭 성격 요청 (`target="_blank"`, 기능 문자열 없는 `window.open`)은 기본 브라우저로 (위젯 설정 `openLinksInTab`을 켜면 임시 탭으로 [fork #125]), 팝업 성격 요청은 앱 내부
   창으로 보낸다. 판정은 `windowOpenPolicy.ts` `decideWindowOpen`이다. 팝업은 `disposition === 'new-window'`, features 문자열의 `popup` 단어, 빈 주소
   (`''`, `about:blank`)다 [fork #109]. 열지 않은 요청 (웹·메일이 아닌 새 탭, 팝업 5개 한도)은 `webpage-window-blocked`로 위젯에 알려 알림 바를 띄운다
   (`windowBlockedEvents.ts`; 회의·채팅 앱 링크와 웹 주소는 버튼으로 열 수 있다) [fork #109]. OAuth 팝업의
   `window.opener` 통신을 살리기 위해서다 [fork #3 #13]. 내부 팝업은 게스트마다 동시에 5개까지 열리고, 제목은 페이지 origin으로 고정된다. 팝업 안에서 여는 창도 같은
   판정을 거친다 [fork #90]. HTTP 인증 창은 페이지 이동과 proxy 인증에만 뜬다 [fork #71 #90]. 외부로 보내는 URL은 스킴이 `http`, `https`, `mailto`일 때만 넘긴다. 이 검사는 액션바와 우클릭 메뉴의
   "Open in web browser", "Open link in web browser" (`actions.ts`)에도 있다. 같은 프레임 이동으로 여는 앱 프로토콜은 main의 세션 권한 처리기가 같은 규칙으로 막는다 [fork #88] ([pitfalls.md](pitfalls.md)의 "게스트 URL의 스킴 검사"). 마우스 X1/X2 버튼은 커서 아래 webview를 대상으로 뒤로/앞으로 이동한다 [fork #4]. 모두 main 코드다.
-- **멀티탭** [fork #67 #69]: `url`과 `tabs`를 합친 항목이 2개 이상이면 탭마다 `Webview`를 마운트하고, 비활성 탭은 `visibility: hidden` + `inert`로 숨겨
+- **고정 탭과 임시 탭** [fork #125] (D97): 고정 탭은 설정에 있다. 임시 탭 (`tempTabs.ts`)은 설정에 없고 +, 링크 메뉴, 새 탭 링크 (`openLinksInTab`)로 열고 x로 닫는다. main이 새 탭 요청을 `webpage-new-tab`으로 알리면 위젯이 받거나, 받지 않으면 `widgetEventRelay.ts`가 기본 브라우저로 연다.
+- **탭 추가와 이동** [fork #125]: 액션 바의 ADD-TAB이 보던 페이지를 마지막 고정 탭으로 더하고 (임시 탭이면 그 탭을 고정하고), 편집 모드에서는 탭을 끌어 순서를 바꾼다. 둘 다 `widgetApi.updateSettings`로 위젯이 자기 설정을 바꾼다.
+- **탭 제목** [fork #125]: 탭마다 `titleMode` (첫 탭은 `urlTitleMode`)로 페이지 제목 (`page`), 사용자 이름 (`custom`), favicon만 (`icon`) 가운데 하나를 고른다. 값이 없으면 `getTabTitleMode`가 이름 유무로 정한다. `icon`은 헤더 탭의 `iconOnly`로 넘기고, 아이콘이 없으면 셸이 이름을 보인다.
+- **멀티탭** [fork #67 #69]: `url`과 `tabs`를 합친 항목마다 `Webview`를 마운트하고 (하나여도 같은 구조 [fork #125]), 비활성 탭은 `visibility: hidden` + `inert`로 숨겨
   살려 둔다. 활성 탭만 실제 API를 받고 비활성 탭은 `updateActionBar`·`setContextMenuFactory`·`exposeApi`가 no-op인 API를 받는다. 동적 타이틀은 모든 탭에서
-  no-op으로 막고 부모가 활성 탭 것을 단독 발행한다. 탭 라벨은 사용자 이름 → 페이지 제목 → 호스트명 순이다. 탭 정보 (제목, 파비콘, 로딩, 오디오)는 `onTabInfo`로 부모의 `tabInfos`
-  (탭 키 기준)에 모인다. 탭 패널의 React key도 탭 키다. 그래서 가운데 탭을 지워도 뒤쪽 탭의 webview가 다시 로드되지 않는다. 마지막 활성 탭은 `activeTab` 키에
+  no-op으로 막고 부모가 활성 탭 것을 단독 발행한다. 탭 라벨은 사용자 이름 (`page` 방식이면 건너뛴다) → 페이지 제목 → 호스트명 순이다. 탭 정보 (제목, 파비콘, 로딩, 오디오)는 `onTabInfo`로 부모의 `tabInfos`
+  (pane id 기준)에 모인다. 탭 패널의 React key도 pane id다 (`updatePanes`). 그래서 가운데 탭을 지워도 뒤쪽 탭의 webview가 다시 로드되지 않는다. 마지막 활성 탭은 `activeTab` 키에
   저장하고, 비동기 복원 전에 사용자가 탭을 고르면 사용자 선택이 이긴다.
 - **탭 순서** [fork #93]: 설정의 Tabs 행에 있는 Move Up/Move Down 버튼 (`moveTab`)이 `tabs` 안에서 이웃과 자리를 바꾼다. 맨 위 `url`은 항상 첫 탭이다. 탭
-  패널은 탭 순서가 아니라 탭 키가 처음 나타난 순서 (`paneOrder`)로 DOM에 그린다. webview를 DOM에서 옮기면 다시 로드되기 때문이다
+  패널은 탭 순서가 아니라 탭이 처음 나타난 순서 (`panes`)로 DOM에 그린다. webview를 DOM에서 옮기면 다시 로드되기 때문이다
   ([pitfalls.md](pitfalls.md)의 "webview 요소의 DOM 이동"). `activeTab`은 위치 번호라서 순서를 바꾸면 같은 번호의 다른 탭이 활성이 될 수 있다.
 - **기타 동작**: 페이지 제목과 URL을 이은 동적 타이틀 [fork #11], 로드 실패 오버레이 (메인 프레임이고 code ≠ -3일 때만) [fork #38], 자동 새로고침은 webview에 포커스가
   있으면 멈추고 blur부터 다시 센다 [fork #53], 음소거는 세션 한정 [fork #35], 커스텀 액션은 활성 탭에서 `executeJavaScript` [fork #70], 이동 시

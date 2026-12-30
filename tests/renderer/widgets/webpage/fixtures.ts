@@ -12,6 +12,7 @@ export function fixtureSettings(settings: Partial<Settings>): Settings {
     url: 'https://some.url/',
     urlName: '',
     tabs: [],
+    openLinksInTab: false,
     customActions: [],
     actionBar: { hidden: [], order: [] },
     autoReload: 0,

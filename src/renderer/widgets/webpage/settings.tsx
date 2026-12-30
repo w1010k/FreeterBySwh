@@ -4,6 +4,7 @@
  */
 
 import { Button, CreateSettingsState, SettingsEditorReactComponentProps, ReactComponent, SettingBlock, SettingRow, SettingActions, arrDown14Svg, arrUp14Svg, delete14Svg } from '@/widgets/appModules';
+import { moveItemInList } from '@/base/list';
 import { debounce } from '@common/helpers/debounce';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActionBarLayout } from '@/widgets/actionLayout';
@@ -40,9 +41,47 @@ function isSettingsSessionPersist(val: unknown): val is SettingsSessionPersist {
   return false;
 }
 
+const tabTitleModes = ['page', 'custom', 'icon'] as const;
+export type TabTitleMode = typeof tabTitleModes[number];
+function sanitizeTabTitleMode(val: unknown): TabTitleMode | undefined {
+  return tabTitleModes.find(mode => mode === val);
+}
+
 export interface TabSettings {
   url: string;
   name: string;
+  /** What the tab shows. Tabs saved before this setting have none: see `getTabTitleMode`. */
+  titleMode?: TabTitleMode;
+  /** The login session of this tab (`getTabDups`), saved when its place does not tell it. Dropped when the user edits the URL. */
+  dup?: number;
+}
+
+/** The saved mode. Without one, a tab with a name shows the name and any other tab shows the page title. */
+export function getTabTitleMode({ name, titleMode }: Pick<TabSettings, 'name' | 'titleMode'>): TabTitleMode {
+  return titleMode ?? (name.trim() !== '' ? 'custom' : 'page');
+}
+
+function sanitizeDup(val: unknown): number | undefined {
+  return typeof val === 'number' && Number.isInteger(val) && val > 0 ? val : undefined;
+}
+
+/** The number of each tab's login session: the saved one, else its place among the tabs with the same URL (0 for a URL with one tab). */
+export function getTabDups(tabs: readonly Pick<TabSettings, 'url' | 'dup'>[]): number[] {
+  const urls = tabs.map(tab => tab.url.trim());
+  const saved = tabs.map(({ dup }, i) => (
+    dup && !tabs.slice(0, i).some((tab, j) => urls[j] === urls[i] && tab.dup === dup) ? dup : undefined
+  ));
+  const used = new Set(saved.map((dup, i) => `${dup} ${urls[i]}`));
+  return saved.map((savedDup, i) => {
+    let dup = savedDup;
+    for (let n = 0; dup === undefined; n++) {
+      if (!used.has(`${n} ${urls[i]}`)) {
+        dup = n;
+        used.add(`${n} ${urls[i]}`);
+      }
+    }
+    return dup;
+  });
 }
 
 function sanitizeTabSetting(val: unknown): TabSettings | null {
@@ -54,13 +93,33 @@ function sanitizeTabSetting(val: unknown): TabSettings | null {
     return { url: val.slice(0, sep).trim(), name: val.slice(sep + 1).trim() };
   }
   if (typeof val === 'object' && val !== null) {
-    const { url, name } = val as { url?: unknown; name?: unknown };
+    const { url, name, titleMode: savedMode, dup: savedDup } = val as { url?: unknown; name?: unknown; titleMode?: unknown; dup?: unknown };
+    const dup = sanitizeDup(savedDup);
+    const titleMode = sanitizeTabTitleMode(savedMode);
     return {
       url: typeof url === 'string' ? url : '',
-      name: typeof name === 'string' ? name : ''
+      name: typeof name === 'string' ? name : '',
+      ...(titleMode && { titleMode }),
+      ...(dup && { dup })
     };
   }
   return null;
+}
+
+/** `dup`: the login session of the tab the page is open in. */
+export function withAddedTab(settings: Settings, url: string, dup: number): Settings {
+  return { ...settings, tabs: [...settings.tabs, { url, name: '', titleMode: 'page', ...(dup > 0 && { dup }) }] };
+}
+
+/** `from` and `to` count the tabs the header shows. Rows without a URL are not shown: they go to the end. */
+export function withMovedTab(settings: Settings, from: number, to: number): Settings {
+  const all: TabSettings[] = [{ url: settings.url, name: settings.urlName, titleMode: settings.urlTitleMode, dup: settings.urlDup }, ...settings.tabs];
+  const isShown = (tab: TabSettings) => tab.url.trim() !== '';
+  const shown = all.filter(isShown);
+  const dups = getTabDups(shown);
+  const numbered = shown.map((tab, i): TabSettings => ({ ...tab, dup: dups[i] || undefined }));
+  const [first, ...tabs] = [...moveItemInList(numbered, from, to), ...all.filter(tab => !isShown(tab))];
+  return { ...settings, url: first.url, urlName: first.name, urlTitleMode: getTabTitleMode(first), urlDup: first.dup, tabs };
 }
 
 export type CustomActionSettings = CustomAction<'js'>;
@@ -71,7 +130,11 @@ export interface Settings {
   sessionScope: SettingsSessionScope;
   url: string;
   urlName: string;
+  urlTitleMode?: TabTitleMode;
+  urlDup?: number;
   tabs: TabSettings[];
+  /** Links that open a new tab open in a temporary tab of the widget, not in the web browser. */
+  openLinksInTab: boolean;
   customActions: CustomActionSettings[];
   actionBar: ActionBarLayout;
   injectedCSS: string;
@@ -91,15 +154,20 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
     ? sanitizeTabSetting(settings.url)
     : null;
   const customActions = sanitizeCustomActions(settings.customActions, 'js');
+  const urlTitleMode = sanitizeTabTitleMode(settings.urlTitleMode);
+  const urlDup = sanitizeDup(settings.urlDup);
   return {
     autoReload: sanitizeAutoReload(settings.autoReload),
     sessionPersist: isSettingsSessionPersist(settings.sessionPersist) ? settings.sessionPersist : 'persist',
     sessionScope: isSettingsSessionScope(settings.sessionScope) ? settings.sessionScope : 'prj',
     url: legacyUrl ? legacyUrl.url : (typeof settings.url === 'string' ? settings.url : ''),
     urlName: typeof settings.urlName === 'string' ? settings.urlName : (legacyUrl?.name ?? ''),
+    ...(urlTitleMode && { urlTitleMode }),
+    ...(urlDup && { urlDup }),
     tabs: Array.isArray(settings.tabs)
       ? settings.tabs.map(sanitizeTabSetting).filter((t): t is TabSettings => t !== null)
       : [],
+    openLinksInTab: settings.openLinksInTab === true,
     customActions,
     actionBar: sanitizeActionBarLayoutFor(settings.actionBar, customActions),
     injectedCSS: typeof settings.injectedCSS === 'string' ? settings.injectedCSS : '',
@@ -122,6 +190,7 @@ function useDebouncedTextSettingUpdater(
     setLocalValue(newVal);
     const updateValInSettings = () => updateSettings({
       ...settings,
+      ...(field === 'url' && newVal !== settings.url && { urlDup: undefined }),
       [field]: newVal
     })
     if (shouldDebounce) {
@@ -133,6 +202,26 @@ function useDebouncedTextSettingUpdater(
   }, [field, setLocalValue, settings, updateSettings])
 }
 
+type EditedTab = TabSettings & { titleMode: TabTitleMode };
+
+const tabTitleModeLabels: Record<TabTitleMode, string> = { page: 'Page Title', custom: 'Custom Name', icon: 'Icon Only' };
+
+function TabTitleModeSelect({ label, value, onChange }: { label: string; value: TabTitleMode; onChange: (mode: TabTitleMode) => void }) {
+  return <select
+    aria-label={label}
+    style={{flex: '0 0 auto', width: '120px'}}
+    value={value}
+    onChange={e => {
+      const mode = sanitizeTabTitleMode(e.target.value);
+      if (mode) {
+        onChange(mode);
+      }
+    }}
+  >
+    {tabTitleModes.map(mode => <option key={mode} value={mode}>{tabTitleModeLabels[mode]}</option>)}
+  </select>
+}
+
 export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponentProps<Settings>) {
   const {updateSettings} = settingsApi;
 
@@ -140,8 +229,9 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
 
   const [url, setUrl] = useState(settings.url);
   const [urlName, setUrlName] = useState(settings.urlName);
-  const [tabs, setTabs] = useState(settings.tabs);
-  const updateTabs = useCallback((newTabs: TabSettings[], shouldDebounce: boolean) => {
+  const [urlTitleMode, setUrlTitleMode] = useState(() => getTabTitleMode({ name: settings.urlName, titleMode: settings.urlTitleMode }));
+  const [tabs, setTabs] = useState<EditedTab[]>(() => settings.tabs.map(tab => ({ ...tab, titleMode: getTabTitleMode(tab) })));
+  const updateTabs = useCallback((newTabs: EditedTab[], shouldDebounce: boolean) => {
     setTabs(newTabs);
     const updateValInSettings = () => updateSettings({
       ...settings,
@@ -156,7 +246,13 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
   }, [settings, updateSettings])
   const updTab = (i: number, patch: Partial<TabSettings>, shouldDebounce: boolean) =>
     updateTabs(tabs.map((tab, _i) => i !== _i ? tab : { ...tab, ...patch }), shouldDebounce);
-  const addTab = () => updateTabs([...tabs, { url: '', name: '' }], false);
+  const updateTitleModes = (newUrlTitleMode: TabTitleMode, newTabs = tabs) => {
+    setUrlTitleMode(newUrlTitleMode);
+    setTabs(newTabs);
+    debounceUpdate3s.cancel();
+    updateSettings({ ...settings, url, urlName, urlTitleMode: newUrlTitleMode, tabs: newTabs });
+  };
+  const addTab = () => updateTabs([...tabs, { url: '', name: '', titleMode: 'page' }], false);
   const deleteTab = (i: number) => updateTabs(tabs.filter((_tab, _i) => i !== _i), false);
   const moveTab = (i: number, dir: -1 | 1) => {
     const newTabs = [...tabs];
@@ -203,12 +299,22 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
       <SettingBlock
         titleForId='webpage-url'
         title='URL'
-        moreInfo='Type a URL of a webpage or a web app to open in the widget. The tab name is used when the widget shows
-                  multiple tabs; leave it empty to use the page title.'
+        moreInfo='Type a URL of a webpage or a web app to open in the widget. When the widget shows multiple tabs, choose
+                  what this tab shows: the current page title, your own name, or only the page icon.'
       >
         <SettingRow>
           <input id="webpage-url" type="text" style={{flex: 2}} value={url} onChange={e => updateUrl(e.target.value, true)} onBlur={e=>updateUrl(e.target.value, false)} placeholder="https://example.com" />
-          <input type="text" style={{flex: 1}} aria-label='Tab Name' value={urlName} onChange={e => updateUrlName(e.target.value, true)} onBlur={e=>updateUrlName(e.target.value, false)} placeholder="Tab name (optional)" />
+          <TabTitleModeSelect label='Tab Title' value={urlTitleMode} onChange={mode => updateTitleModes(mode)} />
+          <input
+            type="text"
+            style={{flex: 1}}
+            aria-label='Tab Name'
+            value={urlName}
+            disabled={urlTitleMode === 'page'}
+            onChange={e => updateUrlName(e.target.value, true)}
+            onBlur={e => updateUrlName(e.target.value, false)}
+            placeholder="Tab name"
+          />
         </SettingRow>
       </SettingBlock>
 
@@ -216,7 +322,9 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
         titleForId='webpage-tab-url0'
         title='Tabs'
         moreInfo='Add more URLs to show multiple webpages as switchable tabs in the widget header. The URL above becomes
-                  the first tab. Each tab can have an optional name; without one, the page title is used.'
+                  the first tab. Page Title follows the page that is open, Custom Name shows the name
+                  you type, and Icon Only shows the page icon with your name (or the page title) in the tooltip. A page without
+                  an icon shows that text instead.'
       >
         {tabs.map((tab, i) => (
           <SettingRow key={i}>
@@ -228,15 +336,21 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
               aria-label={'Tab URL ' + (i + 1)}
               value={tab.url}
               placeholder='https://example.com'
-              onChange={e => updTab(i, { url: e.target.value }, true)}
-              onBlur={e => updTab(i, { url: e.target.value }, false)}
+              onChange={e => updTab(i, { url: e.target.value, dup: undefined }, true)}
+              onBlur={() => updTab(i, {}, false)}
+            />
+            <TabTitleModeSelect
+              label={'Tab Title ' + (i + 1)}
+              value={tab.titleMode}
+              onChange={titleMode => updTab(i, { titleMode }, false)}
             />
             <input
               type="text"
               style={{flex: 1}}
               aria-label={'Tab Name ' + (i + 1)}
               value={tab.name}
-              placeholder='Tab name (optional)'
+              disabled={tab.titleMode === 'page'}
+              placeholder='Tab name'
               onChange={e => updTab(i, { name: e.target.value }, true)}
               onBlur={e => updTab(i, { name: e.target.value }, false)}
             />
@@ -262,7 +376,7 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
             />
           </SettingRow>
         ))}
-        <div>
+        <SettingRow>
           <Button
             onClick={_ => {
               addTab();
@@ -271,6 +385,31 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
             caption='Add Tab'
             primary={true}
           ></Button>
+          {tabs.length > 0 && <span>Set all tabs to:</span>}
+          {tabs.length > 0 && tabTitleModes.map(mode => <Button
+            key={mode}
+            onClick={_ => updateTitleModes(mode, tabs.map(tab => ({ ...tab, titleMode: mode })))}
+            caption={tabTitleModeLabels[mode]}
+            aria-label={`Set all tabs to ${tabTitleModeLabels[mode]}`}
+          ></Button>)}
+        </SettingRow>
+      </SettingBlock>
+
+      <SettingBlock
+        titleForId='webpage-links-in-tab'
+        title='New-Tab Links'
+        moreInfo='What a link does that opens a new tab. By default it opens in your web browser. A temporary tab is shown
+                  after the tabs above, with an x to close it. It is not saved in the settings and is gone when AceDeck quits.
+                  To keep it, use the "Add this page as a fixed tab" button.'
+      >
+        <div>
+          <label>
+            <input type="checkbox" id="webpage-links-in-tab" checked={settings.openLinksInTab} onChange={_ => updateSettings({
+              ...settings,
+              openLinksInTab: !settings.openLinksInTab
+            })}/>
+            Open them in a temporary tab of this widget
+          </label>
         </div>
       </SettingBlock>
 

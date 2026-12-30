@@ -20,6 +20,7 @@ import { GetWidgetsInCurrentWorkflowUseCase } from '@/application/useCases/widge
 import { AppStore } from '@/application/interfaces/store';
 import { locateWidgetData } from '@/base/widgetDataLocation';
 import { AppState } from '@/base/state/app';
+import { entityStateActions } from '@/base/state/actions';
 import { SwitchProjectUseCase } from '@/application/useCases/projectSwitcher/switchProject';
 import { SwitchWorkflowUseCase } from '@/application/useCases/workflowSwitcher/switchWorkflow';
 import { ShowBrowserWindowUseCase } from '@/application/useCases/browserWindow/showBrowserWindow';
@@ -113,6 +114,13 @@ export function createGetWidgetApiUseCase({
           switchProjectUseCase(projectId);
         }
         showBrowserWindowUseCase();
+      } : noop,
+      updateSettings: !isPreview ? update => {
+        const state = appStore.get();
+        const widget = state.entities.widgets[widgetId];
+        if (widget) {
+          appStore.set(entityStateActions.widgets.updateOne(state, { id: widgetId, changes: { settings: update(widget.settings) } }));
+        }
       } : noop,
     }),
     {

@@ -866,7 +866,7 @@ export async function init() {
     }
   });
 
-  startWidgetEventRelay();
+  startWidgetEventRelay(url => { createShellProvider().openExternal(url); });
 
   const stateHooks = createUiHooks(store, useCases);
   const { App } = createUI(stateHooks, useCases);

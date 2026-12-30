@@ -255,6 +255,60 @@ describe('<Widget />', () => {
     expect(onSelect).toHaveBeenCalledWith(0);
   })
 
+  it('should hide the name of an icon-only tab only while an icon or a spinner stands in for it', async () => {
+    let publish: (loading: boolean) => void = () => undefined;
+    await setup({
+      appState: fixtureAppState({
+        entities: {
+          widgetTypes: {
+            ...fixtureWidgetTypeAInColl({
+              id: widgetTypeId1,
+              widgetComp: {
+                type: 'react',
+                Comp: ({widgetApi}) => {
+                  useEffect(() => {
+                    publish = mailIsLoading => widgetApi.setHeaderTabs({
+                      tabs: [
+                        {label: 'Mail', title: 'https://mail/', icon: 'https://mail/i.png', iconOnly: true, loading: mailIsLoading},
+                        {label: 'No icon', title: 'https://none/', iconOnly: true},
+                        {label: 'Loading', iconOnly: true, loading: true},
+                        {label: 'Named', icon: 'https://named/i.png'},
+                      ],
+                      active: 0,
+                      onSelect: jest.fn()
+                    });
+                    publish(false);
+                  }, [widgetApi])
+                  return <></>;
+                }
+              } as WidgetReactComponent
+            }),
+          }
+        }
+      }),
+      widget: fixtureWidgetA({ type: widgetTypeId1 }),
+    });
+
+    const [mail, noIcon, loading, named] = screen.getAllByRole('tab');
+    expect(mail).toHaveTextContent('');
+    expect(mail).toHaveAccessibleName('Mail');
+    expect(mail).toHaveAttribute('title', 'Mail\nhttps://mail/');
+    expect(noIcon).toHaveTextContent('No icon');
+    expect(noIcon).toHaveAttribute('title', 'https://none/');
+    expect(loading).toHaveTextContent('');
+    expect(loading).toHaveAccessibleName('Loading');
+    expect(named).toHaveTextContent('Named');
+
+    fireEvent.error(mail.getElementsByTagName('img')[0]);
+    expect(mail).toHaveTextContent('Mail');
+    expect(mail.getElementsByTagName('img')).toHaveLength(0);
+
+    publish(true);
+    publish(false);
+    expect(mail.getElementsByTagName('img')).toHaveLength(1);
+    expect(mail).toHaveTextContent('');
+  })
+
   it('should show + to add a tab and x to close one when the widget handles them (no edit mode needed)', async () => {
     const onSelect = jest.fn();
     const onAdd = jest.fn();
@@ -483,6 +537,54 @@ describe('<Widget />', () => {
 
     expect(screen.queryAllByRole('tab').length).toBe(0);
     expect(screen.queryAllByText(widgetName).length).toBe(1);
+  })
+
+  it('should let tabs be dragged in edit mode when the widget can move them, without dragging the widget', async () => {
+    const onMove = jest.fn();
+    await setup({
+      appState: fixtureAppState({
+        ui: { editMode: true },
+        entities: {
+          widgetTypes: {
+            ...fixtureWidgetTypeAInColl({
+              id: widgetTypeId1,
+              widgetComp: {
+                type: 'react',
+                Comp: ({widgetApi}) => {
+                  useEffect(() => {
+                    widgetApi.setHeaderTabs({ tabs: [{label: 'A'}, {label: 'B'}, {label: 'C'}], active: 0, onSelect: jest.fn(), onMove });
+                  }, [widgetApi])
+                  return <></>;
+                }
+              } as WidgetReactComponent
+            }),
+          }
+        }
+      }),
+      widget: fixtureWidgetA({ type: widgetTypeId1 }),
+    });
+    const [a, b, c] = screen.getAllByRole('tab');
+    const onWidgetDrag = jest.fn();
+    document.body.addEventListener('dragstart', onWidgetDrag);
+    const dataTransfer = {};
+
+    expect(fireEvent.dragOver(c, { dataTransfer })).toBe(true);
+    fireEvent.dragStart(a, { dataTransfer });
+    expect(fireEvent.dragOver(c, { dataTransfer })).toBe(false);
+    expect(c).toHaveClass('widget-header-tab-drop-area');
+    fireEvent.drop(c, { dataTransfer });
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(onMove).toHaveBeenCalledWith(0, 2);
+    expect(c).not.toHaveClass('widget-header-tab-drop-area');
+
+    fireEvent.dragStart(b, { dataTransfer });
+    fireEvent.dragEnd(b, { dataTransfer });
+    fireEvent.drop(c, { dataTransfer });
+    fireEvent.dragStart(b, { dataTransfer });
+    fireEvent.drop(b, { dataTransfer });
+    expect(onMove).toHaveBeenCalledTimes(1);
+    expect(onWidgetDrag).not.toHaveBeenCalled();
+    document.body.removeEventListener('dragstart', onWidgetDrag);
   })
 
   it('should display a widget type name, if the widget name is not set', async () => {

@@ -14,6 +14,8 @@ export const labelReload = 'Reload this page';
 export const labelHardReload = 'Hard reload this page';
 export const labelAutoReloadStart = 'Start auto-reload';
 export const labelAutoReloadStop = 'Stop auto-reload';
+export const labelAddTab = 'Add this page as a fixed tab';
+export const labelAlreadyTab = 'This page is already a fixed tab';
 export const labelOpenInBrowser = 'Open in web browser';
 export const labelSaveAs = 'Save as…';
 export const labelCopyCurrentAddress = 'Copy current address';
@@ -27,6 +29,8 @@ export const labelTranslatePage = 'Translate to Korean';
 export const labelShowOriginal = 'Show original';
 export const labelPrintPage = 'Print…';
 export const labelOpenLinkInBrowser = 'Open link in web browser';
+export const labelOpenLinkInTempTab = 'Open link in temporary tab';
+export const labelAddTempTab = 'Open this page in a temporary tab';
 export const labelSaveLinkAs = 'Save link as…';
 export const labelCopyLinkAddress = 'Copy link address';
 export const labelSaveImageAs = 'Save image as…';
@@ -162,6 +166,19 @@ export function openLinkInBrowser(url: string, widgetApi: WidgetApi) {
 
 export function saveLink(url: string, elWebview: Electron.WebviewTag) {
   elWebview.downloadURL(url);
+}
+
+function normalizeUrl(url: string): string {
+  const safeUrl = sanitizeUrl(url);
+  return safeUrl ? new URL(safeUrl).toString() : '';
+}
+
+export function isTabUrl(tabUrls: readonly string[], url: string): boolean {
+  return tabUrls.some(tabUrl => normalizeUrl(tabUrl) === normalizeUrl(url));
+}
+
+export function canAddTab(elWebview: Electron.WebviewTag) {
+  return /^https?:/.test(elWebview.getURL());
 }
 
 export function copyLinkAddress(url: string, widgetApi: WidgetApi) {

@@ -61,6 +61,9 @@
     width: 100%;
     box-sizing: border-box;
   }
+  input[type=text]:disabled {
+    opacity: 0.5;
+  }
   textarea {
     height: 120px;
   }

@@ -86,6 +86,9 @@ describe('Webpage action bar', () => {
       () => undefined,
       [{ id: 'a1', name: 'A', js: 'a()' }],
       false,
+      () => undefined,
+      undefined,
+      [],
       () => undefined
     );
 
@@ -94,6 +97,37 @@ describe('Webpage action bar', () => {
       'CUSTOM-ACTION-a1',
       ...builtinActionsAfterCustom.map(info => info.id)
     ]);
+  })
+
+  it.each([
+    ['https://example.com/new', true],
+    ['https://example.com/', false],
+    ['about:blank', false],
+  ])('should add the page %s as a tab: %s', async (pageUrl, enabled) => {
+    const { elWebview, widgetApi } = setupMocks(pageUrl);
+    const onAddTab = jest.fn();
+    const items = createActionBarItems(
+      elWebview,
+      widgetApi,
+      'https://example.com',
+      0,
+      false,
+      () => undefined,
+      false,
+      undefined,
+      undefined,
+      [],
+      false,
+      undefined,
+      undefined,
+      ['other.com', 'example.com'],
+      onAddTab
+    );
+
+    const item = items.find(({ id }) => id === 'ADD-TAB')!;
+    expect(item.enabled).toBe(enabled);
+    await item.doAction();
+    expect(onAddTab).toHaveBeenCalledWith(pageUrl);
   })
 
   it('should hide and reorder the buttons per the saved layout', () => {

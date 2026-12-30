@@ -108,6 +108,7 @@ export function setupWidgetSut<T>(widgetType: WidgetType<T>, initSettings: T, op
     logActivity: mockWidgetApi.logActivity || jest.fn(),
     confirm: mockWidgetApi.confirm || jest.fn(async () => false),
     revealWidget: mockWidgetApi.revealWidget || jest.fn(),
+    updateSettings: mockWidgetApi.updateSettings || jest.fn(),
   };
   const modules: Pick<WidgetApi, WidgetApiModuleName> = {
     clipboard: {

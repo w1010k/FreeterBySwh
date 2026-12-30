@@ -126,15 +126,13 @@ interface UseStoredValueOptions<T> {
   parse: (stored: unknown) => T;
   merge?: (stored: T, saved: T) => T;
   replaceUnread?: boolean;
-  /** False puts off the first read until it turns true. */
-  enabled?: boolean;
   /** Runs when a read delivers its value, before that value is rendered. */
   onLoad?: (value: T) => void;
 }
 
 /** A JSON value of the widget's data storage as React state, saved at every `setValue`. After a failed read `setValue` does nothing. */
 export function useStoredValue<T extends object | number>({
-  dataStorage, storageKey, isPreview, initial, parse, merge, replaceUnread, enabled = true, onLoad
+  dataStorage, storageKey, isPreview, initial, parse, merge, replaceUnread, onLoad
 }: UseStoredValueOptions<T>) {
   const [state, setState] = useState({ value: initial, loadFailed: false });
   const valueRef = useRef(initial);
@@ -153,9 +151,6 @@ export function useStoredValue<T extends object | number>({
   const handleLoadFail = useEffectEvent(() => show(initial, true));
 
   useEffect(() => {
-    if (!enabled) {
-      return undefined;
-    }
     const stored = createStoredValue<T>({
       read: async () => parseStored(await dataStorage.getJson(storageKey)),
       write: value => dataStorage.setJson(storageKey, value),
@@ -171,7 +166,7 @@ export function useStoredValue<T extends object | number>({
       storedRef.current = null;
       stored.close();
     };
-  }, [dataStorage, storageKey, isPreview, replaceUnread, enabled]);
+  }, [dataStorage, storageKey, isPreview, replaceUnread]);
 
   const setValue = useCallback((next: T | ((prev: T) => T)) => {
     const value = typeof next === 'function' ? next(valueRef.current) : next;

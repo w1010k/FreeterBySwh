@@ -16,7 +16,8 @@ const zoomMarker = '__FREETER_WEBPAGE_ZOOM_WHEEL__';
 function setup({ isReady = true, getWebContentsId = () => 7 }: { isReady?: boolean; getWebContentsId?: () => number } = {}) {
   const webviewEl = Object.assign(document.createElement('div'), { getWebContentsId }) as unknown as Electron.WebviewTag;
   const makeHandlers = (): jest.MockedObject<GuestPageHandlers> => ({
-    onZoom: jest.fn(), onGoHome: jest.fn(), onFind: jest.fn(), onWindowBlocked: jest.fn(), onNotificationClick: jest.fn(), onTextChange: jest.fn(),
+    onZoom: jest.fn(), onGoHome: jest.fn(), onFind: jest.fn(), onWindowBlocked: jest.fn(),
+    onNotificationClick: jest.fn(), onNewTab: jest.fn(), onTextChange: jest.fn(),
   });
   const handlers = makeHandlers();
   const ref = { current: webviewEl };

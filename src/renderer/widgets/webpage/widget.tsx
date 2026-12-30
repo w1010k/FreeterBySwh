@@ -4,7 +4,9 @@
  */
 
 import { ContextMenuEvent, ReactComponent, SvgIcon, WidgetReactComponentProps, arrDown14Svg, arrUp14Svg, close14Svg, releaseInertFocus } from '@/widgets/appModules';
-import { Settings } from './settings';
+import { createSettingsState, getTabDups, getTabTitleMode, Settings, TabTitleMode, withAddedTab, withMovedTab } from './settings';
+import { moveItemInList } from '@/base/list';
+import { maxTempTabs, rememberTempTabs, TempTab, tempTabKey, useTempTabs } from './tempTabs';
 import { useStoredValue } from '@/widgets/storedValue';
 import styles from './widget.module.scss';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
@@ -13,7 +15,7 @@ import { sanitizeUrl } from '@common/helpers/sanitizeUrl';
 import { createContextMenuFactory } from '@/widgets/webpage/contextMenu';
 import { ContextMenuEvent as ElectronContextMenuEvent } from 'electron';
 import { createPartition } from '@/widgets/webpage/partition';
-import { canGoHome, goHome, reload, setAudioMuted, zoomReset, zoomStepIn, zoomStepOut } from '@/widgets/webpage/actions';
+import { labelAddTempTab, canGoHome, goHome, reload, setAudioMuted, zoomReset, zoomStepIn, zoomStepOut } from '@/widgets/webpage/actions';
 import { WebpageExposedApi } from '@/widgets/interfaces';
 import { describeBlockedWindow, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
 import { volumeOffSvg, volumeOnSvg } from '@/widgets/webpage/icons';
@@ -46,15 +48,29 @@ interface WebviewProps extends WidgetReactComponentProps<Settings> {
    * by its page. Passed as a stable function plus an index (not a per-tab
    * closure).
    */
-  onSelectTab?: (tabIdx: number) => void;
-  tabIdx?: number;
+  onSelectTab: (tabIdx: number) => void;
+  tabIdx: number;
+  /** The URLs of all tabs, and the action that adds the open page to them. */
+  tabUrls: readonly string[];
+  onAddTab: (url: string) => void;
+  /**
+   * The address the page loads first. It differs from `settings.url` (the start page) for a temporary tab that was made
+   * fixed or came back after some browsing.
+   */
+  startUrl: string;
+  /** Opens a temporary tab from the tab `openerIdx`. Returns false when no more can be opened. */
+  onOpenTempTab: (openerIdx: number, url: string, show: boolean) => boolean;
+  canOpenTempTab: boolean;
 }
 
-function createExposedApi(ref: { current: Electron.WebviewTag | null }, url: string): WebpageExposedApi {
+const tabAddedNoticeMs = 2000;
+
+function createExposedApi(ref: { current: Electron.WebviewTag | null }, url: string, showTab: () => void): WebpageExposedApi {
   return {
     openUrl: (nextUrl: string) => {
       const safeUrl = sanitizeUrl(nextUrl);
       if (safeUrl) {
+        showTab();
         ref.current?.loadURL(safeUrl).catch(() => undefined);
       }
     },
@@ -62,7 +78,9 @@ function createExposedApi(ref: { current: Electron.WebviewTag | null }, url: str
   };
 }
 
-function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuffix, onSelectTab, tabIdx, env, id}: WebviewProps) {
+function Webview({
+  settings, widgetApi, onRequireRestart, onTabInfo, partitionSuffix, onSelectTab, tabIdx, tabUrls, onAddTab, startUrl, onOpenTempTab, canOpenTempTab, env, id
+}: WebviewProps) {
   const {url, sessionScope, sessionPersist, autoReload, injectedCSS, injectedJS, userAgent, customActions, actionBar} = settings;
 
   const partition = useMemo(() => createPartition(sessionPersist, sessionScope, env, id) + (partitionSuffix ?? ''), [
@@ -99,11 +117,13 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
   const [findResult, setFindResult] = useState<{ active: number; total: number }>({ active: 0, total: 0 });
   const findInputRef = useRef<HTMLInputElement>(null);
 
-  const sanitUrl = useMemo(() => sanitizeUrl(url), [url]);
+  const sanitUrl = useMemo(() => sanitizeUrl(startUrl), [startUrl]);
   const sanitUA = useMemo(() => userAgent.trim(), [userAgent]);
 
+  const showTabRef = useRef(() => undefined as void);
+  useEffect(() => { showTabRef.current = () => onSelectTab(tabIdx); }, [onSelectTab, tabIdx]);
   useEffect(() => {
-    exposeApi(createExposedApi(webviewRef, url));
+    exposeApi(createExposedApi(webviewRef, url, () => showTabRef.current()));
     return () => exposeApi({});
   }, [exposeApi, url])
 
@@ -158,6 +178,19 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
   const translation = usePageTranslation(webviewRef, widgetApi.translate.translateTexts);
   const { on: translated, status: translateStatus, toggle: toggleTranslate } = translation;
 
+  const [tabAdded, setTabAdded] = useState(0);
+  const addTab = useCallback((pageUrl: string) => {
+    onAddTab(pageUrl);
+    setTabAdded(count => count + 1);
+  }, [onAddTab]);
+  useEffect(() => {
+    if (tabAdded === 0) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setTabAdded(0), tabAddedNoticeMs);
+    return () => clearTimeout(timer);
+  }, [tabAdded]);
+
   const refreshActions = useCallback(
     () => updateActionBar(
       createActionBarItems(
@@ -173,11 +206,13 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
         customActions,
         translated,
         toggleTranslate,
-        actionBar
+        actionBar,
+        tabUrls,
+        addTab
       )
     ),
     [autoReload, autoReloadStopped, updateActionBar, url, webviewIsReady, widgetApi, audioMuted, toggleMute, openFind, customActions,
-      translated, toggleTranslate, actionBar]
+      translated, toggleTranslate, actionBar, tabUrls, addTab]
   );
 
   useEffect(() => {
@@ -190,12 +225,13 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
         autoReloadStopped,
         setAutoReloadStopped,
         translated,
-        toggleTranslate
+        toggleTranslate,
+        canOpenTempTab ? linkUrl => { onOpenTempTab(tabIdx, linkUrl, false); } : undefined
       )
     )
 
     return undefined;
-  }, [setContextMenuFactory, webviewIsReady, widgetApi, url, autoReload, autoReloadStopped, translated, toggleTranslate])
+  }, [setContextMenuFactory, webviewIsReady, widgetApi, url, autoReload, autoReloadStopped, translated, toggleTranslate, canOpenTempTab, onOpenTempTab, tabIdx])
 
   const logPageVisit = useEffectEvent((text: string, detail: string) => {
     widgetApi.logActivity('page_visit', { text, detail });
@@ -231,7 +267,7 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
       const parts = [curTitle, curUrl].filter(s => s && s.trim() !== '');
       const dynTitle = parts.length > 0 ? parts.join(' — ') : null;
       setDynamicTitle(dynTitle);
-      onTabInfo?.({pageTitle: curTitle, dynamicTitle: dynTitle});
+      onTabInfo?.({pageTitle: curTitle, dynamicTitle: dynTitle, pageUrl: curUrl});
       if (curUrl && curUrl !== lastLoggedUrlRef.current) {
         lastLoggedUrlRef.current = curUrl;
         logPageVisit(curTitle || curUrl, curUrl);
@@ -342,10 +378,9 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     },
     onNotificationClick: () => {
       revealWidget();
-      if (onSelectTab && tabIdx !== undefined) {
-        onSelectTab(tabIdx);
-      }
+      onSelectTab(tabIdx);
     },
+    onNewTab: ({ url: linkUrl, background }) => settings.openLinksInTab && onOpenTempTab(tabIdx, linkUrl, !background),
     onTextChange: () => translation.textChanged(),
   });
 
@@ -478,12 +513,14 @@ function Webview({settings, widgetApi, onRequireRestart, onTabInfo, partitionSuf
     {!isLoading && translateStatus !== 'idle' && <div className={`${styles['loading']}${translateStatus === 'failed' ? ` ${styles['translate-failed']}` : ''}`} role="status">
       {translateStatus === 'busy' ? 'Translating...' : 'Couldn’t translate this page'}
     </div>}
+    {!isLoading && translateStatus === 'idle' && tabAdded > 0 && <div className={styles['loading']} role="status">Added as the last fixed tab</div>}
   </>
 }
 
 const noopApiFn = () => undefined;
 
 interface TabInfo {
+  pageUrl: string;
   pageTitle: string;
   dynamicTitle: string | null;
   favicon: string | null;
@@ -492,12 +529,12 @@ interface TabInfo {
   muted: boolean;
 }
 
-interface TabEntry { url: string; name: string }
+interface TabEntry { url: string; name: string; titleMode: TabTitleMode; dup?: number }
 
 const activeTabDataKey = 'activeTab';
 
 function tabLabel(entry: TabEntry, info: Partial<TabInfo> | undefined): string {
-  if (entry.name !== '') {
+  if (entry.titleMode !== 'page' && entry.name !== '') {
     return entry.name;
   }
   if (info?.pageTitle && info.pageTitle.trim() !== '') {
@@ -510,69 +547,173 @@ function tabLabel(entry: TabEntry, info: Partial<TabInfo> | undefined): string {
   }
 }
 
-export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
-  const {settings, widgetApi} = props;
-  const entries = useMemo(
-    () => [{url: settings.url, name: settings.urlName}, ...settings.tabs]
-      .map((t): TabEntry => ({url: t.url.trim(), name: t.name.trim()}))
-      .filter(e => e.url !== ''),
-    [settings.url, settings.urlName, settings.tabs]
-  );
-  const multiTab = entries.length > 1;
-  const dupSuffixes = useMemo(() => {
-    const seen = new Map<string, number>();
-    return entries.map(e => {
-      const n = seen.get(e.url) ?? 0;
-      seen.set(e.url, n + 1);
-      return n === 0 ? '' : `:dup${n}`;
-    });
-  }, [entries]);
-  const tabKeys = useMemo(() => entries.map((e, i) => e.url + dupSuffixes[i]), [entries, dupSuffixes]);
-  const [prevPaneOrder, setPaneOrder] = useState(tabKeys);
-  const paneOrder = useMemo(() => {
-    const kept = prevPaneOrder.filter(k => tabKeys.includes(k));
-    const next = [...kept, ...tabKeys.filter(k => !kept.includes(k))];
-    return next.length === prevPaneOrder.length && next.every((k, i) => k === prevPaneOrder[i]) ? prevPaneOrder : next;
-  }, [prevPaneOrder, tabKeys]);
-  if (paneOrder !== prevPaneOrder) {
-    setPaneOrder(paneOrder);
+interface Pane { id: number; tabKey: string }
+interface Panes { list: readonly Pane[]; nextId: number }
+
+/**
+ * The panes in the order they are in the DOM, which never changes: a moved <webview> loads its page again. A widget with
+ * one tab keeps its pane when the URL changes.
+ */
+function updatePanes(prev: Panes, tabKeys: readonly string[]): Panes {
+  const { list, nextId } = prev;
+  if (list.length === 1 && tabKeys.length === 1) {
+    return list[0].tabKey === tabKeys[0] ? prev : { list: [{ ...list[0], tabKey: tabKeys[0] }], nextId };
   }
+  const kept = list.filter(pane => tabKeys.includes(pane.tabKey));
+  const added = tabKeys.filter(tabKey => !kept.some(pane => pane.tabKey === tabKey));
+  return kept.length === list.length && added.length === 0 ? prev : {
+    list: [...kept, ...added.map((tabKey, i) => ({ id: nextId + i, tabKey }))],
+    nextId: nextId + added.length
+  };
+}
+
+const dupSuffix = (dup: number) => (dup === 0 ? '' : `:dup${dup}`);
+
+/** A tab of the header: a fixed one from the settings, or a temporary one after them. */
+interface Tab {
+  entry: TabEntry;
+  key: string;
+  startUrl: string;
+  dup: number;
+  temp: TempTab | null;
+}
+
+export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
+  const {settings, widgetApi, id: widgetId} = props;
+  const isPreview = !!props.env.isPreview;
+  const entries = useMemo(
+    () => [{url: settings.url, name: settings.urlName, titleMode: settings.urlTitleMode, dup: settings.urlDup}, ...settings.tabs]
+      .map((t): TabEntry => ({url: t.url.trim(), name: t.name.trim(), titleMode: getTabTitleMode(t), dup: t.dup}))
+      .filter(e => e.url !== ''),
+    [settings.url, settings.urlName, settings.urlTitleMode, settings.urlDup, settings.tabs]
+  );
+  const fixedCount = entries.length;
+  const { state: tempTabs, open: openTemp, close: closeTemp, select: selectTemp } = useTempTabs(widgetId, isPreview);
+  const [madeFixed, setMadeFixed] = useState<Record<string, TempTab>>({});
+  const tabs = useMemo((): Tab[] => {
+    const dups = getTabDups(entries);
+    const fixed = entries.map((entry, i): Tab => {
+      const dup = dups[i];
+      const temp = madeFixed[entry.url];
+      return temp && temp.dup === dup
+        ? { entry, key: tempTabKey(temp), startUrl: temp.pageUrl ?? temp.url, dup, temp: null }
+        : { entry, key: entry.url + dupSuffix(dup), startUrl: entry.url, dup, temp: null };
+    });
+    return fixed.length === 0 ? [] : [...fixed, ...tempTabs.list.map((temp): Tab => ({
+      entry: { url: temp.url, name: '', titleMode: 'page' }, key: tempTabKey(temp), startUrl: temp.pageUrl ?? temp.url, dup: temp.dup, temp
+    }))];
+  }, [entries, madeFixed, tempTabs.list]);
+  const multiTab = tabs.length > 1;
+  const tabUrls = useMemo(() => entries.map(e => e.url), [entries]);
+  if (Object.keys(madeFixed).some(url => !tabUrls.includes(url))) {
+    setMadeFixed(Object.fromEntries(Object.entries(madeFixed).filter(([url]) => tabUrls.includes(url))));
+  }
+  const tabKeys = useMemo(() => tabs.map(tab => tab.key), [tabs]);
+  const [prevPanes, setPanes] = useState<Panes>({ list: [], nextId: 1 });
+  const panes = useMemo(() => updatePanes(prevPanes, tabKeys), [prevPanes, tabKeys]);
+  if (panes !== prevPanes) {
+    setPanes(panes);
+  }
+  const paneIds = useMemo(() => tabKeys.map(tabKey => panes.list.find(pane => pane.tabKey === tabKey)?.id ?? 0), [panes, tabKeys]);
   const [requireRestart, setRequireRestart] = useState(1);
-  const doRestart = useCallback(() => setRequireRestart(n => n + 1), [])
+  const doRestart = useCallback(() => {
+    setMadeFixed({});
+    setRequireRestart(n => n + 1);
+  }, [])
   const {dataStorage} = widgetApi;
-  const { value: activeTab, setValue: selectTab } = useStoredValue<number>({
+  const { value: savedFixed, setValue: selectFixed } = useStoredValue<number>({
     dataStorage,
     storageKey: activeTabDataKey,
-    isPreview: !!props.env.isPreview,
+    isPreview,
     initial: 0,
     parse: v => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0),
     replaceUnread: true,
-    enabled: multiTab,
   });
-  const active = Math.min(activeTab, Math.max(entries.length - 1, 0));
-  useEffect(() => releaseInertFocus(), [active]);
-  const [tabInfos, setTabInfos] = useState<Record<string, Partial<TabInfo>>>({});
+  const activeFixed = Math.min(savedFixed, Math.max(fixedCount - 1, 0));
+  const activeTempIdx = tabs.findIndex(({ temp }) => temp !== null && temp.id === tempTabs.activeId);
+  const active = activeTempIdx === -1 ? activeFixed : activeTempIdx;
+  const activeKey = tabKeys[active];
+  useEffect(() => releaseInertFocus(), [activeKey]);
+  const [tabInfos, setTabInfos] = useState<Record<number, Partial<TabInfo>>>({});
 
-  const activeApi = useMemo(() => ({...widgetApi, setDynamicTitle: noopApiFn}), [widgetApi]);
-  const inactiveApi = useMemo(() => ({
-    ...widgetApi,
-    setDynamicTitle: noopApiFn,
-    updateActionBar: noopApiFn,
-    setContextMenuFactory: noopApiFn,
-    exposeApi: noopApiFn
-  }), [widgetApi]);
+  const tabApis = useMemo(() => {
+    const createApi = (isShown: boolean, isExposed: boolean) => ({
+      ...widgetApi,
+      setDynamicTitle: noopApiFn,
+      ...(!isShown && { updateActionBar: noopApiFn, setContextMenuFactory: noopApiFn }),
+      ...(!isExposed && { exposeApi: noopApiFn })
+    });
+    return { shownFixed: createApi(true, true), shownTemp: createApi(true, false), hiddenFixed: createApi(false, true), hidden: createApi(false, false) };
+  }, [widgetApi]);
+  const apiOfTab = (idx: number) => {
+    if (idx === activeFixed) {
+      return idx === active ? tabApis.shownFixed : tabApis.hiddenFixed;
+    }
+    return idx === active ? tabApis.shownTemp : tabApis.hidden;
+  };
   const tabInfoHandlers = useMemo(
-    () => tabKeys.map(k => (patch: Partial<TabInfo>) => setTabInfos(prev => ({...prev, [k]: {...prev[k], ...patch}}))),
-    [tabKeys]
+    () => new Map(panes.list.map(({ id }) => [id, (patch: Partial<TabInfo>) => setTabInfos(prev => ({...prev, [id]: {...prev[id], ...patch}}))])),
+    [panes]
   );
 
-  const activeUrl = tabKeys[active] ?? '';
-  const {setDynamicTitle, setHeaderTabs} = widgetApi;
+  const {setDynamicTitle, setHeaderTabs, updateSettings} = widgetApi;
+  const dynamicTitle = tabInfos[paneIds[active]]?.dynamicTitle ?? null;
   useEffect(() => {
-    if (multiTab) {
-      setDynamicTitle(tabInfos[activeUrl]?.dynamicTitle ?? null);
+    setDynamicTitle(dynamicTitle);
+  }, [setDynamicTitle, dynamicTitle]);
+  useEffect(() => () => setDynamicTitle(null), [setDynamicTitle]);
+
+  const pageUrlOf = useCallback((idx: number) => {
+    const pageUrl = tabInfos[paneIds[idx]]?.pageUrl ?? '';
+    return /^https?:/i.test(pageUrl) ? pageUrl : tabs[idx].startUrl;
+  }, [tabInfos, paneIds, tabs]);
+  useEffect(() => {
+    if (!isPreview) {
+      rememberTempTabs(widgetId, {
+        ...tempTabs,
+        list: tabs.flatMap(({ temp }, i) => (temp ? [{ ...temp, pageUrl: pageUrlOf(i) }] : []))
+      });
     }
-  }, [multiTab, setDynamicTitle, tabInfos, activeUrl]);
+  }, [isPreview, widgetId, tempTabs, tabs, pageUrlOf]);
+
+  const selectTab = useCallback((idx: number) => {
+    if (idx < fixedCount) {
+      selectFixed(idx);
+    }
+    selectTemp(tabs[idx]?.temp?.id ?? null);
+  }, [fixedCount, selectFixed, selectTemp, tabs]);
+  const openTempTab = useCallback((openerIdx: number, url: string, show: boolean) => {
+    const { dup, key } = tabs[openerIdx];
+    return openTemp({ url, dup, openerKey: key }, show);
+  }, [openTemp, tabs]);
+  const canOpenTempTab = !isPreview && tempTabs.list.length < maxTempTabs;
+  const closeTab = useCallback((idx: number) => {
+    const { temp } = tabs[idx];
+    if (temp) {
+      closeTemp(temp.id);
+      if (idx === active) {
+        const openerIdx = tabKeys.indexOf(temp.openerKey);
+        selectTab(openerIdx === -1 ? idx - 1 : openerIdx);
+      }
+    }
+  }, [tabs, tabKeys, active, closeTemp, selectTab]);
+
+  const addTab = useCallback((url: string) => {
+    const { temp, dup } = tabs[active];
+    updateSettings(prev => ({ ...withAddedTab(createSettingsState(prev), url, dup) }));
+    if (temp) {
+      setMadeFixed(prev => ({ ...prev, [url]: temp }));
+      closeTemp(temp.id);
+      selectTemp(null);
+      selectFixed(fixedCount);
+    } else {
+      selectFixed(activeFixed);
+    }
+  }, [updateSettings, tabs, active, activeFixed, fixedCount, selectFixed, closeTemp, selectTemp]);
+  const moveTab = useCallback((from: number, to: number) => {
+    updateSettings(prev => ({ ...withMovedTab(createSettingsState(prev), from, to) }));
+    selectFixed(moveItemInList([...Array(fixedCount).keys()], from, to).indexOf(activeFixed));
+  }, [updateSettings, selectFixed, fixedCount, activeFixed]);
 
   useEffect(() => {
     if (!multiTab) {
@@ -580,21 +721,28 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
       return undefined;
     }
     setHeaderTabs({
-      tabs: entries.map((e, i) => {
-        const info = tabInfos[tabKeys[i]];
+      tabs: tabs.map(({ entry, temp }, i) => {
+        const info = tabInfos[paneIds[i]];
         return {
-          label: tabLabel(e, info),
-          title: e.url,
+          label: tabLabel(entry, info),
+          title: temp ? pageUrlOf(i) : entry.url,
           icon: info?.favicon ?? undefined,
+          iconOnly: entry.titleMode === 'icon',
           loading: info?.loading === true,
-          audioIcon: info?.muted ? volumeOffSvg : (info?.audible ? volumeOnSvg : undefined)
+          audioIcon: info?.muted ? volumeOffSvg : (info?.audible ? volumeOnSvg : undefined),
+          closable: temp !== null,
+          movable: temp === null
         };
       }),
       active,
-      onSelect: selectTab
+      onSelect: selectTab,
+      onMove: moveTab,
+      onClose: closeTab,
+      onAdd: canOpenTempTab ? () => { openTempTab(active, pageUrlOf(active), true); } : undefined,
+      addTitle: labelAddTempTab
     });
     return () => setHeaderTabs(null);
-  }, [multiTab, setHeaderTabs, entries, tabKeys, tabInfos, active, selectTab]);
+  }, [multiTab, setHeaderTabs, tabs, paneIds, tabInfos, active, selectTab, moveTab, closeTab, canOpenTempTab, openTempTab, pageUrlOf]);
 
   useEffect(()=> {
     if(entries.length === 0) {
@@ -611,14 +759,10 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     </div>
   }
 
-  if (!multiTab) {
-    return <Webview key={requireRestart} onRequireRestart={doRestart} {...props} settings={{...settings, url: entries[0].url}}></Webview>
-  }
-
   return <div className={styles['tabs-panes']}>
-      {paneOrder.map(k => tabKeys.indexOf(k)).map(i => (
+      {panes.list.map(({ id, tabKey }) => ({ id, i: tabKeys.indexOf(tabKey) })).map(({ id, i }) => (
         <div
-          key={`${requireRestart}:${tabKeys[i]}`}
+          key={`${requireRestart}:${id}`}
           className={styles['tab-pane']}
           style={i === active ? undefined : {visibility: 'hidden'}}
           aria-hidden={i !== active}
@@ -626,13 +770,18 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
         >
           <Webview
             {...props}
-            settings={{...settings, url: entries[i].url}}
-            widgetApi={i === active ? activeApi : inactiveApi}
+            settings={{...settings, url: tabs[i].entry.url}}
+            startUrl={tabs[i].startUrl}
+            widgetApi={apiOfTab(i)}
             onRequireRestart={doRestart}
-            onTabInfo={tabInfoHandlers[i]}
+            onTabInfo={tabInfoHandlers.get(id)}
             onSelectTab={selectTab}
             tabIdx={i}
-            partitionSuffix={dupSuffixes[i]}
+            partitionSuffix={dupSuffix(tabs[i].dup)}
+            tabUrls={tabUrls}
+            onAddTab={addTab}
+            onOpenTempTab={openTempTab}
+            canOpenTempTab={canOpenTempTab}
           ></Webview>
         </div>
       ))}

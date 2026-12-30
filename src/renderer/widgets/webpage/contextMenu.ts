@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { canGoBack, canGoForward, canGoHome, copyCurrentAddress, copyLinkAddress, goBack, goForward, goHome, hardReload, labelAutoReloadStart, labelAutoReloadStop, labelCopy, labelCopyCurrentAddress, labelCopyImage, labelCopyImageAddress, labelCopyLinkAddress, labelCut, labelDevTools, labelGoBack, labelGoForward, labelGoHome, labelHardReload, labelOpenInBrowser, labelOpenLinkInBrowser, labelPaste, labelPasteAsPlainText, labelPrintPage, labelRedo, labelReload, labelSaveAs, labelSaveImageAs, labelSaveLinkAs, labelSelectAll, labelShowOriginal, labelTranslatePage, labelUndo, labelZoom, openCurrentInBrowser, openDevTools, openLinkInBrowser, printPage, reload, saveLink, savePage, zoomPage } from './actions';
+import { canGoBack, canGoForward, canGoHome, copyCurrentAddress, copyLinkAddress, goBack, goForward, goHome, hardReload, labelAutoReloadStart, labelAutoReloadStop, labelCopy, labelCopyCurrentAddress, labelCopyImage, labelCopyImageAddress, labelCopyLinkAddress, labelCut, labelDevTools, labelGoBack, labelGoForward, labelGoHome, labelHardReload, labelOpenInBrowser, labelOpenLinkInBrowser, labelOpenLinkInTempTab, labelPaste, labelPasteAsPlainText, labelPrintPage, labelRedo, labelReload, labelSaveAs, labelSaveImageAs, labelSaveLinkAs, labelSelectAll, labelShowOriginal, labelTranslatePage, labelUndo, labelZoom, openCurrentInBrowser, openDevTools, openLinkInBrowser, printPage, reload, saveLink, savePage, zoomPage } from './actions';
 import { WidgetApi, WidgetContextMenuFactory, WidgetMenuItem } from '@/widgets/appModules';
 import { ContextMenuParams } from 'electron';
 
@@ -23,7 +23,8 @@ export function createContextMenuFactory(
   autoReloadStopped: boolean,
   setAutoReloadStopped: (val: boolean) => void,
   translated = false,
-  onToggleTranslate?: () => void
+  onToggleTranslate?: () => void,
+  onOpenTempTab?: (url: string) => void
 ): WidgetContextMenuFactory {
   return (_contextId, contextData) => {
     const items: WidgetMenuItem[] = []
@@ -115,7 +116,12 @@ export function createContextMenuFactory(
             {
               doAction: async () => openLinkInBrowser(contextData.linkURL, widgetApi),
               label: labelOpenLinkInBrowser
-            }, {
+            },
+            ...(onOpenTempTab && /^https?:/i.test(contextData.linkURL) ? [{
+              doAction: async () => onOpenTempTab(contextData.linkURL),
+              label: labelOpenLinkInTempTab
+            }] : []),
+            {
               doAction: async () => saveLink(contextData.linkURL, elWebview),
               label: labelSaveLinkAs
             }, {

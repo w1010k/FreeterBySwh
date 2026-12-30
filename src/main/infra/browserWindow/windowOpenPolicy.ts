@@ -17,6 +17,11 @@ export type WindowOpenDecision =
   /** Not opened; the widget tells the user. */
   | { kind: 'blocked'; reason: IpcWebpageWindowBlockedReason };
 
+/** A "new tab" request the Webpage widget may show itself: a web page (no mail link) asked for by the widget's own page, not by a popup of it. */
+export function isWidgetTabRequest(decision: WindowOpenDecision, isWidgetPage: boolean): boolean {
+  return isWidgetPage && decision.kind === 'external' && /^https?:/i.test(decision.url);
+}
+
 /**
  * What to do with a new-window request from a guest page (a <webview>, or an in-app popup it opened):
  * - "new tab" intents (`<a target="_blank">`, `window.open(url)`, middle-click) go to the default browser, web and mail

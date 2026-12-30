@@ -8,6 +8,7 @@ import { IpcZoomWebpageDirection } from '@common/ipc/channels';
 import { WEBPAGE_FIND_EVENT } from '@/widgets/webpage/findEvents';
 import { WEBPAGE_GO_HOME_EVENT } from '@/widgets/webpage/homeEvents';
 import { TRANSLATE_MUTATION_MARKER } from '@/widgets/webpage/translate';
+import { WEBPAGE_NEW_TAB_EVENT, WebpageNewTabEventDetail } from '@/widgets/webpage/newTabEvents';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
 import { WEBPAGE_ZOOM_EVENT, WebpageZoomEventDetail } from '@/widgets/webpage/zoomEvents';
 
@@ -55,6 +56,8 @@ export interface GuestPageHandlers {
   onFind: () => void;
   onWindowBlocked: (detail: WebpageWindowBlockedEventDetail) => void;
   onNotificationClick: () => void;
+  /** The page asked for a new tab. Return true when the widget opens it; else the web browser does. */
+  onNewTab: (detail: WebpageNewTabEventDetail) => boolean;
   /** The text of a translated page changed. */
   onTextChange: () => void;
 }
@@ -101,6 +104,11 @@ export function useGuestPage(webviewRef: RefObject<Electron.WebviewTag | null>, 
       case WEBPAGE_WINDOW_BLOCKED_EVENT:
         handlers.onWindowBlocked(detail as WebpageWindowBlockedEventDetail);
         break;
+      case WEBPAGE_NEW_TAB_EVENT:
+        if (handlers.onNewTab(detail as WebpageNewTabEventDetail)) {
+          e.preventDefault();
+        }
+        break;
     }
   });
   useEffect(() => {
@@ -119,7 +127,7 @@ export function useGuestPage(webviewRef: RefObject<Electron.WebviewTag | null>, 
         handleWindowEvent(e);
       }
     };
-    const eventTypes = [WEBPAGE_ZOOM_EVENT, WEBPAGE_GO_HOME_EVENT, WEBPAGE_FIND_EVENT, WEBPAGE_WINDOW_BLOCKED_EVENT];
+    const eventTypes = [WEBPAGE_ZOOM_EVENT, WEBPAGE_GO_HOME_EVENT, WEBPAGE_FIND_EVENT, WEBPAGE_WINDOW_BLOCKED_EVENT, WEBPAGE_NEW_TAB_EVENT];
     eventTypes.forEach(type => window.addEventListener(type, onWindowEvent));
     return () => eventTypes.forEach(type => window.removeEventListener(type, onWindowEvent));
   }, [webviewRef, isReady]);

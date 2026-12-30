@@ -4,7 +4,7 @@
  */
 
 import { EntityId } from '@/base/entity';
-import { WidgetContextMenuFactory } from '@/base/widget';
+import { WidgetContextMenuFactory, WidgetSettings } from '@/base/widget';
 import { ActionBarItems } from './actionBar';
 import { ProcessInfo } from '@common/base/process';
 import { SystemStats } from '@common/base/systemStats';
@@ -23,9 +23,15 @@ export interface WidgetHeaderTabs {
     title?: string;
     /** Favicon URL, shown before the label (replaced by a spinner while loading). */
     icon?: string;
+    /** Hide the label while there is an icon or a spinner to show in its place. The label moves to the tooltip. */
+    iconOnly?: boolean;
     loading?: boolean;
     /** Status icon (raw SVG string) shown after the label, e.g. audio playing/muted. */
     audioIcon?: string;
+    /** False: no x on this tab, though the widget gives `onClose`. */
+    closable?: boolean;
+    /** False: `onMove` does not take this tab. */
+    movable?: boolean;
   }>;
   active: number;
   onSelect: (index: number) => void;
@@ -36,6 +42,8 @@ export interface WidgetHeaderTabs {
   addMenu?: MenuItems;
   /** Given: each tab has an x that closes it. */
   onClose?: (index: number) => void;
+  /** Given: the tabs stay in the header in Edit Mode, where dragging the tab `from` onto the tab `to` puts it in that place. */
+  onMove?: (from: number, to: number) => void;
 }
 
 interface WidgetApiCommon {
@@ -64,6 +72,11 @@ interface WidgetApiCommon {
    * Used when the user clicks a notification the widget raised.
    */
   readonly revealWidget: () => void;
+  /**
+   * Change this widget's own settings from the widget itself, without the settings screen. `update` gets the current
+   * settings. Does nothing in the settings preview.
+   */
+  readonly updateSettings: (update: (settings: WidgetSettings) => WidgetSettings) => void;
 }
 
 export interface WidgetApiWidget<T extends object = object> {
