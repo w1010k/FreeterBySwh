@@ -22,9 +22,14 @@ Original Freeter: [**Home**][home] | [**Download**][download] | [**Community**][
 
 - **One bar at the top**: the Top Bar's widgets merge into the workflow tab bar (widgets on the left, tabs on the
   right). The workflow bar can also sit at the bottom, or on the left or right as a side panel.
-- **Webpage widget that works like a browser**: fixed tabs and temporary tabs, find in page, zoom, mute, keyboard shortcuts,
-  page translation, image copy, downloads to a folder you choose, HTTP authentication, and action bar buttons you can
+- **Webpage widget that works like a browser**: fixed tabs and temporary tabs, unread badges on the tabs,
+  the workflow tabs, the taskbar and (on Windows) the tray icon, find in page, zoom, mute, keyboard shortcuts,
+  page translation, image copy, downloads to a folder you choose, HTTP authentication, a question per site before a page
+  uses the camera, the microphone or your location, and action bar buttons you can
   hide and reorder, including your own JavaScript actions or ready-made presets (dark filter, allow text selection, 2x video speed).
+- **AI in the Webpage widget**: a panel next to the page where you tell the Claude Code on your computer what to do. It
+  reads, navigates and types in the tab you are looking at, and always asks before it sends, deletes, pays or posts anything,
+  showing what will really be sent.
 - **Terminal widget**: PowerShell, Command Prompt, Git Bash or WSL inside a widget, with tabs. Run Claude Code or Codex
   in it. Action bar buttons type your own input (presets such as Ctrl+C or Claude Code's /clear), copy the output, lock
   typing, and open the start folder.

@@ -61,7 +61,8 @@ export function initAppStateWidgets(appState: AppState): AppState {
 
 function pickPersistentUi(ui: UiState) {
   const {
-    copy, dragDrop, editMode, palette, memSaver, modalScreens, worktable, widgetDynamicTitles, systemThemeKind, appMenuLabels, ...persistentUi
+    copy, dragDrop, editMode, palette, memSaver, modalScreens, worktable, widgetDynamicTitles, widgetUnread, systemThemeKind, appMenuLabels,
+    ...persistentUi
   } = ui
   return persistentUi;
 }

@@ -45,6 +45,8 @@ import {createRestoreAppDataUseCase} from '@/application/useCases/appDataBackup/
 import {createApplyPendingRestoreUseCase} from '@/application/useCases/appDataBackup/applyPendingRestore';
 import {createAppMenuControllers} from '@/controllers/appMenu';
 import {createBrowserWindowControllers} from '@/controllers/browserWindow';
+import {createSetUnreadBadgeUseCase} from '@/application/useCases/browserWindow/setUnreadBadge';
+import {createUnreadBadgeProvider} from '@/infra/unreadBadgeProvider/unreadBadgeProvider';
 import {createClipboardControllers} from '@/controllers/clipboard';
 import {createContextMenuControllers} from '@/controllers/contextMenu';
 import {registerControllers} from '@/controllers/controller';
@@ -64,6 +66,7 @@ import {createShellControllers} from '@/controllers/shell';
 import {createSystemStatsControllers} from '@/controllers/systemStats';
 import {createDataStorageControllers} from '@/controllers/dataStorage';
 import {createTerminalControllers} from '@/controllers/terminal';
+import {createSitePermissionControllers} from '@/controllers/sitePermissions';
 import {createTranslateControllers} from '@/controllers/translate';
 import {createTrayMenuControllers} from '@/controllers/trayMenu';
 import {createWindowStateStorage} from '@/data/windowStateStorage';
@@ -84,8 +87,11 @@ import {registerHttpAuthHandler} from '@/infra/httpAuth/httpAuth';
 import {createIconProvider} from '@/infra/iconProvider/iconProvider';
 import {createIpcMain} from '@/infra/ipcMain/ipcMain';
 import {createIpcMainEventValidator} from '@/infra/ipcMain/ipcMainEventValidator';
-import {registerPermissionHandler} from '@/infra/permissions/permissionHandler';
-import {reportBlockedRequest} from '@/infra/browserWindow/browserWindow';
+import {registerPermissionHandler, trackPermissionPage} from '@/infra/permissions/permissionHandler';
+import {askInPopupWindow} from '@/infra/permissions/popupPermissionDialog';
+import {isAppPage, needsOriginalUserAgent, reportBlockedRequest} from '@/infra/browserWindow/browserWindow';
+import {createSiteDecisions} from '@/application/sitePermissions/siteDecisions';
+import {createSitePermissions} from '@/application/sitePermissions/sitePermissions';
 import {createForegroundWindowReader} from '@/infra/osActivity/foregroundWindow';
 import {createAnalyticsServer} from '@/infra/analyticsServer/analyticsServer';
 import {createProcessProvider} from '@/infra/processProvider/processProvider';
@@ -100,7 +106,7 @@ import {createObjectManager} from '@common/base/objectManager';
 import {setTextOnlyIfChanged} from '@common/infra/dataStorage/setTextOnlyIfChanged';
 import {withJson} from '@common/infra/dataStorage/withJson';
 import {hostFreeterApp, schemeFreeterFile} from '@common/infra/network';
-import {ipcOsActivityEventChannel} from '@common/ipc/channels';
+import {ipcOsActivityEventChannel, ipcWebpageAiEventChannel, ipcWebpagePermissionsChannel} from '@common/ipc/channels';
 import {channelPrefix} from '@common/ipc/ipc';
 import {app, BrowserWindow as ElectronBrowserWindow, net, Notification, powerMonitor} from 'electron';
 import {join} from 'node:path';
@@ -111,6 +117,10 @@ import {createTerminalRuntime} from '@/infra/terminal/terminalRuntime';
 import {queryRegistry} from '@/infra/env/registry';
 import {prepareProgramEnv} from '@/infra/env/windowsPath';
 import {userDataDirName} from '@/base/userDataDir';
+import {createWebpageAi} from '@/infra/webpageAi/webpageAi';
+import {createClaudeCode} from '@/infra/webpageAi/claudeCode';
+import {createWebpageAiControllers} from '@/controllers/webpageAi';
+import aiGuide from '@ego-browser-guide';
 
 let appWindow: BrowserWindow | null = null;
 let updateNotification: Notification | null = null;
@@ -175,6 +185,8 @@ if (!app.requestSingleInstanceLock()) {
 
   let stopTerminals: (() => void) | undefined;
 
+  let stopWebpageAi: (() => void) | undefined;
+
   const processProvider = createProcessProvider();
   const processInfo = processProvider.getProcessInfo();
   const {isDevMode} = processInfo;
@@ -197,6 +209,7 @@ if (!app.requestSingleInstanceLock()) {
     stopOsMonitor?.();
     stopAnalyticsServer?.();
     stopTerminals?.();
+    stopWebpageAi?.();
     globalShortcutProvider.destroy();
   })
 
@@ -210,8 +223,6 @@ if (!app.requestSingleInstanceLock()) {
 
     registerHttpAuthHandler();
 
-    registerPermissionHandler((webContents, url) => reportBlockedRequest(webContents, url, 'scheme'));
-
     const appDataDir = join(app.getPath('appData'), dataDirName, 'freeter-data');
     const restorePendingFile = join(app.getPath('appData'), dataDirName, 'restore-pending.json');
     const appDataBackup = createAppDataBackup();
@@ -220,6 +231,21 @@ if (!app.requestSingleInstanceLock()) {
       appDataBackup, dialogProvider, appDataDir, pendingFile: restorePendingFile, now: () => new Date()
     })();
     const appDataStorage = await createFileDataStorage('string', appDataDir);
+
+    const sitePermissions = createSitePermissions({
+      decisions: await createSiteDecisions(
+        withJson(appDataStorage),
+        err => errorLog.write('main', toErrorReport('site permissions', err))
+      ),
+      publish: (guestId, permissions) => sendToAppWindow(ipcWebpagePermissionsChannel, guestId, permissions),
+      askInPopup: askInPopupWindow,
+      now: () => Date.now()
+    });
+    registerPermissionHandler({
+      sitePermissions,
+      isAppPage,
+      onExternalDenied: (webContents, url) => reportBlockedRequest(webContents, url, 'scheme')
+    });
 
     const getWidgetDataStoragePath = (id: string) => widgetDataStoragePath(appDataDir, id);
     const widgetDataStorageManager = createObjectManager(
@@ -273,9 +299,10 @@ if (!app.requestSingleInstanceLock()) {
     const openAnalyticsInBrowserUseCase = createOpenAnalyticsInBrowserUseCase({analyticsServer, shellProvider});
     stopAnalyticsServer = () => analyticsServer.stop();
 
+    const programEnv = prepareProgramEnv(process.platform, process.env, queryRegistry);
     const {terminalHost, shells} = createTerminalRuntime({
       platform: process.platform,
-      env: prepareProgramEnv(process.platform, process.env, queryRegistry),
+      env: programEnv,
       homeDir: homedir(),
       exists: existsSync,
       readFile: path => readFileSync(path, 'utf8'),
@@ -284,6 +311,18 @@ if (!app.requestSingleInstanceLock()) {
       sendToAppWindow,
     });
     stopTerminals = () => terminalHost.killAll();
+
+    const webpageAi = createWebpageAi({
+      agents: createClaudeCode({
+        platform: process.platform, env: programEnv, homeDir: homedir(), workDir: join(app.getPath('appData'), dataDirName, 'webpage-ai')
+      }),
+      files: {worker: join(__dirname, 'egoWorker.js'), sandboxPreload: join(__dirname, 'aiSandbox.js')},
+      guide: aiGuide,
+      appPage: () => ElectronBrowserWindow.getAllWindows().find(w => w === appWindow)?.webContents ?? null,
+      userAgentFor: url => (needsOriginalUserAgent(url) ? uaOriginal : undefined),
+      publish: (widgetId, event) => sendToAppWindow(ipcWebpageAiEventChannel, widgetId, event)
+    });
+    stopWebpageAi = () => webpageAi.closeAll();
 
     const fsProvider = createFsProvider();
     const getHomeDirUseCase = createGetHomeDirUseCase({fsProvider});
@@ -337,6 +376,7 @@ if (!app.requestSingleInstanceLock()) {
     const initTrayUseCase = createInitTrayUseCase({trayProvider, setTrayMenuUseCase});
 
     const showBrowserWindowUseCase = createShowBrowserWindowUseCase();
+    const setUnreadBadgeUseCase = createSetUnreadBadgeUseCase({unreadBadgeProvider: createUnreadBadgeProvider(), trayProvider});
 
     const appsProvider = createAppsProvider();
     const childProcessProvider = createChildProcessProvider();
@@ -373,12 +413,14 @@ if (!app.requestSingleInstanceLock()) {
       ...createAppMenuControllers({setAppMenuUseCase, setAppMenuAutoHideUseCase, popupAppMenuUseCase, setTitleBarColorsUseCase}),
       ...createGlobalShortcutControllers({setMainShortcutUseCase}),
       ...createTrayMenuControllers({setTrayMenuUseCase}),
-      ...createBrowserWindowControllers({showBrowserWindowUseCase}),
+      ...createBrowserWindowControllers({showBrowserWindowUseCase, setUnreadBadgeUseCase}),
       ...createTerminalControllers({execCmdLinesInTerminalUseCase}),
       ...createIconControllers({getFileIconUseCase, getFaviconUseCase}),
       ...createDownloadControllers({setDownloadDirUseCase}),
       ...createOsActivityControllers({setOsMonitoringUseCase}),
       ...createAnalyticsControllers({openAnalyticsInBrowserUseCase}),
+      ...createSitePermissionControllers({sitePermissions}),
+      ...createWebpageAiControllers({webpageAi}),
       ...createPtyControllers({terminalHost, shells}),
       ...createErrorLogControllers({logRendererErrorUseCase: createLogRendererErrorUseCase({errorLog})}),
     ], (channel, err) => errorLog.write('main', toErrorReport(`ipc ${channel}`, err)))
@@ -407,7 +449,9 @@ if (!app.requestSingleInstanceLock()) {
         uaOriginal,
         {
           getWindowStateUseCase,
-          setWindowStateUseCase
+          setWindowStateUseCase,
+          onGuestPage: (page, guestId) => trackPermissionPage(sitePermissions, page, guestId),
+          webpageAi
         },
         {
           devTools: isDevMode,
@@ -417,6 +461,7 @@ if (!app.requestSingleInstanceLock()) {
       if (appWebContents) {
         appWebContents.on('did-navigate', () => {
           stopTerminals?.();
+          webpageAi.closeAll();
         });
       }
 

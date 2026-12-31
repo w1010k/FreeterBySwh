@@ -8,7 +8,8 @@ import { createShowBrowserWindowUseCase } from '@/application/useCases/browserWi
 
 function setup() {
   const browserWindowProviderMock: BrowserWindowProvider = {
-    show: jest.fn()
+    show: jest.fn(),
+    setUnreadBadge: jest.fn()
   };
   const useCase = createShowBrowserWindowUseCase({ browserWindow: browserWindowProviderMock });
   return {

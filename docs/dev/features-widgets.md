@@ -111,6 +111,7 @@
 | `exposeApi(api)`                 | 다른 위젯이 쓸 API 공개      | `setExposedApiUseCase` → `entities.widgets[id].exposedApi`                                                           | [upstream]     |
 | `setDynamicTitle(title \| null)` | 이름이 빈 위젯의 헤더 제목   | `setWidgetDynamicTitleUseCase` → `ui.widgetDynamicTitles`. 공백·빈 문자열은 null로 정규화, 같은 값은 재기록하지 않음 | [fork #11]     |
 | `setHeaderTabs(tabs \| null)`    | 헤더를 탭 바로 교체          | 셸 로컬 state                                                                                                        | [fork #67 #69] |
+| `setUnread(sources)`             | 안 읽음을 앱에 알림          | `setWidgetUnreadUseCase` → `ui.widgetUnread`. 빈 목록은 항목을 지우고, 같은 값은 재기록하지 않음. 언마운트 때 빈 목록 | [fork #127]    |
 | `logActivity(type, payload)`     | 활동 타임라인 기록           | `logTelemetryActivityUseCase`. 셸이 `widgetId`를 붙인다. 동의가 꺼져 있으면 collector에서 무시                       | [fork #63]     |
 | `confirm(message, okLabel)`      | 되돌릴 수 없는 동작 전 확인  | `getWidgetApi.ts`가 `dialogProvider.showMessageBox` (OS 메시지 상자, 버튼 `okLabel`/Cancel)로 묻고 OK면 true. `window.confirm`은 renderer를 막으므로 쓰지 않는다. 미리보기는 false | [fork #103]    |
 | `updateSettings(update)`         | 위젯이 자기 설정을 바꿈      | `getWidgetApi.ts` → `entities.widgets[id].settings`. 미리보기에서는 no-op                                            | [fork #125]    |
@@ -287,7 +288,7 @@
 | `timer`          | Timer          | 1×2     | dataStorage                            |                | `state`                                                                | [upstream, fork #54 #72 #73 변경]            |
 | `to-do-list`     | To-Do List     | 2×2     | dataStorage                            |                | `todo` (프로젝트 공유)                                                 | [upstream, fork #9 #18 #26 #40 #50 #63 변경] |
 | `web-query`      | Web Query      | 2×1     | shell, widgets, dataStorage            |                | `history`                                                              | [upstream, fork #46 #47 #59 #66 변경]        |
-| `webpage`        | Webpage        | 2×2     | clipboard, shell, process, dataStorage, translate |                | `activeTab` (멀티탭일 때)                                              | [upstream, fork 다수 변경]                   |
+| `webpage`        | Webpage        | 2×2     | clipboard, shell, process, dataStorage, translate, sitePermissions |                | `activeTab` (멀티탭일 때)                                              | [upstream, fork 다수 변경]                   |
 
 - 모든 위젯 폴더에는 `index.ts`, `settings.tsx`, `widget.tsx`, `icons/`가 있다.
 - upstream 위젯 8종의 minSize는 upstream과 같다 [fork #121]: Commander·File Opener·Link Opener 1×1, Timer 1×2, Web Query 2×1,
@@ -352,8 +353,13 @@
   `window.opener` 통신을 살리기 위해서다 [fork #3 #13]. 내부 팝업은 게스트마다 동시에 5개까지 열리고, 제목은 페이지 origin으로 고정된다. 팝업 안에서 여는 창도 같은
   판정을 거친다 [fork #90]. HTTP 인증 창은 페이지 이동과 proxy 인증에만 뜬다 [fork #71 #90]. 외부로 보내는 URL은 스킴이 `http`, `https`, `mailto`일 때만 넘긴다. 이 검사는 액션바와 우클릭 메뉴의
   "Open in web browser", "Open link in web browser" (`actions.ts`)에도 있다. 같은 프레임 이동으로 여는 앱 프로토콜은 main의 세션 권한 처리기가 같은 규칙으로 막는다 [fork #88] ([pitfalls.md](pitfalls.md)의 "게스트 URL의 스킴 검사"). 마우스 X1/X2 버튼은 커서 아래 webview를 대상으로 뒤로/앞으로 이동한다 [fork #4]. 모두 main 코드다.
-- **고정 탭과 임시 탭** [fork #125] (D97): 고정 탭은 설정에 있다. 임시 탭 (`tempTabs.ts`)은 설정에 없고 +, 링크 메뉴, 새 탭 링크 (`openLinksInTab`)로 열고 x로 닫는다. main이 새 탭 요청을 `webpage-new-tab`으로 알리면 위젯이 받거나, 받지 않으면 `widgetEventRelay.ts`가 기본 브라우저로 연다.
+- **사이트 권한** [fork #128] (D99): 카메라, 마이크, 위치, 클립보드 읽기 요청은 main (`createSitePermissions`)이 붙잡고 `webpage-permissions`로 위젯에 알린다. `PermissionBar`가 묻고 `widgetApi.sitePermissions.answer`로 답한다. 숨은 탭의 질문은 그 탭을 볼 때 보이고, 그동안 탭에 `?` 배지 (`askingBadge`)가 붙는다. 배지는 안 읽음보다 먼저 보이고 안 읽음 합계에는 들지 않는다. 앱 안 팝업은 팝업에 붙은 대화상자가 묻는다. 고른 것은 페이지 메뉴와 탭 메뉴의 Site permissions에서 바꾼다. 오른쪽 클릭을 가로채는 페이지나 숨은 탭은 탭 메뉴로 바꾼다. 탭이 하나인 위젯은 헤더를 오른쪽 클릭한다.
+- **AI 패널** [fork #129] (D100, D101): 액션 바의 AI 버튼이 페이지 옆에 패널을 연다 (`aiSplit.tsx`, `aiPanel.tsx`). 대화는 `aiChat.ts`가 뷰 밖에 두고, main의 소식은 `webpage-ai-event`로 온다. AI는 메시지를 보낼 때 보이는 탭에서 일하고 (`workingGuests`), 그 탭은 덮개로 잠긴다. AI가 더 여는 탭은 `aiRequest`가 있는 임시 탭이다. main 쪽은 `infra/webpageAi/`다. 구조는 기능 지도의 "Webpage의 AI 패널"과 "Webpage의 AI 문지기 규칙"을 읽는다.
+- **고정 탭과 임시 탭** [fork #125] (D97): 고정 탭은 설정에 있다. 임시 탭 (`tempTabs.ts`)은 설정에 없고 +, 링크 메뉴, 새 탭 링크 (`openLinksInTab`)로 열고 x로 닫는다. main이 새 탭 요청을 `webpage-new-tab`으로 알리면 위젯이 받거나, 받지 않으면 `widgetEventRelay.ts`가 기본 브라우저로 연다. 빈 임시 탭은 탭 자리가 포커스를 받고 (webview는 `inert`), Ctrl+V로 받은 주소를 그 자리의 새 임시 탭으로 연다 (`pastedAddress.ts`) [fork #129].
 - **탭 추가와 이동** [fork #125]: 액션 바의 ADD-TAB이 보던 페이지를 마지막 고정 탭으로 더하고 (임시 탭이면 그 탭을 고정하고), 편집 모드에서는 탭을 끌어 순서를 바꾼다. 둘 다 `widgetApi.updateSettings`로 위젯이 자기 설정을 바꾼다.
+- **탭 메뉴** [fork #126]: 탭을 오른쪽 클릭하면 `menuOf`가 만든 메뉴가 나온다. 고정 탭은 Reload, Mute, Unread badge, Rename…, Show, 임시 탭은 Reload, Mute, Unread badge, Keep as a fixed tab, Close이고, 둘 다 Reopen closed temporary tab이 있고, 정한 권한이 있는 탭에는 Site permissions가 있다 [fork #128]. 고정 탭 삭제는 없다 (D97). 보이지 않는 탭의 새로고침과 음소거는 `Webview`가 `paneActions`에 올린 함수로 한다. 이름과 제목 방식은 `withTabChanged`로 설정에 쓴다.
+- **안 읽음 표시** [fork #126]: `unread.ts`가 페이지 제목의 표시를 읽어, 이름이 제목을 가리는 탭 (`icon`, 이름이 있는 `custom`)의 `badge`로 넘긴다.
+- **안 읽음 합계** [fork #127] (D98): 페이지마다 `usePageUnread`가 제목을 따라가고 (줄어든 값은 잠시 기다린다), `usePublishedUnread`가 모든 탭의 것을 앱에 알린다. 같은 세션, 같은 origin은 한 번만 센다. 탭 메뉴의 Unread badge (탭이 하나면 페이지 메뉴)로 끄면 같은 사이트의 탭이 함께 탭 배지와 합계에서 빠진다 (`hideUnread`).
 - **탭 제목** [fork #125]: 탭마다 `titleMode` (첫 탭은 `urlTitleMode`)로 페이지 제목 (`page`), 사용자 이름 (`custom`), favicon만 (`icon`) 가운데 하나를 고른다. 값이 없으면 `getTabTitleMode`가 이름 유무로 정한다. `icon`은 헤더 탭의 `iconOnly`로 넘기고, 아이콘이 없으면 셸이 이름을 보인다.
 - **멀티탭** [fork #67 #69]: `url`과 `tabs`를 합친 항목마다 `Webview`를 마운트하고 (하나여도 같은 구조 [fork #125]), 비활성 탭은 `visibility: hidden` + `inert`로 숨겨
   살려 둔다. 활성 탭만 실제 API를 받고 비활성 탭은 `updateActionBar`·`setContextMenuFactory`·`exposeApi`가 no-op인 API를 받는다. 동적 타이틀은 모든 탭에서

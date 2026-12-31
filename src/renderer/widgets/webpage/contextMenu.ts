@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { canGoBack, canGoForward, canGoHome, copyCurrentAddress, copyLinkAddress, goBack, goForward, goHome, hardReload, labelAutoReloadStart, labelAutoReloadStop, labelCopy, labelCopyCurrentAddress, labelCopyImage, labelCopyImageAddress, labelCopyLinkAddress, labelCut, labelDevTools, labelGoBack, labelGoForward, labelGoHome, labelHardReload, labelOpenInBrowser, labelOpenLinkInBrowser, labelOpenLinkInTempTab, labelPaste, labelPasteAsPlainText, labelPrintPage, labelRedo, labelReload, labelSaveAs, labelSaveImageAs, labelSaveLinkAs, labelSelectAll, labelShowOriginal, labelTranslatePage, labelUndo, labelZoom, openCurrentInBrowser, openDevTools, openLinkInBrowser, printPage, reload, saveLink, savePage, zoomPage } from './actions';
+import { isBlank, labelAddTempTab, canGoBack, canGoForward, canGoHome, copyCurrentAddress, copyLinkAddress, goBack, goForward, goHome, hardReload, labelAutoReloadStart, labelAutoReloadStop, labelCopy, labelCopyCurrentAddress, labelCopyImage, labelCopyImageAddress, labelCopyLinkAddress, labelCut, labelDevTools, labelGoBack, labelGoForward, labelGoHome, labelHardReload, labelOpenInBrowser, labelOpenLinkInBrowser, labelOpenLinkInTempTab, labelPaste, labelPasteAsPlainText, labelPrintPage, labelRedo, labelReload, labelReopenTab, labelSaveAs, labelSaveImageAs, labelSaveLinkAs, labelSelectAll, labelShowOriginal, labelTranslatePage, labelUndo, labelUnreadBadge, labelZoom, openCurrentInBrowser, openDevTools, openLinkInBrowser, printPage, reload, saveLink, savePage, zoomPage } from './actions';
 import { WidgetApi, WidgetContextMenuFactory, WidgetMenuItem } from '@/widgets/appModules';
 import { ContextMenuParams } from 'electron';
 
@@ -24,11 +24,16 @@ export function createContextMenuFactory(
   setAutoReloadStopped: (val: boolean) => void,
   translated = false,
   onToggleTranslate?: () => void,
-  onOpenTempTab?: (url: string) => void
+  onOpenTempTab?: (url: string) => void,
+  onReopenTab?: () => void,
+  unreadBadge?: { shown: boolean; onToggle: () => void },
+  sitePermissionItems: readonly WidgetMenuItem[] = [],
+  onOpenAgain?: () => void
 ): WidgetContextMenuFactory {
   return (_contextId, contextData) => {
     const items: WidgetMenuItem[] = []
     if (elWebview && homeUrl) {
+      const hasPage = !isBlank(elWebview);
       let reloadItems: WidgetMenuItem[] = [
         {
           doAction: async () => reload(elWebview),
@@ -76,21 +81,42 @@ export function createContextMenuFactory(
         },
         ...(onToggleTranslate ? [{
           doAction: async () => onToggleTranslate(),
+          enabled: hasPage,
           label: translated ? labelShowOriginal : labelTranslatePage
         }] : []),
+        ...(onOpenAgain ? [{
+          doAction: async () => onOpenAgain(),
+          enabled: hasPage,
+          label: labelAddTempTab
+        }] : []),
+        ...(onReopenTab ? [{
+          doAction: async () => onReopenTab(),
+          label: labelReopenTab
+        }] : []),
+        ...(unreadBadge ? [{
+          type: 'checkbox' as const,
+          checked: unreadBadge.shown,
+          doAction: async () => unreadBadge.onToggle(),
+          label: labelUnreadBadge
+        }] : []),
+        ...sitePermissionItems,
         {
           type: 'separator'
         }, {
           doAction: async () => openCurrentInBrowser(elWebview, widgetApi),
+          enabled: hasPage,
           label: labelOpenInBrowser
         }, {
           doAction: async () => savePage(elWebview),
+          enabled: hasPage,
           label: labelSaveAs
         }, {
           doAction: async () => copyCurrentAddress(elWebview, widgetApi),
+          enabled: hasPage,
           label: labelCopyCurrentAddress
         }, {
           doAction: async () => printPage(elWebview),
+          enabled: hasPage,
           label: labelPrintPage
         }
       ]

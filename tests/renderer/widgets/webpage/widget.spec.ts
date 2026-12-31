@@ -11,11 +11,21 @@ import { SetupWidgetSutOptional, setupWidgetSut } from '@tests/widgets/setupSut'
 import { fixtureSettings } from './fixtures';
 import { WidgetEnv, EntityId } from '@/widgets/appModules';
 import { ActionBarItem } from '@/base/actionBar';
+import { MenuItem, MenuItems } from '@common/base/menu';
+import { WebpagePermissions } from '@common/base/sitePermission';
+import { sumUnread } from '@/base/unread';
 import { TRANSLATE_MUTATION_MARKER, translateApplyJs, translateCollectJs, translateRestoreJs } from '@/widgets/webpage/translate';
 import { WEBPAGE_FIND_EVENT } from '@/widgets/webpage/findEvents';
 import { WEBPAGE_NEW_TAB_EVENT } from '@/widgets/webpage/newTabEvents';
 import { forgetTempTabs } from '@/widgets/webpage/tempTabs';
+import { applyAiEvent, forgetAiChat, openAiPanel, sayToAi } from '@/widgets/webpage/aiChat';
+import { AiEvent } from '@common/base/webpageAi';
+import { setWebpagePermissions } from '@/widgets/webpage/sitePermissions';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT } from '@/widgets/webpage/windowBlockedEvents';
+
+HTMLElement.prototype.checkVisibility = function() {
+  return !this.closest('[style*="visibility: hidden"]');
+};
 
 function setupWebpageWidgetSut(settings: Settings, optional?: SetupWidgetSutOptional) {
   const { comp, ...rest } = setupWidgetSut(widgetType, settings, optional);
@@ -283,6 +293,95 @@ describe('Webpage Widget', () => {
       block(7, 'https://idp.test/', 'popupLimit');
       fireEvent.click(screen.getByRole('button', { name: 'Close notice' }));
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    });
+  })
+
+  describe('site permission question', () => {
+    const question = { id: 4, origin: 'https://call.test', topOrigin: 'https://call.test', kinds: ['camera', 'microphone'] } as const;
+
+    function setupQuestion() {
+      const answer = jest.fn(async () => undefined);
+      const change = jest.fn(async () => undefined);
+      const setContextMenuFactory = jest.fn();
+      const sut = setupWebpageWidgetSut(fixtureSettings({ url: 'https://x/' }), { mockWidgetApi: { sitePermissions: { answer, change }, setContextMenuFactory } });
+      Object.assign(sut.webview, {
+        getWebContentsId: jest.fn(() => 7),
+        getURL: jest.fn(() => 'https://x/'),
+        getTitle: jest.fn(() => ''),
+        canGoBack: jest.fn(() => false),
+        canGoForward: jest.fn(() => false),
+        isLoading: jest.fn(() => false),
+        getZoomFactor: jest.fn(() => 1),
+        executeJavaScript: jest.fn(async () => undefined),
+        insertCSS: jest.fn(async () => 'k'),
+        removeInsertedCSS: jest.fn(),
+        setAudioMuted: jest.fn(),
+        stopFindInPage: jest.fn(),
+      });
+      const ready = () => act(() => { sut.webview.dispatchEvent(new Event('dom-ready')); });
+      return { ...sut, answer, change, setContextMenuFactory, ready };
+    }
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => {
+      act(() => setWebpagePermissions(7, { question: null, entries: [] }));
+      jest.useRealTimers();
+    });
+
+    it('shows a question asked before the page was ready, and sends the answer after a moment', () => {
+      const { answer, ready } = setupQuestion();
+      act(() => {
+        setWebpagePermissions(7, { question, entries: [] });
+        setWebpagePermissions(8, { question: { ...question, id: 5, origin: 'https://other.test' }, entries: [] });
+      });
+      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      ready();
+
+      expect(screen.getByRole('status')).toHaveTextContent('call.test wants to use your camera and microphone.');
+      fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      expect(answer).not.toHaveBeenCalled();
+      act(() => { jest.advanceTimersByTime(500); });
+      fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+      expect(answer).toHaveBeenCalledWith(7, 4, 'allow');
+      act(() => setWebpagePermissions(8, { question: null, entries: [] }));
+    });
+
+    it('waits again before the next question can be answered', () => {
+      const { answer, ready } = setupQuestion();
+      ready();
+      act(() => setWebpagePermissions(7, { question, entries: [] }));
+      act(() => { jest.advanceTimersByTime(500); });
+      act(() => setWebpagePermissions(7, { question: { ...question, id: 5, kinds: ['location'] }, entries: [] }));
+
+      expect(screen.getByRole('button', { name: 'Block' })).toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      expect(answer).toHaveBeenCalledWith(7, 5, 'dismiss');
+    });
+
+    it('goes before a blocked-window notice, whose button then waits again', () => {
+      const { ready } = setupQuestion();
+      ready();
+      act(() => { window.dispatchEvent(new CustomEvent(WEBPAGE_WINDOW_BLOCKED_EVENT, { detail: { webContentsId: 7, url: 'zoommtg://zoom.us/', reason: 'scheme' } })); });
+      act(() => { jest.advanceTimersByTime(500); });
+      act(() => setWebpagePermissions(7, { question, entries: [] }));
+      expect(screen.queryByRole('button', { name: 'Open zoommtg: link' })).not.toBeInTheDocument();
+      act(() => setWebpagePermissions(7, { question: null, entries: [] }));
+
+      expect(screen.getByRole('button', { name: 'Open zoommtg: link' })).toBeDisabled();
+      act(() => { jest.advanceTimersByTime(500); });
+      expect(screen.getByRole('button', { name: 'Open zoommtg: link' })).toBeEnabled();
+    });
+
+    it('puts the decisions into the context menu and changes them there', async () => {
+      const { change, setContextMenuFactory, ready } = setupQuestion();
+      ready();
+      const entry = { origin: 'https://x', topOrigin: 'https://x', decisions: { camera: 'block' } } as const;
+      act(() => setWebpagePermissions(7, { question: null, entries: [entry] }));
+
+      const items = setContextMenuFactory.mock.lastCall?.[0]('', undefined) as MenuItems;
+      const camera = items.find(item => item.label === 'Site permissions')?.submenu?.find(item => item.label === 'Camera: blocked');
+      await camera?.submenu?.find(item => item.label === 'Allow')?.doAction?.();
+      expect(change).toHaveBeenCalledWith(7, entry, 'camera', 'allow');
     });
   })
 
@@ -563,11 +662,11 @@ describe('Webpage Widget', () => {
     } | null;
     const lastHeaderTabs = (mock: jest.Mock): HeaderTabs => mock.mock.calls[mock.mock.calls.length - 1][0];
 
-    it('should publish no header tabs when tabs setting is empty', () => {
+    it('should publish no header tabs, only a +, when tabs setting is empty', () => {
       const setHeaderTabs = jest.fn();
       setupWebpageWidgetSut(fixtureSettings({ url: 'https://a/', tabs: [] }), { mockWidgetApi: { setHeaderTabs } });
 
-      expect(lastHeaderTabs(setHeaderTabs)).toBeNull();
+      expect(lastHeaderTabs(setHeaderTabs)).toMatchObject({ tabs: [], addTitle: 'New Tab', addHint: expect.stringContaining('+V'), onAdd: expect.any(Function) });
     })
     it('should publish header tabs and render one webview per url when tabs are set', () => {
       const setHeaderTabs = jest.fn();
@@ -584,7 +683,7 @@ describe('Webpage Widget', () => {
       const setHeaderTabs = jest.fn();
       const { comp } = setupWebpageWidgetSut(fixtureSettings({ url: '', tabs: [{ url: 'https://b/', name: '' }] }), { mockWidgetApi: { setHeaderTabs } });
 
-      expect(lastHeaderTabs(setHeaderTabs)).toBeNull();
+      expect(lastHeaderTabs(setHeaderTabs)).toMatchObject({ tabs: [], addTitle: 'New Tab', onAdd: expect.any(Function) });
       expect(comp.container.getElementsByTagName('webview')[0]).toHaveAttribute('src', 'https://b/');
     })
     it('should show the first tab initially and switch panes on select, keeping inactive webviews mounted', () => {
@@ -698,9 +797,11 @@ describe('Webpage Widget', () => {
     describe('temporary tabs', () => {
       afterEach(() => forgetTempTabs('WIDGET-ID'));
 
-      function setupTemp(override: Partial<Settings> = {}) {
+      function setupTemp(override: Partial<Settings> = {}, startPage = '') {
         const setHeaderTabs = jest.fn();
         const updateActionBar = jest.fn();
+        const setContextMenuFactory = jest.fn();
+        const setUnread = jest.fn();
         const setJson = jest.fn(async () => undefined);
         let settings = fixtureSettings({ url: 'https://a/', openLinksInTab: true, ...override });
         const applied = { settings: (_settings: Settings): void => undefined };
@@ -709,17 +810,23 @@ describe('Webpage Widget', () => {
           applied.settings(settings);
         });
         const exposeApi = jest.fn();
+        const ai = { send: jest.fn(), stop: jest.fn(), answer: jest.fn(), tabOpened: jest.fn(), reload: jest.fn(), close: jest.fn() };
         const sut = setupWebpageWidgetSut(settings, {
-          mockWidgetApi: { exposeApi, setHeaderTabs, updateActionBar, updateSettings, dataStorage: { getJson: async () => undefined, setJson } }
+          mockWidgetApi: {
+            exposeApi, setHeaderTabs, updateActionBar, setContextMenuFactory, setUnread, updateSettings, ai, getNewTabUrl: () => startPage,
+            dataStorage: { getJson: async () => undefined, setJson }
+          }
         });
         applied.settings = sut.setSettings;
         const webviews = () => Array.from(sut.comp.container.getElementsByTagName('webview'));
-        const load = (idx: number, url: string) => {
+        const load = (idx: number, url: string, title = url) => {
           const el = webviews()[idx];
           Object.assign(el, {
             getWebContentsId: () => idx + 1,
             getURL: () => url,
-            getTitle: () => url,
+            getTitle: () => title,
+            isLoading: () => false,
+            reload: jest.fn(),
             canGoBack: () => false,
             canGoForward: () => false,
             getZoomFactor: () => 1,
@@ -742,17 +849,32 @@ describe('Webpage Widget', () => {
         };
         const header = () => {
           const tabs = setHeaderTabs.mock.lastCall[0];
-          return tabs && {
+          return tabs && tabs.tabs.length > 0 && {
             ...tabs,
             urls: tabs.tabs.map((tab: { title: string }) => tab.title),
             closable: tabs.tabs.map((tab: { closable: boolean }) => tab.closable)
           };
         };
+        const add = () => act(() => { setHeaderTabs.mock.lastCall[0].onAdd(); });
+        const enabledActions = () => updateActionBar.mock.lastCall[0].filter((action: ActionBarItem) => action.enabled).map(({ id }: ActionBarItem) => id);
         const homeEnabled = () => updateActionBar.mock.lastCall[0].find(({ id }: ActionBarItem) => id === 'HOME').enabled;
         const addFixed = () => {
           act(() => { updateActionBar.mock.lastCall[0].find(({ id }: ActionBarItem) => id === 'ADD-TAB').doAction(); });
         };
-        return { ...sut, webviews, load, link, header, homeEnabled, addFixed, getSettings: () => settings, setJson, exposeApi };
+        const menu = (idx: number): MenuItem[] => header().menuOf(idx);
+        const item = (idx: number, label: string) => {
+          const items = menu(idx);
+          return [...items, ...items.flatMap(({ submenu }) => submenu ?? [])].find(it => it.label === label);
+        };
+        const pick = (idx: number, label: string) => act(async () => { await item(idx, label)?.doAction?.(); });
+        const pageMenu = (): MenuItem[] => setContextMenuFactory.mock.lastCall[0]('', undefined);
+        const pageMenuLabels = () => pageMenu().map(({ label }) => label);
+        const unread = () => sumUnread(setUnread.mock.lastCall[0]);
+        const tellPermissions = (idx: number, news: Partial<WebpagePermissions>) =>
+          act(() => setWebpagePermissions(idx + 1, { question: null, entries: [], ...news }));
+        const getSettings = () => settings;
+        const views = { webviews, load, link, header, add, enabledActions, homeEnabled, menu, item, pick, pageMenu, pageMenuLabels, unread };
+        return { ...sut, ...views, tellPermissions, addFixed, setUnread, getSettings, setJson, exposeApi, ai, container: sut.comp.container };
       }
 
       it('opens a new-tab link after the fixed tabs, and closing it goes back to the tab it came from', () => {
@@ -769,6 +891,326 @@ describe('Webpage Widget', () => {
         expect(getSettings().tabs).toHaveLength(1);
       })
 
+      describe('of the AI', () => {
+        beforeEach(() => openAiPanel('WIDGET-ID', false));
+        afterEach(() => forgetAiChat('WIDGET-ID'));
+        const news = (event: AiEvent) => act(() => applyAiEvent('WIDGET-ID', event));
+
+        const say = (container: HTMLElement, text: string) => {
+          const input = container.querySelector('textarea') as Element;
+          fireEvent.change(input, { target: { value: text } });
+          fireEvent.keyDown(input, { key: 'Enter' });
+        };
+
+        it('opens another tab behind the page of the user in the same login session, and says which page it is', () => {
+          const { load, header, webviews, ai } = setupTemp();
+          const first = load(0, 'https://a/');
+          act(() => sayToAi('WIDGET-ID', 'go', () => undefined));
+          news({ type: 'openTab', requestId: 4, openerId: 1 });
+          expect(header()).toMatchObject({ active: 0, closable: [false, true] });
+          expect(webviews()[1]).toHaveAttribute('partition', first.getAttribute('partition'));
+          expect(ai.tabOpened).not.toHaveBeenCalled();
+          load(1, 'about:blank');
+          load(1, 'https://a/work');
+          expect(ai.tabOpened.mock.calls).toEqual([[4, 2]]);
+        });
+
+        it('takes the login session of the tab it works in, not of the one that is shown', () => {
+          const { load, webviews } = setupTemp({ tabs: [{ url: 'https://a/', name: '' }] });
+          load(0, 'https://a/');
+          const second = load(1, 'https://a/');
+          news({ type: 'openTab', requestId: 4, openerId: 2 });
+          expect(webviews()[2]).toHaveAttribute('partition', second.getAttribute('partition'));
+        });
+
+        it('closes a tab when the AI is done with it, and tells when there is no room', () => {
+          const { load, header, link, ai } = setupTemp();
+          load(0, 'https://a/');
+          news({ type: 'openTab', requestId: 1, openerId: 1 });
+          load(1, 'https://a/work');
+          news({ type: 'closeTab', guestId: 2 });
+          expect(header()).toBe(false);
+          for (let i = 0; i < 100 && link(0, `https://x/${i}`, true);) {
+            i++;
+          }
+          news({ type: 'openTab', requestId: 2, openerId: 1 });
+          expect(ai.tabOpened).toHaveBeenLastCalledWith(2, null);
+        });
+
+        it('sends a message with the tab that is shown, and leaves its page where it is', () => {
+          const { load, link, webviews, ai, container } = setupTemp();
+          const first = load(0, 'https://a/deep');
+          act(() => openAiPanel('WIDGET-ID', true));
+          expect(webviews()[0]).toBe(first);
+          say(container, 'go');
+          expect(ai.send).toHaveBeenLastCalledWith('go', 1);
+          news({ type: 'done' });
+          link(0, 'https://x/');
+          load(1, 'https://x/');
+          say(container, 'and here');
+          expect(ai.send).toHaveBeenLastCalledWith('and here', 2);
+        });
+
+        it('shows which tab the AI works in, takes the keys and the mouse off it, and gives it back on Stop', () => {
+          const { load, link, header, webviews, ai, comp } = setupTemp();
+          const paneOf = (idx: number) => webviews()[idx].parentElement as HTMLElement;
+          load(0, 'https://a/');
+          link(0, 'https://x/', true);
+          load(1, 'https://x/');
+          news({ type: 'works', guestIds: [1] });
+          expect(header().tabs.map((tab: { badge?: { text: string } }) => tab.badge?.text)).toEqual(['AI', undefined]);
+          expect(webviews()[0]).toHaveAttribute('inert');
+          expect(paneOf(0)).not.toHaveAttribute('inert');
+          expect(comp.getByText('The AI is working in this tab')).toBeInTheDocument();
+
+          act(() => header().onSelect(1));
+          expect(comp.queryByText('The AI is working in this tab')).not.toBeInTheDocument();
+          expect(paneOf(0)).toHaveStyle({ visibility: 'visible' });
+          expect(paneOf(1)).not.toHaveAttribute('inert');
+
+          act(() => header().onSelect(0));
+          fireEvent.click(comp.getByText('Stop and take over'));
+          expect(ai.stop).toHaveBeenCalledTimes(1);
+          expect(comp.getByText('Stopping…')).toBeDisabled();
+          news({ type: 'works', guestIds: [] });
+          expect(webviews()[0]).not.toHaveAttribute('inert');
+          expect(header().tabs[0].badge).toBeUndefined();
+        });
+
+        it('loads the page again only when the user presses the button after a refusal', () => {
+          const { load, ai, comp } = setupTemp();
+          load(0, 'https://a/');
+          act(() => openAiPanel('WIDGET-ID', true));
+          news({ type: 'notSent', guestId: 1 });
+          expect(ai.reload).not.toHaveBeenCalled();
+          fireEvent.click(comp.getByText('Load the page again'));
+          expect(ai.reload).toHaveBeenCalledWith(1);
+        });
+      })
+
+      describe('+', () => {
+        it('opens an empty tab with the login of the shown one, also for a widget with one tab, and leaves the page as it is', () => {
+          const { load, header, webviews, add } = setupTemp();
+          const first = load(0, 'https://a/deep');
+          add();
+          expect(header()).toMatchObject({ urls: ['https://a/', 'New Tab'], closable: [false, true], active: 1 });
+          expect(header().tabs[1].label).toBe('New Tab');
+          expect(webviews()[0]).toBe(first);
+          expect(webviews()[1]).toHaveAttribute('src', 'about:blank');
+          expect(webviews()[1]).toHaveAttribute('partition', first.getAttribute('partition'));
+
+          act(() => header().onClose(1));
+          expect(header()).toBe(false);
+          expect(webviews()).toEqual([first]);
+        })
+
+        it.each([['https://start.test/', 'https://start.test/'], [' start.test ', 'https://start.test'], ['javascript:alert(1)', 'about:blank'], ['   ', 'about:blank']])('opens the start page %j as %s', (startPage, src) => {
+            const { load, webviews, add } = setupTemp({}, startPage);
+            load(0, 'https://a/');
+            add();
+            expect(webviews()[1]).toHaveAttribute('src', src);
+          })
+
+        it('has nothing to copy, open elsewhere or keep in an empty tab, until a page is there', () => {
+          const { load, enabledActions, pageMenu, item, webviews, add } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          load(1, 'about:blank', '');
+          const pageActions = ['TRANSLATE', 'ADD-TAB', 'COPY-URL', 'OPEN-IN-BROWSER'];
+          expect(enabledActions().filter((id: string) => pageActions.includes(id))).toEqual([]);
+          const enabledIn = (label: string) => pageMenu().find(it => it.label === label)?.enabled;
+          expect(['Copy current address', 'Open in web browser', 'Save as…', 'Print…'].map(enabledIn)).toEqual([false, false, false, false]);
+          expect(item(1, 'Keep as a fixed tab')).toMatchObject({ enabled: false });
+          expect(item(1, 'Open this page in a temporary tab')).toMatchObject({ enabled: false });
+          expect(webviews()[1].parentElement).toHaveClass('tab-pane-blank');
+
+          load(1, 'https://b/');
+          expect(enabledActions()).toEqual(expect.arrayContaining(pageActions));
+          expect(webviews()[1].parentElement).not.toHaveClass('tab-pane-blank');
+        })
+
+        const paste = (text: string) => {
+          const e = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { getData: () => text } });
+          act(() => { document.body.dispatchEvent(e); });
+          return e.defaultPrevented;
+        };
+        const panes = (webviews: () => Element[]) => webviews().map(el => el.parentElement as HTMLElement);
+
+        it('opens the pasted address in the empty tab, at once and in its place, as a link would', () => {
+          const { load, header, webviews, add, homeEnabled } = setupTemp();
+          const first = load(0, 'https://a/');
+          add();
+          add();
+          act(() => header().onSelect(1));
+          expect(panes(webviews)[1]).toHaveFocus();
+          expect(paste('b.test/x')).toBe(true);
+
+          expect(header()).toMatchObject({ urls: ['https://a/', 'https://b.test/x', 'New Tab'], closable: [false, true, true], active: 1 });
+          const opened = webviews().find(el => el.getAttribute('src') === 'https://b.test/x');
+          expect(opened).toHaveAttribute('partition', first.getAttribute('partition'));
+          expect(opened).toHaveFocus();
+          expect(paste('c.test')).toBe(false);
+          load(webviews().indexOf(opened as Electron.WebviewTag), 'https://b.test/x');
+          expect(homeEnabled()).toBe(false);
+
+          act(() => header().onClose(2));
+          expect(header()).toMatchObject({ urls: ['https://a/', 'https://b.test/x'], active: 1 });
+        })
+
+        it('goes back to the opened tab when a tab that came from the empty one is closed', () => {
+          const { load, header, webviews, add } = setupTemp({ tabs: [{ url: 'https://z/', name: '' }] });
+          load(0, 'https://a/');
+          add();
+          add();
+          add();
+          act(() => header().onSelect(2));
+          paste('https://b.test/');
+          act(() => header().onSelect(3));
+          act(() => header().onClose(3));
+          expect(header()).toMatchObject({ urls: ['https://a/', 'https://z/', 'https://b.test/', 'New Tab'], active: 2 });
+          expect(webviews()).toHaveLength(4);
+        })
+
+        it('keeps the keys in the empty tab, and gives them to the page when there is one', () => {
+          const { load, header, webviews, add } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          const pane = panes(webviews)[1];
+          expect(pane).toHaveAttribute('tabindex', '0');
+          expect(webviews()[1]).toHaveAttribute('inert');
+          expect(pane).not.toHaveAttribute('inert');
+
+          const page = load(1, 'about:blank', '');
+          const history = { canGoBack: () => true, goBack: jest.fn(), goForward: jest.fn() };
+          Object.assign(page, history);
+          fireEvent.keyDown(pane, { key: 'ArrowLeft', altKey: true });
+          fireEvent.keyDown(pane, { key: 'ArrowRight', altKey: true });
+          fireEvent.keyDown(pane, { key: 'ArrowLeft' });
+          expect(history.goBack).toHaveBeenCalledTimes(1);
+          expect(history.goForward).not.toHaveBeenCalled();
+
+          load(1, 'https://b/');
+          expect(pane).not.toHaveAttribute('tabindex');
+          expect(webviews()[1]).not.toHaveAttribute('inert');
+          expect(webviews()[1]).toHaveFocus();
+          expect(paste('https://c/')).toBe(false);
+          load(1, 'about:blank', '');
+          expect(pane).toHaveFocus();
+          expect(header().active).toBe(1);
+        })
+
+        it('takes the paste in the empty tab that is shown after another one was closed', () => {
+          const { load, header, webviews, add } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          add();
+          act(() => header().onClose(2));
+          expect(panes(webviews)[1]).toHaveFocus();
+          act(() => (document.activeElement as HTMLElement).blur());
+          act(() => header().onClose(1));
+          expect(document.body).toHaveFocus();
+        })
+
+        it('keeps what the user chose for the empty tab: no sound, no unread badge', async () => {
+          const { load, header, webviews, add, pick, item, pageMenu } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          load(1, 'about:blank', '');
+          await pick(1, 'Mute tab');
+          await pick(1, 'Unread badge');
+          paste('https://b.test/');
+          const page = load(1, 'https://b.test/');
+          expect(page).toHaveAttribute('src', 'https://b.test/');
+          expect((page as Electron.WebviewTag).setAudioMuted).toHaveBeenLastCalledWith(true);
+          expect(item(1, 'Unmute tab')).toBeDefined();
+          expect(item(1, 'Unread badge')).toMatchObject({ checked: false });
+          expect(header().tabs[1].audioIcon).toBeDefined();
+          expect(webviews()).toHaveLength(2);
+
+          await pick(1, 'Unmute tab');
+          act(() => header().onClose(1));
+          await act(async () => { await pageMenu().find(({ label }) => label === 'Reopen closed temporary tab')?.doAction?.(); });
+          const reopened = load(1, 'https://b.test/') as Electron.WebviewTag;
+          expect(reopened.setAudioMuted).toHaveBeenLastCalledWith(false);
+        })
+
+        it('has the unread badge on for a site pasted in a new empty tab, whatever another empty tab has', async () => {
+          const { load, header, webviews, add, pick, item } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          await pick(1, 'Unread badge');
+          add();
+          expect(item(1, 'Unread badge')).toMatchObject({ checked: false });
+          paste('https://b.test/');
+          expect(item(2, 'Unread badge')).toMatchObject({ checked: true });
+          expect(webviews()).toHaveLength(3);
+          expect(header().active).toBe(2);
+        })
+
+        it('gives the focus to the page once, and does not take it from the AI panel later', () => {
+          openAiPanel('WIDGET-ID', true);
+          const { load, webviews, add, container } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          load(1, 'about:blank', '');
+          act(() => panes(webviews)[1].focus());
+          load(1, 'https://b/');
+          expect(webviews()[1]).toHaveFocus();
+          const input = container.querySelector('textarea') as HTMLElement;
+          act(() => input.focus());
+          act(() => applyAiEvent('WIDGET-ID', { type: 'works', guestIds: [2] }));
+          act(() => applyAiEvent('WIDGET-ID', { type: 'works', guestIds: [] }));
+          expect(input).toHaveFocus();
+          act(() => input.blur());
+          act(() => applyAiEvent('WIDGET-ID', { type: 'works', guestIds: [2] }));
+          act(() => applyAiEvent('WIDGET-ID', { type: 'works', guestIds: [] }));
+          expect(document.body).toHaveFocus();
+          forgetAiChat('WIDGET-ID');
+        })
+
+        it('closes the empty tab with Delete, as its tab in the header does', () => {
+          const { load, header, webviews, add } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          fireEvent.keyDown(panes(webviews)[1], { key: 'Delete', shiftKey: true });
+          expect(header().active).toBe(1);
+          fireEvent.keyDown(panes(webviews)[1], { key: 'Delete' });
+          expect(header()).toBe(false);
+        })
+
+        it('does not move the focus for a start page, nor for a tab with a page', () => {
+          const { load, header, add } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] }, 'https://start.test/');
+          load(0, 'https://a/');
+          add();
+          act(() => header().onSelect(1));
+          expect(document.body).toHaveFocus();
+          expect(paste('https://c/')).toBe(false);
+        })
+
+        it('does not open the pasted address while the AI works in the empty tab', () => {
+          openAiPanel('WIDGET-ID', false);
+          const { load, header, webviews, add } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          load(1, 'about:blank', '');
+          const tellAi = (event: AiEvent) => act(() => applyAiEvent('WIDGET-ID', event));
+          tellAi({ type: 'works', guestIds: [2] });
+          expect(panes(webviews)[1]).not.toHaveAttribute('tabindex');
+          act(() => header().onSelect(1));
+          expect(paste('https://c/')).toBe(false);
+          expect(header().urls).toEqual(['https://a/', 'New Tab']);
+          forgetAiChat('WIDGET-ID');
+        })
+
+        it('does not bring back an empty tab that was closed', () => {
+          const { load, header, pageMenuLabels, add } = setupTemp();
+          load(0, 'https://a/');
+          add();
+          act(() => header().onClose(1));
+          expect(pageMenuLabels()).not.toContain('Reopen closed temporary tab');
+        })
+      })
+
       it('stays on the page for a middle-click, and leaves the link to the web browser when the setting is off', () => {
         const { load, link, header } = setupTemp();
         load(0, 'https://a/');
@@ -779,17 +1221,26 @@ describe('Webpage Widget', () => {
         const off = setupTemp({ openLinksInTab: false });
         off.load(0, 'https://a/');
         expect(off.link(4, 'https://x/')).toBe(false);
-        expect(off.header()).toBeNull();
+        expect(off.header()).toBe(false);
       })
 
-      it('opens the current page with +, and does not close a fixed tab', () => {
-        const { load, header } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+      it('opens the page of a tab once more from its menu, and does not close a fixed tab', async () => {
+        const { load, header, pick } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
         load(0, 'https://a/deep');
 
-        act(() => header().onAdd());
+        await pick(0, 'Open this page in a temporary tab');
         expect(header()).toMatchObject({ urls: ['https://a/', 'https://b/', 'https://a/deep'], active: 2 });
         act(() => header().onClose(1));
         expect(header().urls).toHaveLength(3);
+      })
+
+      it('opens the page once more from the page menu, for a widget with one tab', async () => {
+        const { load, header, pageMenu, pageMenuLabels } = setupTemp();
+        load(0, 'https://a/deep');
+
+        await act(async () => { await pageMenu().find(({ label }) => label === 'Open this page in a temporary tab')?.doAction?.(); });
+        expect(header()).toMatchObject({ urls: ['https://a/', 'https://a/deep'], active: 1 });
+        expect(pageMenuLabels()).not.toContain('Open this page in a temporary tab');
       })
 
       it('makes a temporary tab fixed without loading its page again', () => {
@@ -877,7 +1328,406 @@ describe('Webpage Widget', () => {
         after.comp.unmount();
 
         widgetType.onDeleted?.('WIDGET-ID');
-        expect(setupTemp().header()).toBeNull();
+        expect(setupTemp().header()).toBe(false);
+      })
+
+      describe('site permissions of a tab', () => {
+        const question = { id: 3, origin: 'https://b', topOrigin: 'https://b', kinds: ['camera'] } as const;
+        const entry = { origin: 'https://b', topOrigin: 'https://b', decisions: { camera: 'block' } } as const;
+        const labels = (items: readonly MenuItem[]) => items.map(({ label, type }) => label ?? type);
+        afterEach(() => act(() => [1, 2, 3].forEach(id => setWebpagePermissions(id, { question: null, entries: [] }))));
+
+        it('marks a tab that waits for an answer while it is not shown, before its unread count, and does not count it as unread', () => {
+          const { load, header, tellPermissions, unread } = setupTemp({ tabs: [{ url: 'https://b/', name: '', titleMode: 'icon' }] });
+          load(0, 'https://a/');
+          load(1, 'https://b/', '(3) Chat');
+          expect(header().tabs[1].badge).toMatchObject({ text: '3' });
+
+          tellPermissions(1, { question });
+
+          expect(header().tabs[1]).toMatchObject({
+            badge: { text: '?', label: 'Waiting for your answer', urgent: false }, title: 'https://b/\nb wants to use your camera.'
+          });
+          expect(unread()).toEqual({ count: 3, more: false, forYou: false });
+          act(() => header().onSelect(1));
+          expect(header().tabs[1]).toMatchObject({ badge: { text: '3' }, title: 'https://b/' });
+          act(() => header().onSelect(0));
+          tellPermissions(1, {});
+          expect(header().tabs[1].badge).toMatchObject({ text: '3' });
+        })
+
+        it('starts the wait of the buttons when the tab is shown, not while it was hidden', () => {
+          jest.useFakeTimers();
+          const { load, header, tellPermissions } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          load(0, 'https://a/');
+          load(1, 'https://b/');
+          tellPermissions(1, { question });
+          act(() => { jest.advanceTimersByTime(5000); });
+
+          act(() => header().onSelect(1));
+          expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled();
+          act(() => { jest.advanceTimersByTime(400); });
+          expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled();
+          act(() => { jest.advanceTimersByTime(200); });
+          expect(screen.getByRole('button', { name: 'Allow' })).toBeEnabled();
+          act(() => header().onSelect(0));
+          act(() => { jest.advanceTimersByTime(100); });
+          act(() => header().onSelect(1));
+          expect(screen.getByRole('button', { name: 'Allow' })).toBeDisabled();
+          jest.useRealTimers();
+        })
+
+        it('changes the decision of a tab that is not shown from its menu', async () => {
+          const { load, item, menu, tellPermissions, widgetApi, header } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          load(0, 'https://a/');
+          load(1, 'https://b/');
+          expect(item(1, 'Site permissions')).toBeUndefined();
+
+          tellPermissions(1, { entries: [entry] });
+
+          expect(labels(menu(1)).slice(0, 5)).toEqual(['Reload', 'Mute tab', 'Unread badge', 'Site permissions', 'separator']);
+          expect(item(0, 'Site permissions')).toBeUndefined();
+          await act(async () => { await item(1, 'Camera: blocked')?.submenu?.find(({ label }) => label === 'Allow')?.doAction?.(); });
+          expect(widgetApi.sitePermissions.change).toHaveBeenCalledWith(2, entry, 'camera', 'allow');
+          expect(header().active).toBe(0);
+        })
+
+        it('goes with the tab when it is moved or made fixed', async () => {
+          const { load, link, header, item, pick, tellPermissions } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          load(0, 'https://a/');
+          load(1, 'https://b/');
+          link(0, 'https://x/', true);
+          load(2, 'https://x/');
+          tellPermissions(1, { entries: [entry] });
+          tellPermissions(2, { question });
+
+          act(() => header().onMove(1, 0));
+          expect(header().urls.slice(0, 2)).toEqual(['https://b/', 'https://a/']);
+          expect([0, 1].map(idx => !!item(idx, 'Site permissions'))).toEqual([true, false]);
+          await pick(2, 'Keep as a fixed tab');
+          expect(header()).toMatchObject({ closable: [false, false, false] });
+          expect(header().tabs[2].badge).toMatchObject({ text: '?' });
+        })
+      })
+
+      describe('tab menu', () => {
+        const labels = (items: MenuItem[]) => items.map(({ label, type }) => label ?? type);
+
+        it('has no way to delete a fixed tab', () => {
+          const { menu, header, load } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          load(0, 'https://a/');
+
+          expect(labels(menu(0))).toEqual([
+            'Reload', 'Mute tab', 'Unread badge', 'separator', 'Open this page in a temporary tab', 'Rename…', 'Show', 'separator', 'Reopen closed temporary tab'
+          ]);
+          expect(labels([...menu(0)[6].submenu ?? []])).toEqual(['Page Title', 'Custom Name', 'Icon Only']);
+          expect(header().closable).toEqual([false, false]);
+        })
+
+        it('closes or keeps a temporary tab, but gives it no name', () => {
+          const { menu, link, load } = setupTemp();
+          load(0, 'https://a/');
+          link(0, 'https://x/');
+
+          expect(labels(menu(1))).toEqual([
+            'Reload', 'Mute tab', 'Unread badge', 'separator', 'Open this page in a temporary tab', 'Keep as a fixed tab', 'Close', 'separator', 'Reopen closed temporary tab'
+          ]);
+        })
+
+        it('reloads and mutes the tab it was opened on, not the one that is shown', async () => {
+          const { load, pick, item, header } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          const first = load(0, 'https://a/') as unknown as Electron.WebviewTag;
+          expect(item(1, 'Reload')).toMatchObject({ enabled: false });
+          const second = load(1, 'https://b/') as unknown as Electron.WebviewTag;
+
+          await pick(1, 'Reload');
+          await pick(1, 'Mute tab');
+
+          expect(second.reload).toHaveBeenCalledTimes(1);
+          expect(second.setAudioMuted).toHaveBeenLastCalledWith(true);
+          expect(first.reload).not.toHaveBeenCalled();
+          expect(first.setAudioMuted).not.toHaveBeenCalledWith(true);
+          expect(header().active).toBe(0);
+          await pick(1, 'Unmute tab');
+          expect(second.setAudioMuted).toHaveBeenLastCalledWith(false);
+        })
+
+        it('changes what a fixed tab shows', async () => {
+          const { pick, item, getSettings } = setupTemp({ tabs: [{ url: 'https://b/', name: 'B' }] });
+          expect(item(1, 'Custom Name')).toMatchObject({ checked: true });
+
+          await pick(0, 'Icon Only');
+          await pick(1, 'Page Title');
+
+          expect(getSettings()).toMatchObject({ urlTitleMode: 'icon', tabs: [{ url: 'https://b/', name: 'B', titleMode: 'page' }] });
+          expect(item(0, 'Icon Only')).toMatchObject({ checked: true });
+          await pick(1, 'Custom Name');
+          expect(getSettings().tabs[0]).toMatchObject({ name: 'B', titleMode: 'custom' });
+        })
+
+        it('renames a fixed tab in its place, and an empty name goes back to the page title', async () => {
+          const { pick, header, getSettings } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          await pick(1, 'Rename…');
+          expect(header().tabs.map((tab: { rename?: unknown }) => !!tab.rename)).toEqual([false, true]);
+
+          act(() => header().tabs[1].rename.onDone(' Mail '));
+          expect(getSettings().tabs[0]).toMatchObject({ name: 'Mail', titleMode: 'custom' });
+          expect(header().tabs[1]).toMatchObject({ label: 'Mail', rename: undefined });
+
+          await pick(1, 'Rename…');
+          act(() => header().tabs[1].rename.onDone(null));
+          expect(getSettings().tabs[0].name).toBe('Mail');
+          expect(header().tabs[1].rename).toBeUndefined();
+
+          await pick(1, 'Rename…');
+          act(() => header().tabs[1].rename.onDone(''));
+          expect(getSettings().tabs[0]).toMatchObject({ name: '', titleMode: 'page' });
+        })
+
+        it('keeps Icon Only on a rename, and leaves it when the user picks Custom Name', async () => {
+          const { pick, header, getSettings } = setupTemp({ urlTitleMode: 'icon', tabs: [{ url: 'https://b/', name: '', titleMode: 'icon' }] });
+          await pick(0, 'Rename…');
+          act(() => header().tabs[0].rename.onDone('Chat'));
+          expect(getSettings()).toMatchObject({ urlName: 'Chat', urlTitleMode: 'icon' });
+
+          await pick(1, 'Custom Name');
+          expect(getSettings().tabs[0].titleMode).toBe('icon');
+          act(() => header().tabs[1].rename.onDone('Mail'));
+          expect(getSettings().tabs[0]).toMatchObject({ name: 'Mail', titleMode: 'custom' });
+        })
+
+        it('keeps a temporary tab in the background without leaving the shown page', async () => {
+          const { load, link, pick, item, header, webviews, getSettings } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          load(0, 'https://a/');
+          link(0, 'https://x/', true);
+          const temp = load(2, 'https://x/read');
+
+          await pick(2, 'Keep as a fixed tab');
+
+          expect(getSettings().tabs.map(({ url }) => url)).toEqual(['https://b/', 'https://x/read']);
+          expect(header()).toMatchObject({ active: 0, closable: [false, false, false] });
+          expect(webviews()[2]).toBe(temp);
+          expect(item(0, 'Reopen closed temporary tab')).toMatchObject({ enabled: false });
+        })
+
+        it('does not keep a page that is a fixed tab already or is not on the web', () => {
+          const { load, link, item } = setupTemp();
+          load(0, 'https://a/');
+          link(0, 'https://x/');
+          expect(item(1, 'Keep as a fixed tab')).toMatchObject({ enabled: true });
+          load(1, 'https://a/');
+          expect(item(1, 'Keep as a fixed tab')).toMatchObject({ enabled: false });
+          load(1, 'about:blank');
+          expect(item(1, 'Keep as a fixed tab')).toMatchObject({ enabled: false });
+        })
+
+        it('brings back closed temporary tabs, the last one first, with the page they showed', async () => {
+          const { load, link, pick, item, header, webviews, homeEnabled } = setupTemp({ tabs: [{ url: 'https://b/', name: '' }] });
+          load(0, 'https://a/');
+          link(0, 'https://x/');
+          load(2, 'https://x/read');
+          link(0, 'https://y/');
+          await pick(3, 'Close');
+          await pick(2, 'Close');
+          expect(header().urls).toEqual(['https://a/', 'https://b/']);
+
+          await pick(1, 'Reopen closed temporary tab');
+          expect(header()).toMatchObject({ urls: ['https://a/', 'https://b/', 'https://x/read'], active: 2 });
+          expect(webviews()[2]).toHaveAttribute('src', 'https://x/read');
+          load(2, 'https://x/read');
+          expect(homeEnabled()).toBe(true);
+
+          await pick(0, 'Reopen closed temporary tab');
+          expect(header().urls).toEqual(['https://a/', 'https://b/', 'https://x/read', 'https://y/']);
+          expect(item(0, 'Reopen closed temporary tab')).toMatchObject({ enabled: false });
+          act(() => header().onClose(3));
+          expect(header().active).toBe(0);
+        })
+
+        it('remembers the last 10 closed tabs', async () => {
+          const { load, link, item, pick, header } = setupTemp();
+          load(0, 'https://a/');
+          for (let i = 0; i < 11; i++) {
+            link(0, `https://x/${i}`);
+            act(() => header().onClose(1));
+          }
+          link(0, 'https://y/', true);
+          for (let i = 0; i < 10; i++) {
+            await pick(0, 'Reopen closed temporary tab');
+          }
+          expect(item(0, 'Reopen closed temporary tab')).toMatchObject({ enabled: false });
+          expect(header().urls.slice(2)).toEqual([10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map(i => `https://x/${i}`));
+        })
+
+        it('offers a closed tab in the page menu, for a widget whose tab bar is gone', () => {
+          const { load, link, header, pageMenuLabels } = setupTemp();
+          load(0, 'https://a/');
+          expect(pageMenuLabels()).not.toContain('Reopen closed temporary tab');
+          link(0, 'https://x/');
+          act(() => header().onClose(1));
+
+          expect(header()).toBe(false);
+          expect(pageMenuLabels()).toContain('Reopen closed temporary tab');
+        })
+      })
+
+      it('marks unread pages on the tabs whose title does not show it', () => {
+        const { load, header } = setupTemp({
+          urlTitleMode: 'icon',
+          tabs: [{ url: 'https://b/', name: 'Chat' }, { url: 'https://c/', name: '' }, { url: 'https://d/', name: '', titleMode: 'custom' }]
+        });
+        [0, 1, 2, 3].forEach(i => load(i, `https://${i}/`, '(3) Page'));
+        const badges = () => header().tabs.map((tab: { badge?: { text: string } }) => tab.badge?.text);
+
+        expect(badges()).toEqual(['3', '3', undefined, undefined]);
+        load(0, 'https://a/', '(4) Page');
+        expect(badges()).toEqual(['4', '3', undefined, undefined]);
+      })
+
+      describe('unread total', () => {
+        beforeEach(() => jest.useFakeTimers());
+        afterEach(() => jest.useRealTimers());
+
+        const total = (count: number, props = {}) => ({ count, more: false, forYou: false, ...props });
+        const threeTabs = { tabs: [{ url: 'https://b/', name: '' }, { url: 'https://c/', name: '', titleMode: 'icon' as const }] };
+
+        it('counts every tab, whatever it shows, and temporary ones', () => {
+          const { load, link, unread } = setupTemp(threeTabs);
+          load(0, 'https://a/', '(1) A');
+          load(1, 'https://b/', '(2) B');
+          load(2, 'https://c/', '! C');
+          expect(unread()).toEqual(total(3, { forYou: true }));
+          link(0, 'https://x/', true);
+          load(3, 'https://x/', '(9+) X');
+          expect(unread()).toEqual(total(12, { forYou: true, more: true }));
+        })
+
+        it('counts one app once per login, and the accounts of Gmail apart', () => {
+          const { load, unread } = setupTemp({ url: 'https://n/1', tabs: ['https://n/2', 'https://n/1', 'https://m/1', 'https://m/2'].map(url => ({ url, name: '' })) });
+          load(0, 'https://n/1', '(3) One');
+          load(1, 'https://n/2', '(3) Two');
+          expect(unread()).toEqual(total(3));
+          load(2, 'https://n/1', '(4) Another login');
+          expect(unread()).toEqual(total(7));
+          load(3, 'https://m/1', 'Inbox (1) - a@x.y - Gmail');
+          load(4, 'https://m/2', 'Inbox (1) - b@x.y - Gmail');
+          expect(unread()).toEqual(total(9));
+        })
+
+        it('leaves out a tab whose badge is turned off, at once, and its own badge too', async () => {
+          const { load, link, pick, item, header, unread, getSettings } = setupTemp(threeTabs);
+          load(0, 'https://a/', '(1) A');
+          load(2, 'https://c/', '(9+) C');
+          expect(header().tabs[2].badge).toMatchObject({ text: '9+' });
+
+          await pick(2, 'Unread badge');
+          expect(unread()).toEqual(total(1));
+          expect(header().tabs[2].badge).toBeUndefined();
+          expect(item(2, 'Unread badge')).toMatchObject({ checked: false });
+          expect(getSettings().tabs[1].hideUnread).toBe(true);
+
+          act(() => header().onSelect(2));
+          await pick(2, 'Open this page in a temporary tab');
+          load(3, 'https://c/', '(9+) C');
+          expect(item(3, 'Unread badge')).toMatchObject({ checked: false });
+          link(2, 'https://other/', true);
+          expect(item(4, 'Unread badge')).toMatchObject({ checked: true });
+          await pick(3, 'Unread badge');
+          expect(unread()).toEqual(total(10, { more: true }));
+          expect(getSettings().tabs[1].hideUnread).toBeUndefined();
+
+          await pick(3, 'Close');
+          expect(unread()).toEqual(total(10, { more: true }));
+          await pick(2, 'Unread badge');
+          expect(unread()).toEqual(total(1));
+        })
+
+        it('turns a site off in all its tabs with the same login, and leaves another login on', async () => {
+          const { load, pick, item, unread, getSettings } = setupTemp({ url: 'https://n/1', tabs: ['https://n/2', 'https://n/1'].map(url => ({ url, name: '' })) });
+          load(0, 'https://n/1', '(9+) One');
+          load(1, 'https://n/2', '(9+) Two');
+          load(2, 'https://n/1', '(1) Another login');
+
+          await pick(1, 'Unread badge');
+          expect(unread()).toEqual(total(1));
+          expect(getSettings()).toMatchObject({ urlHideUnread: true, tabs: [{ hideUnread: true }, { url: 'https://n/1' }] });
+          expect(getSettings().tabs[1].hideUnread).toBeUndefined();
+          await pick(0, 'Unread badge');
+          expect(item(1, 'Unread badge')).toMatchObject({ checked: true });
+          expect(unread()).toEqual(total(10, { more: true }));
+        })
+
+        it('turns the badge of a page off from its own menu when there is no tab bar', async () => {
+          const { load, pageMenu, unread, getSettings } = setupTemp();
+          load(0, 'https://a/', '(1) A');
+          await act(async () => { await pageMenu().find(({ label }) => label === 'Unread badge')?.doAction?.(); });
+          expect(unread()).toBeNull();
+          expect(getSettings().urlHideUnread).toBe(true);
+        })
+
+        it('does not follow a title that blinks, on the tab or in the total, and drops a number that stays away', () => {
+          const { load, setUnread, unread, header } = setupTemp({ urlTitleMode: 'icon', tabs: [{ url: 'https://mail/', name: '' }] });
+          const pass = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
+          load(0, 'https://a/', '(1) A');
+          load(1, 'https://mail/', '(5) Mail');
+          setUnread.mockClear();
+          load(1, 'https://mail/', 'Mail');
+          for (let i = 0; i < 4; i++) {
+            load(0, 'https://a/', 'New message!');
+            pass(800);
+            expect(header().tabs[0].badge).toMatchObject({ text: '1' });
+            load(0, 'https://a/', '(1) A');
+            pass(800);
+          }
+          expect(setUnread.mock.calls).toEqual([[[expect.objectContaining({ count: 1 })]]]);
+
+          load(0, 'https://a/', 'A');
+          pass(1999);
+          expect(unread()).toEqual(total(1));
+          pass(1);
+          expect(unread()).toBeNull();
+          expect(header().tabs[0].badge).toBeUndefined();
+        })
+
+        it('goes down to the highest number of a blinking title', () => {
+          const { load, unread } = setupTemp();
+          load(0, 'https://a/', '(3) A');
+          for (let i = 0; i < 4; i++) {
+            load(0, 'https://a/', i % 2 ? '(1) A' : 'New message!');
+            act(() => { jest.advanceTimersByTime(900); });
+          }
+          expect(unread()).toEqual(total(1));
+        })
+
+        it('keeps the number while the page loads again, but not for ever', () => {
+          const { load, unread, webviews } = setupTemp();
+          load(0, 'https://a/', '(1) A');
+          const page = webviews()[0];
+          const pass = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
+          act(() => { page.dispatchEvent(new Event('did-start-loading')); });
+          load(0, 'https://a/', 'A');
+          pass(9000);
+          expect(unread()).toEqual(total(1));
+          act(() => { page.dispatchEvent(new Event('did-stop-loading')); });
+          pass(1999);
+          expect(unread()).toEqual(total(1));
+          pass(1);
+          expect(unread()).toBeNull();
+
+          load(0, 'https://a/', '(1) A');
+          act(() => { page.dispatchEvent(new Event('did-start-loading')); });
+          load(0, 'https://a/', 'A');
+          pass(10000);
+          expect(unread()).toBeNull();
+        })
+
+        it('leaves nothing behind when the widget goes away', () => {
+          const { load, unread, comp } = setupTemp();
+          load(0, 'https://a/', '(1) A');
+          expect(unread()).toEqual(total(1));
+          comp.unmount();
+          expect(unread()).toBeNull();
+        })
       })
     })
     it('should move a tab, keeping the pages and the active tab', () => {

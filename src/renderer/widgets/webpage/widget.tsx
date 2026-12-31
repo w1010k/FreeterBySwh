@@ -4,24 +4,40 @@
  */
 
 import { ContextMenuEvent, ReactComponent, SvgIcon, WidgetReactComponentProps, arrDown14Svg, arrUp14Svg, close14Svg, releaseInertFocus } from '@/widgets/appModules';
-import { createSettingsState, getTabDups, getTabTitleMode, Settings, TabTitleMode, withAddedTab, withMovedTab } from './settings';
+import { createSettingsState, getTabDups, getTabTitleMode, renamedTab, Settings, TabTitleMode, tabTitleModeLabels, tabTitleModes, withAddedTab, withMovedTab, withTabChanged } from './settings';
 import { moveItemInList } from '@/base/list';
 import { maxTempTabs, rememberTempTabs, TempTab, tempTabKey, useTempTabs } from './tempTabs';
 import { useStoredValue } from '@/widgets/storedValue';
 import styles from './widget.module.scss';
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { CSSProperties, FocusEvent, KeyboardEvent, RefObject, useCallback, useEffect, useEffectEvent, useMemo, useReducer, useRef, useState } from 'react';
 import { createActionBarItems } from '@/widgets/webpage/actionBar';
+import { describeSitePermissionQuestion, SitePermissionAnswer, SitePermissionQuestion } from '@common/base/sitePermission';
 import { sanitizeUrl } from '@common/helpers/sanitizeUrl';
 import { createContextMenuFactory } from '@/widgets/webpage/contextMenu';
 import { ContextMenuEvent as ElectronContextMenuEvent } from 'electron';
 import { createPartition } from '@/widgets/webpage/partition';
-import { labelAddTempTab, canGoHome, goHome, reload, setAudioMuted, zoomReset, zoomStepIn, zoomStepOut } from '@/widgets/webpage/actions';
+import {
+  blankUrl, canGoBack, canGoForward, canGoHome, goBack, goForward, goHome, hintNewTab,
+  isTabUrl, isWebUrl, labelAddTempTab, labelCloseTab, labelMakeTabFixed, labelMuteTab, labelNewTab, labelReloadTab, labelRenameTab,
+  labelReopenTab, labelTabTitle, labelUnmuteTab, labelUnreadBadge, newTabUrlOf, reload, setAudioMuted, zoomReset, zoomStepIn, zoomStepOut
+} from '@/widgets/webpage/actions';
+import { usePageUnread, usePublishedUnread } from './unread';
+import { createUnreadBadge, UnreadBadge, UnreadSource } from '@/base/unread';
+import { MenuItems } from '@common/base/menu';
 import { WebpageExposedApi } from '@/widgets/interfaces';
 import { describeBlockedWindow, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
 import { volumeOffSvg, volumeOnSvg } from '@/widgets/webpage/icons';
 import { injectGuestScripts, useGuestPage } from '@/widgets/webpage/guestPage';
 import { createPageCss } from '@/widgets/webpage/pageCss';
+import { useArmedNotice } from '@/widgets/webpage/armedNotice';
+import { PermissionBar } from '@/widgets/webpage/permissionBar';
+import { askingBadge, createSitePermissionMenu, guestIdOf, useWebpagePermissions } from '@/widgets/webpage/sitePermissions';
 import { usePageTranslation } from '@/widgets/webpage/pageTranslation';
+import { clearAiChat, markAiStopping, openAiPanel, openAsk, retryAi, sayToAi, takeAiTabRequests, useAiChat } from '@/widgets/webpage/aiChat';
+import { AiSplit } from '@/widgets/webpage/aiSplit';
+import { AiPanel } from '@/widgets/webpage/aiPanel';
+import { usePastedAddress } from '@/widgets/webpage/pastedAddress';
+import clsx from 'clsx';
 
 interface WebviewProps extends WidgetReactComponentProps<Settings> {
   /**
@@ -61,6 +77,23 @@ interface WebviewProps extends WidgetReactComponentProps<Settings> {
   /** Opens a temporary tab from the tab `openerIdx`. Returns false when no more can be opened. */
   onOpenTempTab: (openerIdx: number, url: string, show: boolean) => boolean;
   canOpenTempTab: boolean;
+  /** Undefined when there is no closed tab to bring back. */
+  onReopenTab?: () => void;
+  /** Turns the unread badge of this page on and off. Given only without a tab bar, whose menu does it otherwise. */
+  onToggleUnread?: () => void;
+  /** Opens this page once more, in a temporary tab. Given only without a tab bar, too. */
+  onOpenAgain?: () => void;
+  hideUnread: boolean;
+  /** Where this page puts what the tab menu can do with it, under `paneId`, while it is ready. */
+  paneActions: RefObject<Map<number, PaneActions>>;
+  paneId: number;
+  /** Not in the settings preview. */
+  aiPanel?: { isOpen: boolean; onToggle: () => void };
+  /** The AI works on the page: the mouse and the keys of the user do not reach it. */
+  isLocked: boolean;
+  /** There is no page yet: the tab around it takes the mouse and the keys. */
+  isEmpty: boolean;
+  startsMuted: boolean;
 }
 
 const tabAddedNoticeMs = 2000;
@@ -79,7 +112,8 @@ function createExposedApi(ref: { current: Electron.WebviewTag | null }, url: str
 }
 
 function Webview({
-  settings, widgetApi, onRequireRestart, onTabInfo, partitionSuffix, onSelectTab, tabIdx, tabUrls, onAddTab, startUrl, onOpenTempTab, canOpenTempTab, env, id
+  settings, widgetApi, onRequireRestart, onTabInfo, partitionSuffix, onSelectTab, tabIdx, tabUrls, onAddTab, startUrl, onOpenTempTab, canOpenTempTab,
+  onReopenTab, onToggleUnread, onOpenAgain, hideUnread, paneActions, paneId, aiPanel, isLocked, isEmpty, startsMuted, env, id
 }: WebviewProps) {
   const {url, sessionScope, sessionPersist, autoReload, injectedCSS, injectedJS, userAgent, customActions, actionBar} = settings;
 
@@ -107,12 +141,21 @@ function Webview({
   const [webviewIsReady, setWebviewIsReady] = useState(false);
   const [autoReloadStopped, setAutoReloadStopped] = useState(false);
   const [pageCss] = useState(createPageCss);
-  const [audioMuted, setAudioMutedState] = useState(false);
+  const [audioMuted, setAudioMutedState] = useState(startsMuted);
   const [findOpen, setFindOpen] = useState(false);
   const [blockedWindow, setBlockedWindow] = useState<WebpageWindowBlockedEventDetail | null>(null);
-  const [armedNotice, setArmedNotice] = useState<WebpageWindowBlockedEventDetail | null>(null);
-  const blockedArmed = blockedWindow !== null && armedNotice === blockedWindow;
   const blockedQuietUntilRef = useRef(0);
+  const [guestId, setGuestId] = useState<number | null>(null);
+  const { question, entries: permissionEntries } = useWebpagePermissions(guestId);
+  const blockedNoticeRef = useRef<HTMLDivElement>(null);
+  const blockedArmed = useArmedNotice(blockedNoticeRef, question ? null : blockedWindow);
+  const { sitePermissions } = widgetApi;
+  const sitePermissionItems = useMemo(() => createSitePermissionMenu(permissionEntries, (site, kind, decision) => {
+    if (guestId !== null) {
+      sitePermissions.change(guestId, site, kind, decision);
+    }
+  }), [permissionEntries, guestId, sitePermissions]);
+  useEffect(() => { onTabInfo?.({ guestId, question, sitePermissionItems }); }, [onTabInfo, guestId, question, sitePermissionItems]);
   const [findQuery, setFindQuery] = useState('');
   const [findResult, setFindResult] = useState<{ active: number; total: number }>({ active: 0, total: 0 });
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -138,6 +181,21 @@ function Webview({
     onTabInfo?.({muted: audioMuted});
   }, [audioMuted, webviewIsReady, onTabInfo])
 
+  useEffect(() => {
+    const actions = paneActions.current;
+    const webviewEl = webviewRef.current;
+    if (!webviewIsReady || !webviewEl) {
+      return undefined;
+    }
+    actions.set(paneId, {
+      toggleMute,
+      reload: () => reload(webviewEl),
+      goBack: () => canGoBack(webviewEl) && goBack(webviewEl),
+      goForward: () => canGoForward(webviewEl) && goForward(webviewEl)
+    });
+    return () => { actions.delete(paneId); };
+  }, [paneActions, paneId, toggleMute, webviewIsReady]);
+
   const openFind = useCallback(() => {
     setFindOpen(true);
     findInputRef.current?.focus();
@@ -147,8 +205,8 @@ function Webview({
     setFindOpen(false);
     setFindQuery('');
     setFindResult({ active: 0, total: 0 });
-    webviewRef.current?.focus();
-  }, []);
+    (isEmpty ? webviewRef.current?.parentElement : webviewRef.current)?.focus();
+  }, [isEmpty]);
   const findNext = useCallback((forward: boolean) => {
     const webviewEl = webviewRef.current;
     if (webviewEl && findQuery !== '') {
@@ -208,11 +266,12 @@ function Webview({
         toggleTranslate,
         actionBar,
         tabUrls,
-        addTab
+        addTab,
+        aiPanel
       )
     ),
     [autoReload, autoReloadStopped, updateActionBar, url, webviewIsReady, widgetApi, audioMuted, toggleMute, openFind, customActions,
-      translated, toggleTranslate, actionBar, tabUrls, addTab]
+      translated, toggleTranslate, actionBar, tabUrls, addTab, aiPanel]
   );
 
   useEffect(() => {
@@ -226,12 +285,17 @@ function Webview({
         setAutoReloadStopped,
         translated,
         toggleTranslate,
-        canOpenTempTab ? linkUrl => { onOpenTempTab(tabIdx, linkUrl, false); } : undefined
+        canOpenTempTab ? linkUrl => { onOpenTempTab(tabIdx, linkUrl, false); } : undefined,
+        onReopenTab,
+        onToggleUnread && { shown: !hideUnread, onToggle: onToggleUnread },
+        sitePermissionItems,
+        onOpenAgain
       )
     )
 
     return undefined;
-  }, [setContextMenuFactory, webviewIsReady, widgetApi, url, autoReload, autoReloadStopped, translated, toggleTranslate, canOpenTempTab, onOpenTempTab, tabIdx])
+  }, [setContextMenuFactory, webviewIsReady, widgetApi, url, autoReload, autoReloadStopped, translated, toggleTranslate, canOpenTempTab, onOpenTempTab, tabIdx,
+    onReopenTab, onToggleUnread, onOpenAgain, hideUnread, sitePermissionItems])
 
   const logPageVisit = useEffectEvent((text: string, detail: string) => {
     widgetApi.logActivity('page_visit', { text, detail });
@@ -264,11 +328,11 @@ function Webview({
     const publishTitle = () => {
       const curUrl = webviewEl.getURL ? webviewEl.getURL() : '';
       const curTitle = webviewEl.getTitle ? webviewEl.getTitle() : '';
-      const parts = [curTitle, curUrl].filter(s => s && s.trim() !== '');
+      const parts = [curTitle, curUrl].filter(s => s && s.trim() !== '' && s !== blankUrl);
       const dynTitle = parts.length > 0 ? parts.join(' — ') : null;
       setDynamicTitle(dynTitle);
       onTabInfo?.({pageTitle: curTitle, dynamicTitle: dynTitle, pageUrl: curUrl});
-      if (curUrl && curUrl !== lastLoggedUrlRef.current) {
+      if (curUrl && curUrl !== blankUrl && curUrl !== lastLoggedUrlRef.current) {
         lastLoggedUrlRef.current = curUrl;
         logPageVisit(curTitle || curUrl, curUrl);
       }
@@ -327,6 +391,7 @@ function Webview({
 
   const handleDomReady = useEffectEvent((webviewEl: Electron.WebviewTag) => {
     setWebviewIsReady(true);
+    setGuestId(guestIdOf(webviewEl));
     refreshActions();
     pageCss.pageReady(webviewEl, injectedCSS);
     if (injectedJS) {
@@ -384,13 +449,11 @@ function Webview({
     onTextChange: () => translation.textChanged(),
   });
 
-  useEffect(() => {
-    if (!blockedWindow) {
-      return undefined;
+  const answerQuestion = (answer: SitePermissionAnswer) => {
+    if (guestId !== null && question) {
+      sitePermissions.answer(guestId, question.id, answer);
     }
-    const timer = setTimeout(() => setArmedNotice(blockedWindow), 500);
-    return () => clearTimeout(timer);
-  }, [blockedWindow]);
+  };
   const closeBlockedNotice = useCallback(() => {
     blockedQuietUntilRef.current = Date.now() + 3000;
     setBlockedWindow(null);
@@ -444,6 +507,7 @@ function Webview({
       partition={partition}
       className={styles['webview']}
       tabIndex={0}
+      {...{ inert: isLocked || isEmpty ? true : undefined }}
       src={sanitUrl !== '' ? sanitUrl : undefined}
       // eslint-disable-next-line react/no-unknown-property
       useragent={sanitUA !== '' ? sanitUA : undefined}
@@ -481,7 +545,8 @@ function Webview({
         <SvgIcon svg={close14Svg} className={styles['find-btn-icon']}/>
       </button>
     </div>}
-    {blockedNotice && <div className={styles['window-blocked']} role="status" title={blockedWindow?.url}>
+    {question && <PermissionBar question={question} onAnswer={answerQuestion}/>}
+    {!question && blockedNotice && <div ref={blockedNoticeRef} className={styles['window-blocked']} role="status" title={blockedWindow?.url}>
       <span className={styles['window-blocked-text']}>{blockedNotice.text}</span>
       {blockedNotice.action && <button className={styles['window-blocked-open']} disabled={!blockedArmed} onClick={() => {
         if (blockedNotice.action) {
@@ -519,7 +584,10 @@ function Webview({
 
 const noopApiFn = () => undefined;
 
+const aiWorkingBadge: UnreadBadge = { text: 'AI', label: 'The AI works in this tab', urgent: false };
+
 interface TabInfo {
+  guestId: number | null;
   pageUrl: string;
   pageTitle: string;
   dynamicTitle: string | null;
@@ -527,15 +595,29 @@ interface TabInfo {
   loading: boolean;
   audible: boolean;
   muted: boolean;
+  /** The permission the page waits for. */
+  question: SitePermissionQuestion | null;
+  sitePermissionItems: MenuItems;
 }
 
-interface TabEntry { url: string; name: string; titleMode: TabTitleMode; dup?: number }
+interface PaneActions {
+  reload: () => void;
+  toggleMute: () => void;
+  goBack: () => void;
+  goForward: () => void;
+}
+
+interface TabEntry { url: string; name: string; titleMode: TabTitleMode; dup?: number; hideUnread: boolean }
 
 const activeTabDataKey = 'activeTab';
+const drawnButUnseen: CSSProperties = { visibility: 'visible', opacity: 0.001, pointerEvents: 'none', zIndex: -1 };
 
 function tabLabel(entry: TabEntry, info: Partial<TabInfo> | undefined): string {
   if (entry.titleMode !== 'page' && entry.name !== '') {
     return entry.name;
+  }
+  if ((info?.pageUrl || entry.url) === blankUrl) {
+    return labelNewTab;
   }
   if (info?.pageTitle && info.pageTitle.trim() !== '') {
     return info.pageTitle;
@@ -567,6 +649,10 @@ function updatePanes(prev: Panes, tabKeys: readonly string[]): Panes {
   };
 }
 
+function originOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).origin : '';
+}
+
 const dupSuffix = (dup: number) => (dup === 0 ? '' : `:dup${dup}`);
 
 /** A tab of the header: a fixed one from the settings, or a temporary one after them. */
@@ -582,13 +668,18 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   const {settings, widgetApi, id: widgetId} = props;
   const isPreview = !!props.env.isPreview;
   const entries = useMemo(
-    () => [{url: settings.url, name: settings.urlName, titleMode: settings.urlTitleMode, dup: settings.urlDup}, ...settings.tabs]
-      .map((t): TabEntry => ({url: t.url.trim(), name: t.name.trim(), titleMode: getTabTitleMode(t), dup: t.dup}))
+    () => [
+      {url: settings.url, name: settings.urlName, titleMode: settings.urlTitleMode, dup: settings.urlDup, hideUnread: settings.urlHideUnread},
+      ...settings.tabs
+    ]
+      .map((t): TabEntry => ({url: t.url.trim(), name: t.name.trim(), titleMode: getTabTitleMode(t), dup: t.dup, hideUnread: !!t.hideUnread}))
       .filter(e => e.url !== ''),
-    [settings.url, settings.urlName, settings.urlTitleMode, settings.urlDup, settings.tabs]
+    [settings.url, settings.urlName, settings.urlTitleMode, settings.urlDup, settings.urlHideUnread, settings.tabs]
   );
   const fixedCount = entries.length;
-  const { state: tempTabs, open: openTemp, close: closeTemp, select: selectTemp } = useTempTabs(widgetId, isPreview);
+  const {
+    state: tempTabs, open: openTemp, replace: replaceTemp, close: closeTemp, reopen: reopenTemp, select: selectTemp, setHideUnread: setTempHideUnread
+  } = useTempTabs(widgetId, isPreview);
   const [madeFixed, setMadeFixed] = useState<Record<string, TempTab>>({});
   const tabs = useMemo((): Tab[] => {
     const dups = getTabDups(entries);
@@ -600,7 +691,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
         : { entry, key: entry.url + dupSuffix(dup), startUrl: entry.url, dup, temp: null };
     });
     return fixed.length === 0 ? [] : [...fixed, ...tempTabs.list.map((temp): Tab => ({
-      entry: { url: temp.url, name: '', titleMode: 'page' }, key: tempTabKey(temp), startUrl: temp.pageUrl ?? temp.url, dup: temp.dup, temp
+      entry: { url: temp.url, name: '', titleMode: 'page', hideUnread: !!temp.hideUnread }, key: tempTabKey(temp), startUrl: temp.pageUrl ?? temp.url, dup: temp.dup, temp
     }))];
   }, [entries, madeFixed, tempTabs.list]);
   const multiTab = tabs.length > 1;
@@ -633,8 +724,9 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   const activeTempIdx = tabs.findIndex(({ temp }) => temp !== null && temp.id === tempTabs.activeId);
   const active = activeTempIdx === -1 ? activeFixed : activeTempIdx;
   const activeKey = tabKeys[active];
-  useEffect(() => releaseInertFocus(), [activeKey]);
   const [tabInfos, setTabInfos] = useState<Record<number, Partial<TabInfo>>>({});
+  const chat = useAiChat(widgetId);
+  const isAiShown = chat.workingGuests.includes(tabInfos[paneIds[active]]?.guestId ?? -1);
 
   const tabApis = useMemo(() => {
     const createApi = (isShown: boolean, isExposed: boolean) => ({
@@ -656,7 +748,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     [panes]
   );
 
-  const {setDynamicTitle, setHeaderTabs, updateSettings} = widgetApi;
+  const {setDynamicTitle, setHeaderTabs, setUnread, updateSettings} = widgetApi;
   const dynamicTitle = tabInfos[paneIds[active]]?.dynamicTitle ?? null;
   useEffect(() => {
     setDynamicTitle(dynamicTitle);
@@ -665,13 +757,13 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
 
   const pageUrlOf = useCallback((idx: number) => {
     const pageUrl = tabInfos[paneIds[idx]]?.pageUrl ?? '';
-    return /^https?:/i.test(pageUrl) ? pageUrl : tabs[idx].startUrl;
+    return isWebUrl(pageUrl) ? pageUrl : tabs[idx].startUrl;
   }, [tabInfos, paneIds, tabs]);
   useEffect(() => {
     if (!isPreview) {
       rememberTempTabs(widgetId, {
         ...tempTabs,
-        list: tabs.flatMap(({ temp }, i) => (temp ? [{ ...temp, pageUrl: pageUrlOf(i) }] : []))
+        list: tabs.flatMap(({ temp }, i) => (temp ? [{ ...temp, pageUrl: pageUrlOf(i), muted: undefined }] : []))
       });
     }
   }, [isPreview, widgetId, tempTabs, tabs, pageUrlOf]);
@@ -682,67 +774,253 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     }
     selectTemp(tabs[idx]?.temp?.id ?? null);
   }, [fixedCount, selectFixed, selectTemp, tabs]);
+  const hidesUnread = useCallback((url: string, dup: number) => (
+    url !== blankUrl && tabs.some((tab, i) => tab.entry.hideUnread && tab.dup === dup && originOf(pageUrlOf(i)) === originOf(url))
+  ), [tabs, pageUrlOf]);
   const openTempTab = useCallback((openerIdx: number, url: string, show: boolean) => {
     const { dup, key } = tabs[openerIdx];
-    return openTemp({ url, dup, openerKey: key }, show);
-  }, [openTemp, tabs]);
+    return openTemp({ url, dup, openerKey: key, hideUnread: hidesUnread(url, dup) }, show);
+  }, [openTemp, tabs, hidesUnread]);
+
+  const shownPane = useRef<HTMLDivElement>(null);
+  const focusedEmptyKey = useRef<string | null>(null);
+  const isEmptyTab = useCallback((idx: number) => !!tabs[idx]?.temp && pageUrlOf(idx) === blankUrl, [tabs, pageUrlOf]);
+  const isEmptyShown = isEmptyTab(active);
+  const takesPaste = isEmptyShown && !isAiShown;
+  const [focusAsked, askFocus] = useReducer((count: number) => count + 1, 0);
+  const focusShownTab = useEffectEvent(() => {
+    const pageEl = shownPane.current?.querySelector<HTMLElement>('webview');
+    (isEmptyShown ? shownPane.current : pageEl)?.focus();
+  });
+  useEffect(() => {
+    if (focusAsked > 0) {
+      focusShownTab();
+    }
+  }, [focusAsked]);
+  useEffect(() => {
+    const focusedEl = document.activeElement;
+    releaseInertFocus();
+    const isPageFocused = focusedEl?.tagName === 'WEBVIEW' && shownPane.current?.contains(focusedEl);
+    const isFocusLost = focusedEl === document.body || focusedEl === shownPane.current;
+    if (takesPaste ? isPageFocused : focusedEmptyKey.current === activeKey && isFocusLost && !isAiShown) {
+      focusShownTab();
+    }
+    if (!takesPaste) {
+      focusedEmptyKey.current = null;
+    }
+  }, [activeKey, isAiShown, takesPaste]);
+  usePastedAddress(shownPane, takesPaste, url => {
+    const { temp, dup } = tabs[active];
+    if (temp) {
+      const isUnreadOff = temp.hideUnread && temp.aiRequest === undefined;
+      const { muted } = tabInfos[paneIds[active]] ?? {};
+      replaceTemp(temp.id, { url, dup, openerKey: temp.openerKey, hideUnread: isUnreadOff || hidesUnread(url, dup), muted });
+      askFocus();
+    }
+  });
+  const selectTabByUser = useCallback((idx: number) => {
+    selectTab(idx);
+    if (isEmptyTab(idx)) {
+      askFocus();
+    }
+  }, [selectTab, isEmptyTab]);
+  const { ai } = widgetApi;
+  const aiAsk = openAsk(chat);
+  const { isOpen: isAiOpen } = chat;
+  const takesAiFocus = useRef(false);
+  const aiPanel = useMemo(() => (isPreview ? undefined : {
+    isOpen: isAiOpen,
+    onToggle: () => {
+      takesAiFocus.current = !isAiOpen;
+      openAiPanel(widgetId, !isAiOpen);
+    }
+  }), [isPreview, widgetId, isAiOpen]);
   const canOpenTempTab = !isPreview && tempTabs.list.length < maxTempTabs;
-  const closeTab = useCallback((idx: number) => {
+  const { getNewTabUrl } = widgetApi;
+  const newTabHint = hintNewTab(widgetApi.process.getProcessInfo().isMac);
+  const addNewTab = useCallback(() => {
+    const url = newTabUrlOf(getNewTabUrl());
+    if (openTempTab(active, url, true) && url === blankUrl) {
+      askFocus();
+    }
+  }, [openTempTab, active, getNewTabUrl]);
+  const openAgain = useCallback((idx: number) => { openTempTab(idx, pageUrlOf(idx), true); }, [openTempTab, pageUrlOf]);
+  const openOnlyTabAgain = useCallback(() => openAgain(0), [openAgain]);
+  const closeTab = useCallback((idx: number, select = selectTabByUser) => {
     const { temp } = tabs[idx];
     if (temp) {
-      closeTemp(temp.id);
+      const pageUrl = pageUrlOf(idx);
+      closeTemp(temp.id, pageUrl === blankUrl ? undefined : pageUrl);
       if (idx === active) {
         const openerIdx = tabKeys.indexOf(temp.openerKey);
-        selectTab(openerIdx === -1 ? idx - 1 : openerIdx);
+        select(openerIdx === -1 ? idx - 1 : openerIdx);
       }
     }
-  }, [tabs, tabKeys, active, closeTemp, selectTab]);
+  }, [tabs, tabKeys, active, closeTemp, selectTabByUser, pageUrlOf]);
 
-  const addTab = useCallback((url: string) => {
-    const { temp, dup } = tabs[active];
-    updateSettings(prev => ({ ...withAddedTab(createSettingsState(prev), url, dup) }));
+  const guestIdOf = (idx: number) => tabInfos[paneIds[idx]]?.guestId ?? null;
+  const tabOfGuest = (guestId: number) => paneIds.findIndex(id => tabInfos[id]?.guestId === guestId);
+  const isAiWorkingIn = (idx: number) => {
+    const guestId = guestIdOf(idx);
+    return guestId !== null && chat.workingGuests.includes(guestId);
+  };
+  const serveAi = useEffectEvent(() => {
+    const { tabRequests, tabsToClose } = takeAiTabRequests(widgetId);
+    tabsToClose.map(tabOfGuest).filter(idx => idx !== -1).forEach(idx => closeTab(idx, selectTab));
+    for (const { requestId, openerId } of tabRequests) {
+      const openerIdx = tabOfGuest(openerId);
+      const { dup, key } = tabs[openerIdx === -1 ? active : openerIdx];
+      if (!openTemp({ url: blankUrl, dup, openerKey: key, hideUnread: true, aiRequest: requestId }, false)) {
+        ai.tabOpened(requestId, null);
+      }
+    }
+  });
+  const aiWants = chat.tabRequests.length + chat.tabsToClose.length > 0;
+  useEffect(() => {
+    if (aiWants && !isPreview) {
+      serveAi();
+    }
+  }, [aiWants, isPreview]);
+  const answeredAiRequests = useRef(new Set<number>());
+  useEffect(() => {
+    tabs.forEach(({ temp }, i) => {
+      const guestId = tabInfos[paneIds[i]]?.guestId ?? null;
+      if (temp?.aiRequest !== undefined && guestId !== null && !answeredAiRequests.current.has(temp.aiRequest)) {
+        answeredAiRequests.current.add(temp.aiRequest);
+        ai.tabOpened(temp.aiRequest, guestId);
+      }
+    });
+  }, [ai, tabs, tabInfos, paneIds]);
+
+  const fixPage = useCallback((idx: number, url: string) => {
+    const { temp, dup, entry } = tabs[idx];
+    updateSettings(prev => ({ ...withAddedTab(createSettingsState(prev), url, dup, entry.hideUnread) }));
     if (temp) {
       setMadeFixed(prev => ({ ...prev, [url]: temp }));
       closeTemp(temp.id);
+    }
+    if (temp && idx === active) {
       selectTemp(null);
       selectFixed(fixedCount);
     } else {
       selectFixed(activeFixed);
     }
   }, [updateSettings, tabs, active, activeFixed, fixedCount, selectFixed, closeTemp, selectTemp]);
+  const addTab = useCallback((url: string) => fixPage(active, url), [fixPage, active]);
   const moveTab = useCallback((from: number, to: number) => {
     updateSettings(prev => ({ ...withMovedTab(createSettingsState(prev), from, to) }));
     selectFixed(moveItemInList([...Array(fixedCount).keys()], from, to).indexOf(activeFixed));
   }, [updateSettings, selectFixed, fixedCount, activeFixed]);
 
+  const paneActions = useRef(new Map<number, PaneActions>());
+  const [renaming, setRenaming] = useState<{ key: string; titleMode: 'custom' | 'icon' } | null>(null);
+  const changeTab = useCallback((idx: number, change: Parameters<typeof withTabChanged>[2]) => {
+    updateSettings(prev => ({ ...withTabChanged(createSettingsState(prev), idx, change) }));
+  }, [updateSettings]);
+  const pageUnread = usePageUnread(paneIds.map(id => ({ id, title: tabInfos[id]?.pageTitle ?? '', loading: tabInfos[id]?.loading === true })));
+  const unreadSourceOf = useCallback(
+    (idx: number) => [dupSuffix(tabs[idx].dup), originOf(pageUrlOf(idx)), pageUnread[paneIds[idx]]?.account ?? ''].join(' '),
+    [tabs, pageUrlOf, pageUnread, paneIds]
+  );
+  const toggleUnread = useCallback((idx: number) => {
+    const hideUnread = !tabs[idx].entry.hideUnread;
+    const same = tabs.map((_tab, i) => i).filter(i => unreadSourceOf(i) === unreadSourceOf(idx));
+    setTempHideUnread(same.flatMap(i => tabs[i].temp?.id ?? []), hideUnread);
+    const change = { hideUnread: hideUnread || undefined };
+    updateSettings(prev => ({
+      ...same.filter(i => i < fixedCount).reduce((newSettings, i) => withTabChanged(newSettings, i, change), createSettingsState(prev))
+    }));
+  }, [tabs, fixedCount, unreadSourceOf, updateSettings, setTempHideUnread]);
+  const toggleOnlyTabUnread = useCallback(() => toggleUnread(0), [toggleUnread]);
+  const partition = createPartition(settings.sessionPersist, settings.sessionScope, props.env, widgetId);
+  usePublishedUnread(tabs.flatMap(({ entry }, i): UnreadSource[] => {
+    const unread = entry.hideUnread ? undefined : pageUnread[paneIds[i]];
+    return unread ? [{ source: partition + unreadSourceOf(i), count: unread.count, more: unread.more, forYou: unread.forYou }] : [];
+  }), setUnread);
+
+  const canReopenTab = tempTabs.closed.length > 0 && canOpenTempTab;
+  const menuOf = useCallback((idx: number): MenuItems => {
+    const { entry, key, temp, startUrl } = tabs[idx];
+    const info = tabInfos[paneIds[idx]];
+    const pageUrl = info?.pageUrl || startUrl;
+    const actions = paneActions.current.get(paneIds[idx]);
+    return [
+      { label: labelReloadTab, enabled: !!actions, doAction: async () => actions?.reload() },
+      { label: info?.muted ? labelUnmuteTab : labelMuteTab, enabled: !!actions, doAction: async () => actions?.toggleMute() },
+      { type: 'checkbox', label: labelUnreadBadge, checked: !entry.hideUnread, doAction: async () => toggleUnread(idx) },
+      ...(info?.sitePermissionItems ?? []),
+      { type: 'separator' },
+      { label: labelAddTempTab, enabled: canOpenTempTab && pageUrlOf(idx) !== blankUrl, doAction: async () => openAgain(idx) },
+      ...(temp
+        ? [
+          { label: labelMakeTabFixed, enabled: isWebUrl(pageUrl) && !isTabUrl(tabUrls, pageUrl), doAction: async () => fixPage(idx, pageUrl) },
+          { label: labelCloseTab, doAction: async () => closeTab(idx) }
+        ]
+        : [
+          { label: labelRenameTab, doAction: async () => setRenaming({ key, titleMode: entry.titleMode === 'icon' ? 'icon' : 'custom' }) },
+          { label: labelTabTitle, submenu: tabTitleModes.map(titleMode => ({
+            type: 'radio' as const,
+            label: tabTitleModeLabels[titleMode],
+            checked: entry.titleMode === titleMode,
+            doAction: async () => (titleMode === 'custom' && entry.name === '' ? setRenaming({ key, titleMode }) : changeTab(idx, { titleMode }))
+          })) }
+        ]),
+      { type: 'separator' },
+      { label: labelReopenTab, enabled: canReopenTab, doAction: async () => reopenTemp() }
+    ];
+  }, [tabs, tabInfos, paneIds, tabUrls, fixPage, closeTab, changeTab, toggleUnread, canReopenTab, reopenTemp, canOpenTempTab, pageUrlOf, openAgain]);
+
   useEffect(() => {
     if (!multiTab) {
-      setHeaderTabs(null);
-      return undefined;
+      setHeaderTabs(canOpenTempTab && fixedCount > 0
+        ? { tabs: [], active: 0, onSelect: noopApiFn, onAdd: addNewTab, addTitle: labelNewTab, addHint: newTabHint }
+        : null);
+      return () => setHeaderTabs(null);
     }
     setHeaderTabs({
-      tabs: tabs.map(({ entry, temp }, i) => {
+      tabs: tabs.map(({ entry, key, temp }, i) => {
         const info = tabInfos[paneIds[i]];
+        const hidesTitle = entry.titleMode === 'icon' || (entry.titleMode === 'custom' && entry.name !== '');
+        const unread = hidesTitle && !entry.hideUnread ? pageUnread[paneIds[i]] : undefined;
+        const question = i === active ? null : info?.question;
+        const isAiHere = chat.workingGuests.includes(info?.guestId ?? -1);
+        const aiBadge = !isAiHere ? undefined : aiAsk ? askingBadge : aiWorkingBadge;
+        const label = tabLabel(entry, info);
+        const pageUrl = temp ? pageUrlOf(i) : entry.url;
+        const tabUrl = pageUrl === blankUrl ? label : pageUrl;
         return {
-          label: tabLabel(entry, info),
-          title: temp ? pageUrlOf(i) : entry.url,
+          label,
+          title: question ? `${tabUrl}\n${describeSitePermissionQuestion(question)}` : tabUrl,
           icon: info?.favicon ?? undefined,
           iconOnly: entry.titleMode === 'icon',
           loading: info?.loading === true,
           audioIcon: info?.muted ? volumeOffSvg : (info?.audible ? volumeOnSvg : undefined),
+          badge: question ? askingBadge : aiBadge ?? (unread && createUnreadBadge(unread)),
+          rename: key === renaming?.key ? {
+            value: entry.name,
+            onDone: name => {
+              setRenaming(null);
+              if (name !== null) {
+                changeTab(i, renamedTab(name, renaming.titleMode, entry.titleMode));
+              }
+            }
+          } : undefined,
           closable: temp !== null,
           movable: temp === null
         };
       }),
       active,
-      onSelect: selectTab,
+      onSelect: selectTabByUser,
+      menuOf,
       onMove: moveTab,
-      onClose: closeTab,
-      onAdd: canOpenTempTab ? () => { openTempTab(active, pageUrlOf(active), true); } : undefined,
-      addTitle: labelAddTempTab
+      onClose: idx => closeTab(idx),
+      onAdd: canOpenTempTab ? addNewTab : undefined,
+      addTitle: labelNewTab,
+      addHint: newTabHint
     });
     return () => setHeaderTabs(null);
-  }, [multiTab, setHeaderTabs, tabs, paneIds, tabInfos, active, selectTab, moveTab, closeTab, canOpenTempTab, openTempTab, pageUrlOf]);
+  }, [multiTab, setHeaderTabs, tabs, fixedCount, paneIds, tabInfos, active, selectTabByUser, moveTab, closeTab, canOpenTempTab, addNewTab, newTabHint,
+    pageUrlOf, menuOf, renaming, changeTab, pageUnread, chat.workingGuests, aiAsk]);
 
   useEffect(()=> {
     if(entries.length === 0) {
@@ -759,18 +1037,80 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     </div>
   }
 
-  return <div className={styles['tabs-panes']}>
+  const paneStyle = (idx: number) => {
+    if (idx === active) {
+      return undefined;
+    }
+    return isAiWorkingIn(idx) ? drawnButUnseen : { visibility: 'hidden' as const };
+  };
+  const isAiHere = isAiWorkingIn(active);
+  const emptyPaneProps = {
+    role: 'group',
+    'aria-label': labelNewTab,
+    tabIndex: 0,
+    onFocus: (e: FocusEvent<HTMLDivElement>) => { focusedEmptyKey.current = e.target === e.currentTarget ? activeKey : null; },
+    onBlur: () => { focusedEmptyKey.current = null; },
+    onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+      if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.shiftKey) {
+        return;
+      }
+      const move = ({ ArrowLeft: 'goBack', ArrowRight: 'goForward' } as const)[e.key];
+      if (move && e.altKey) {
+        paneActions.current.get(paneIds[active])?.[move]();
+      } else if (e.key === 'Delete' && !e.altKey) {
+        closeTab(active);
+      }
+    }
+  };
+  const stopAi = () => {
+    markAiStopping(widgetId);
+    ai.stop();
+  };
+
+  return <AiSplit
+    widgetApi={widgetApi}
+    isPreview={isPreview}
+    panel={!isPreview && chat.isOpen && <AiPanel
+      chat={chat}
+      takeFocus={() => {
+        const takes = takesAiFocus.current;
+        takesAiFocus.current = false;
+        return takes;
+      }}
+      onSend={text => {
+        sayToAi(widgetId, text, ai.close);
+        ai.send(text, guestIdOf(active));
+      }}
+      onStop={stopAi}
+      onAnswer={(askId, isAllowed) => { ai.answer(askId, isAllowed); }}
+      onNewChat={() => {
+        ai.close();
+        clearAiChat(widgetId);
+      }}
+      onClose={() => openAiPanel(widgetId, false)}
+      onRetry={() => {
+        const text = retryAi(widgetId);
+        if (text !== null) {
+          ai.send(text, guestIdOf(active));
+        }
+      }}
+      onReload={ai.reload}
+      onOpenGuide={url => { widgetApi.shell.openExternalUrl(url); }}
+    />}
+  >
       {panes.list.map(({ id, tabKey }) => ({ id, i: tabKeys.indexOf(tabKey) })).map(({ id, i }) => (
         <div
           key={`${requireRestart}:${id}`}
-          className={styles['tab-pane']}
-          style={i === active ? undefined : {visibility: 'hidden'}}
+          className={clsx(styles['tab-pane'], pageUrlOf(i) === blankUrl && styles['tab-pane-blank'])}
+          style={paneStyle(i)}
           aria-hidden={i !== active}
           {...{ inert: i !== active ? true : undefined }}
+          ref={i === active ? shownPane : undefined}
+          {...(i === active && takesPaste && emptyPaneProps)}
         >
           <Webview
             {...props}
-            settings={{...settings, url: tabs[i].entry.url}}
+            settings={{...settings, url: tabs[i].entry.url, ...((isAiWorkingIn(i) || tabs[i].temp?.aiRequest !== undefined) && {autoReload: 0})}}
             startUrl={tabs[i].startUrl}
             widgetApi={apiOfTab(i)}
             onRequireRestart={doRestart}
@@ -782,10 +1122,26 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
             onAddTab={addTab}
             onOpenTempTab={openTempTab}
             canOpenTempTab={canOpenTempTab}
+            onReopenTab={canReopenTab ? reopenTemp : undefined}
+            onToggleUnread={multiTab ? undefined : toggleOnlyTabUnread}
+            onOpenAgain={multiTab || !canOpenTempTab ? undefined : openOnlyTabAgain}
+            hideUnread={tabs[i].entry.hideUnread}
+            paneActions={paneActions}
+            paneId={id}
+            aiPanel={aiPanel}
+            isLocked={i === active && isAiHere}
+            isEmpty={i === active && takesPaste}
+            startsMuted={!!tabs[i].temp?.muted && tabInfos[id]?.muted !== false}
           ></Webview>
         </div>
       ))}
-    </div>
+      {isAiHere && <div className={styles['ai-working']}>
+        <div className={styles['ai-working-bar']} role="status">
+          <span>The AI is working in this tab</span>
+          <button type="button" disabled={chat.isStopping} onClick={stopAi}>{chat.isStopping ? 'Stopping…' : 'Stop and take over'}</button>
+        </div>
+      </div>}
+  </AiSplit>
 }
 
 export const widgetComp: ReactComponent<WidgetReactComponentProps<Settings>> = {

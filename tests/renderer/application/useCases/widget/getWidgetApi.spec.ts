@@ -9,6 +9,8 @@ import { DataStorageRenderer } from '@/application/interfaces/dataStorage';
 import { ProcessProvider } from '@/application/interfaces/processProvider';
 import { TerminalProvider } from '@/application/interfaces/terminalProvider';
 import { SystemStatsProvider } from '@/application/interfaces/systemStatsProvider';
+import { SitePermissionProvider } from '@/application/interfaces/sitePermissionProvider';
+import { WebpageAiProvider } from '@/application/interfaces/webpageAiProvider';
 import { TranslateProvider } from '@/application/interfaces/translateProvider';
 import { PtyProvider } from '@/application/interfaces/ptyProvider';
 import { createGetWidgetApiUseCase } from '@/application/useCases/widget/getWidgetApi';
@@ -42,6 +44,7 @@ function target(overrides?: Partial<WidgetApiTarget>): WidgetApiTarget {
       setContextMenuFactory: jest.fn(),
       exposeApi: jest.fn(),
       setDynamicTitle: jest.fn(),
+      setUnread: jest.fn(),
       logActivity: jest.fn(),
     },
     ...overrides
@@ -106,6 +109,13 @@ async function setup(deletingSharedDataKeys = new Set<string>()) {
     getStats: jest.fn()
   }
 
+  const sitePermissionProvider: jest.MockedObject<SitePermissionProvider> = {
+    answer: jest.fn(),
+    change: jest.fn()
+  }
+  const webpageAiProvider: jest.MockedObject<WebpageAiProvider> = {
+    send: jest.fn(), stop: jest.fn(), answer: jest.fn(), tabOpened: jest.fn(), reload: jest.fn(), close: jest.fn()
+  }
   const translateProvider: jest.MockedObject<TranslateProvider> = {
     translateTexts: jest.fn()
   }
@@ -136,6 +146,8 @@ async function setup(deletingSharedDataKeys = new Set<string>()) {
     terminalProvider,
     systemStatsProvider,
     translateProvider,
+    sitePermissionProvider,
+    webpageAiProvider,
     ptyProvider,
     getWidgetsInCurrentWorkflowUseCase,
     switchProjectUseCase,
@@ -173,10 +185,12 @@ describe('getWidgetApiUseCase()', () => {
       setContextMenuFactory: expect.any(Function),
       exposeApi: expect.any(Function),
       setDynamicTitle: expect.any(Function),
+      setUnread: expect.any(Function),
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
       updateSettings: expect.any(Function),
+      getNewTabUrl: expect.any(Function),
     }],
     [['clipboard'], {
       updateActionBar: expect.any(Function),
@@ -184,10 +198,12 @@ describe('getWidgetApiUseCase()', () => {
       setContextMenuFactory: expect.any(Function),
       exposeApi: expect.any(Function),
       setDynamicTitle: expect.any(Function),
+      setUnread: expect.any(Function),
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
       updateSettings: expect.any(Function),
+      getNewTabUrl: expect.any(Function),
       clipboard: expect.any(Object)
     }],
     [['dataStorage', 'shell'], {
@@ -196,10 +212,12 @@ describe('getWidgetApiUseCase()', () => {
       setContextMenuFactory: expect.any(Function),
       exposeApi: expect.any(Function),
       setDynamicTitle: expect.any(Function),
+      setUnread: expect.any(Function),
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
       updateSettings: expect.any(Function),
+      getNewTabUrl: expect.any(Function),
       dataStorage: expect.any(Object),
       shell: expect.any(Object)
     }],
@@ -209,10 +227,12 @@ describe('getWidgetApiUseCase()', () => {
       setContextMenuFactory: expect.any(Function),
       exposeApi: expect.any(Function),
       setDynamicTitle: expect.any(Function),
+      setUnread: expect.any(Function),
       logActivity: expect.any(Function),
       confirm: expect.any(Function),
       revealWidget: expect.any(Function),
       updateSettings: expect.any(Function),
+      getNewTabUrl: expect.any(Function),
       icon: expect.any(Object)
     }],
   ])('should correctly add common properties and required modules to WidgetApi, when requiredModules = %j', async (requiredModules, expectWidgetApi) => {
@@ -234,6 +254,7 @@ describe('getWidgetApiUseCase()', () => {
     const setContextMenuFactoryHandler = jest.fn();
     const exposeApiHandler = jest.fn();
     const setDynamicTitleHandler = jest.fn();
+    const setUnreadHandler = jest.fn();
     const setHeaderTabsHandler = jest.fn();
     const logActivityHandler = jest.fn();
 
@@ -245,6 +266,7 @@ describe('getWidgetApiUseCase()', () => {
         setContextMenuFactory: setContextMenuFactoryHandler,
         exposeApi: exposeApiHandler,
         setDynamicTitle: setDynamicTitleHandler,
+        setUnread: setUnreadHandler,
         logActivity: logActivityHandler,
       }
     }), []);
@@ -265,6 +287,10 @@ describe('getWidgetApiUseCase()', () => {
     expect(setDynamicTitleHandler).toHaveBeenCalledTimes(1);
     expect(setDynamicTitleHandler).toHaveBeenCalledWith(testVal);
 
+    widgetApi.setUnread([]);
+    expect(setUnreadHandler).toHaveBeenCalledTimes(1);
+    expect(setUnreadHandler).toHaveBeenCalledWith([]);
+
     widgetApi.setHeaderTabs(null);
     expect(setHeaderTabsHandler).toHaveBeenCalledTimes(1);
     expect(setHeaderTabsHandler).toHaveBeenCalledWith(null);
@@ -283,6 +309,7 @@ describe('getWidgetApiUseCase()', () => {
     const setContextMenuFactoryHandler = jest.fn();
     const exposeApiHandler = jest.fn();
     const setDynamicTitleHandler = jest.fn();
+    const setUnreadHandler = jest.fn();
     const setHeaderTabsHandler = jest.fn();
     const logActivityHandler = jest.fn();
 
@@ -294,6 +321,7 @@ describe('getWidgetApiUseCase()', () => {
         setContextMenuFactory: setContextMenuFactoryHandler,
         exposeApi: exposeApiHandler,
         setDynamicTitle: setDynamicTitleHandler,
+        setUnread: setUnreadHandler,
         logActivity: logActivityHandler,
       }
     }), []);
@@ -309,6 +337,9 @@ describe('getWidgetApiUseCase()', () => {
 
     widgetApi.setDynamicTitle(testVal);
     expect(setDynamicTitleHandler).not.toHaveBeenCalled();
+
+    widgetApi.setUnread([]);
+    expect(setUnreadHandler).not.toHaveBeenCalled();
 
     widgetApi.setHeaderTabs(null);
     expect(setHeaderTabsHandler).not.toHaveBeenCalled();

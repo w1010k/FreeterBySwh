@@ -8,6 +8,7 @@ import { ShowWidgetContextMenuUseCase } from '@/application/useCases/widget/show
 import { entityStateActions } from '@/base/state/actions';
 import { Widget, WidgetContextMenuFactory, WidgetEnv, WidgetMenuItem, getWidgetDisplayName } from '@/base/widget';
 import { ActionBarItem, ActionBarItems } from '@/base/actionBar';
+import { contextMenuForTextInput } from '@/base/contextMenu';
 import { WidgetHeaderTabs } from '@/base/widgetApi';
 import { widgetDataScope } from '@/base/widgetDataLocation';
 import { UseAppState } from '@/ui/hooks/appState';
@@ -24,6 +25,7 @@ import { ShowContextMenuUseCase } from '@/application/useCases/contextMenu/showC
 import { createSharedState, sharedStateEquals } from '@/base/state/shared';
 import { SetExposedApiUseCase } from '@/application/useCases/widget/setExposedApi';
 import { SetWidgetDynamicTitleUseCase } from '@/application/useCases/widget/setWidgetDynamicTitle';
+import { SetWidgetUnreadUseCase } from '@/application/useCases/widget/setWidgetUnread';
 import { LogTelemetryActivityUseCase } from '@/application/useCases/telemetry/logTelemetryActivity';
 
 type Deps = {
@@ -37,6 +39,7 @@ type Deps = {
   copyWidgetUseCase: CopyWidgetUseCase;
   setExposedApiUseCase: SetExposedApiUseCase;
   setWidgetDynamicTitleUseCase: SetWidgetDynamicTitleUseCase;
+  setWidgetUnreadUseCase: SetWidgetUnreadUseCase;
   logTelemetryActivityUseCase: LogTelemetryActivityUseCase;
 }
 
@@ -69,6 +72,7 @@ export function createWidgetViewModelHook({
   copyWidgetUseCase,
   setExposedApiUseCase,
   setWidgetDynamicTitleUseCase,
+  setWidgetUnreadUseCase,
   logTelemetryActivityUseCase,
 }: Deps) {
   const createLayoutMenuItems = (id: EntityId, env: WidgetEnv): WidgetMenuItem[] => {
@@ -220,6 +224,7 @@ export function createWidgetViewModelHook({
         setContextMenuFactory: (factory: WidgetContextMenuFactory | undefined) => setContextMenuFactoryViewMode(() => factory),
         exposeApi: api => setExposedApiUseCase(widget.id, api),
         setDynamicTitle: title => setWidgetDynamicTitleUseCase(widget.id, title),
+        setUnread: sources => setWidgetUnreadUseCase(widget.id, sources),
         logActivity: (type, payload) => logTelemetryActivityUseCase(type, { ...payload, widgetId: widget.id }),
       },
     }, widgetType?.requiresApi || []), [dataScope, isPreview, widget.id, widgetType?.requiresApi])
@@ -260,6 +265,18 @@ export function createWidgetViewModelHook({
       }
     }, [addMenu]);
 
+    const menuOfTab = editMode ? undefined : headerTabs?.menuOf;
+    const onTabContextMenu = useCallback((event: ReactContextMenuEvent, tabIdx: number) => {
+      if (menuOfTab) {
+        event.stopPropagation();
+        showContextMenuUseCase(menuOfTab(tabIdx));
+      }
+    }, [menuOfTab]);
+    const onTabNameContextMenu = useCallback((event: ReactContextMenuEvent) => {
+      event.stopPropagation();
+      showContextMenuUseCase(contextMenuForTextInput);
+    }, []);
+
     return {
       editMode,
       actionBarItems,
@@ -273,6 +290,8 @@ export function createWidgetViewModelHook({
       dontShowActionBar,
       onContextMenuHandler,
       onAddMenuClick,
+      onTabContextMenu,
+      onTabNameContextMenu,
     }
   }
 

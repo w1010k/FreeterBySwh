@@ -25,6 +25,7 @@ const appState: AppState = {
       },
       uiTheme: 'light',
       downloadDir: '',
+      newTabUrl: '',
       bgColor: '',
       bgImage: '',
       bgImageMode: 'cover',
@@ -78,6 +79,7 @@ const appState: AppState = {
     },
     worktable: {},
     widgetDynamicTitles: {},
+    widgetUnread: {},
     systemThemeKind: 'light',
     appMenuLabels: [],
   }

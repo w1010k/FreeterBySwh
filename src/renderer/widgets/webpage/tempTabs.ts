@@ -14,6 +14,11 @@ export interface TempTab {
   pageUrl?: string;
   /** The login session of the tab it was opened from (`getTabDups`), so the user is logged in there too. */
   dup: number;
+  hideUnread?: boolean;
+  /** Its page starts without sound: the empty tab whose place it took was muted. */
+  muted?: boolean;
+  /** The AI works in this tab. Its request, answered once the page has an id. */
+  aiRequest?: number;
   /** The key of the tab it was opened from: closing this tab goes back there. */
   openerKey: string;
 }
@@ -23,11 +28,14 @@ export interface TempTabs {
   /** The temporary tab that is shown. Null: a fixed tab is. */
   activeId: number | null;
   nextId: number;
+  /** The tabs the user closed, the last one at the end, each with the page it showed. */
+  closed: readonly TempTab[];
 }
 
 export const maxTempTabs = 20;
+const maxClosedTabs = 10;
 
-const noTempTabs: TempTabs = { list: [], activeId: null, nextId: 1 };
+const noTempTabs: TempTabs = { list: [], activeId: null, nextId: 1, closed: [] };
 
 /** Kept outside the widget's view: Memory Saver unmounts unused workflows, and a view that mounts again shows the same tabs. */
 const tempTabsByWidget = new Map<string, TempTabs>();
@@ -58,15 +66,47 @@ export function useTempTabs(widgetId: string, isPreview: boolean) {
       return false;
     }
     countRef.current++;
-    setState(({ list, activeId, nextId }) => ({
-      list: [...list, { ...tab, id: nextId }],
-      activeId: show ? nextId : activeId,
-      nextId: nextId + 1
+    setState(prev => ({
+      ...prev,
+      list: [...prev.list, { ...tab, id: prev.nextId }],
+      activeId: show ? prev.nextId : prev.activeId,
+      nextId: prev.nextId + 1
     }));
     return true;
   }, []);
-  const close = useCallback((id: number) => setState(prev => ({ ...prev, list: prev.list.filter(tab => tab.id !== id) })), []);
+  /** Puts a new tab in the place of an open one and shows it. */
+  const replace = useCallback((id: number, tab: Omit<TempTab, 'id'>) => setState(prev => {
+    const fromNewTab = (item: TempTab) => (
+      item.openerKey === tempTabKey({ id }) ? { ...item, openerKey: tempTabKey({ id: prev.nextId }) } : item
+    );
+    return prev.list.some(item => item.id === id) ? {
+      ...prev,
+      list: prev.list.map(item => (item.id === id ? { ...tab, id: prev.nextId } : fromNewTab(item))),
+      closed: prev.closed.map(fromNewTab),
+      activeId: prev.nextId,
+      nextId: prev.nextId + 1
+    } : prev;
+  }), []);
+  /** `pageUrl`: the page to come back to with `reopen`. Without it the tab cannot be reopened (it was made fixed). */
+  const close = useCallback((id: number, pageUrl?: string) => setState(prev => {
+    const tab = prev.list.find(item => item.id === id);
+    return {
+      ...prev,
+      list: prev.list.filter(item => item !== tab),
+      closed: tab && pageUrl !== undefined ? [...prev.closed, { ...tab, pageUrl, muted: undefined }].slice(-maxClosedTabs) : prev.closed
+    };
+  }), []);
+  /** Opens and shows the tab that was closed last, if any. */
+  const reopen = useCallback(() => setState(prev => {
+    const tab = prev.closed.at(-1);
+    return tab && prev.list.length < maxTempTabs
+      ? { ...prev, list: [...prev.list, tab], activeId: tab.id, closed: prev.closed.slice(0, -1) }
+      : prev;
+  }), []);
+  const setHideUnread = useCallback((ids: readonly number[], hideUnread: boolean) => setState(prev => ({
+    ...prev, list: prev.list.map(tab => (ids.includes(tab.id) ? { ...tab, hideUnread } : tab))
+  })), []);
   const select = useCallback((activeId: number | null) => setState(prev => (prev.activeId === activeId ? prev : { ...prev, activeId })), []);
 
-  return { state, open, close, select };
+  return { state, open, replace, close, reopen, select, setHideUnread };
 }

@@ -113,6 +113,30 @@ const dragItemId = 'DRAG-ITEM-ID';
 const overItemId = 'OVER-ITEM-ID';
 
 describe('<WorkflowSwitcher />', () => {
+  it('should show what is unread in the widgets of each workflow, on its tab and in its name', async () => {
+    const layoutOf = (...ids: string[]) => ids.map((widgetId, x) => ({ id: `L-${widgetId}`, rect: { x, y: 0, w: 1, h: 1 }, widgetId }));
+    const src = (source: string, count: number) => ({ source, count, more: false, forYou: false });
+    const { appStore } = await setup(fixtureAppState({
+      entities: {
+        projects: { ...fixtureProjectAInColl({ id: 'P', workflowIds: ['A', 'B'], currentWorkflowId: 'A' }) },
+        workflows: {
+          ...fixtureWorkflowAInColl({ id: 'A', settings: fixtureWorkflowSettingsA({ name: 'Work' }), layout: layoutOf('W1', 'W2') }),
+          ...fixtureWorkflowBInColl({ id: 'B', settings: fixtureWorkflowSettingsB({ name: 'Home' }), layout: layoutOf('W3') })
+        }
+      },
+      ui: { projectSwitcher: fixtureProjectSwitcher({ currentProjectId: 'P', projectIds: ['P'] }) }
+    }));
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Work', 'Home']);
+
+    const show = (widgetUnread: AppState['ui']['widgetUnread']) => act(() => appStore.set({ ...appStore.get(), ui: { ...appStore.get().ui, widgetUnread } }));
+    show({ W1: [src('mail', 2)], W2: [src('chat', 1), src('mail', 2)], OTHER: [src('x', 50)] });
+    expect(screen.getByRole('tab', { name: 'Work, 3 unread' })).toHaveTextContent('Work3');
+    expect(screen.getByRole('tab', { name: 'Home' })).toHaveTextContent(/^Home$/);
+
+    show({});
+    expect(screen.getByRole('tab', { name: 'Work' })).toHaveTextContent(/^Work$/);
+  })
+
   it('should render as a vertical side panel with the configured width when workflowBarPos is left', async () => {
     const { comp } = await setup(fixtureAppState({
       ui: { appConfig: fixtureAppConfig({ workflowBarPos: 'left', workflowBarWidth: 250 }) }

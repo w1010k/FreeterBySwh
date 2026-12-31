@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+import aiSvg from './ai.svg';
 import addTabSvg from './add-tab.svg';
 import backSvg from './back.svg';
 import copyUrlSvg from './copy-url.svg';
@@ -22,6 +23,7 @@ import runScriptSvg from './run-script.svg';
 import translateSvg from './translate.svg';
 
 export {
+  aiSvg,
   addTabSvg,
   backSvg,
   copyUrlSvg,

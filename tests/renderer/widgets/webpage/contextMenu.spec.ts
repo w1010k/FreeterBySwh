@@ -39,6 +39,44 @@ describe('webpage context menu', () => {
     expect(find(labelsOf('https://a.test/'))).toBeUndefined();
   })
 
+  it('reopens a closed temporary tab only when there is one', async () => {
+    const onReopenTab = jest.fn();
+    const { elWebview, widgetApi, factory } = setup();
+    const withClosed = createContextMenuFactory(elWebview, widgetApi, 'https://home.test/', 0, false, jest.fn(), false, undefined, undefined, onReopenTab);
+    const find = (items: readonly WidgetMenuItem[]) => items.find(item => item.label === 'Reopen closed temporary tab');
+
+    await find(withClosed('', undefined))?.doAction?.();
+
+    expect(onReopenTab).toHaveBeenCalledTimes(1);
+    expect(find(factory('', undefined))).toBeUndefined();
+  })
+
+  it('turns the unread badge on and off for a widget without a tab bar', async () => {
+    const onToggle = jest.fn();
+    const { elWebview, widgetApi, factory } = setup();
+    const badge = { shown: true, onToggle };
+    const withBadge = createContextMenuFactory(elWebview, widgetApi, 'https://home.test/', 0, false, jest.fn(), false, undefined, undefined, undefined, badge);
+    const find = (items: readonly WidgetMenuItem[]) => items.find(item => item.label === 'Unread badge');
+
+    expect(find(withBadge('', undefined))).toMatchObject({ type: 'checkbox', checked: true });
+    await find(withBadge('', undefined))?.doAction?.();
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(find(factory('', undefined))).toBeUndefined();
+  })
+
+  it('keeps the tab, badge and permission items in one group', () => {
+    const { elWebview, widgetApi } = setup();
+    const badge = { shown: true, onToggle: jest.fn() };
+    const permissions = [{ label: 'Site permissions' }];
+    const fn = jest.fn();
+    const all = createContextMenuFactory(elWebview, widgetApi, 'https://home.test/', 0, false, fn, false, fn, undefined, fn, badge, permissions);
+    const labels = (all('', undefined) as readonly WidgetMenuItem[]).map(({ label, type }) => label ?? type);
+
+    expect(labels.slice(labels.indexOf('Zoom') - 1, labels.indexOf('Open in web browser'))).toEqual([
+      'separator', 'Zoom', 'Translate to Korean', 'Reopen closed temporary tab', 'Unread badge', 'Site permissions', 'separator'
+    ]);
+  })
+
   it('copies the image at the clicked point of the page from the image menu', async () => {
     const { factory, clipboard } = setup();
 

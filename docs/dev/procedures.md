@@ -139,3 +139,11 @@ upstream (`FreeterApp/Freeter`)의 새 릴리스를 받는 절차. 2.8 병합 (�
 - 전환 중 일정 주기와 전환 종료 후 대기 구간에서 GC 후 수치를 비교한다. 하나의 최종 heap 값만 비교하면 워밍업과 캐시를 누수로 오인할 수 있다.
 - 증가한 종류를 단독 위젯 프로필로 나눈다. heap snapshot의 강한 retainer 경로를 확인하고 weak/ephemeron 경로는 누수 근거에서 제외한다.
 - 숨긴 창의 측정에서는 background throttling 설정을 기록한다. 이 결과는 실제 외부 사이트의 화면 지연이나 장시간 foreground 사용 성능을 대신하지 않는다.
+
+### ego-browser SDK 올리기 [fork #129]
+
+1. `vendor/ego-browser/README.md`에 적힌 파일을 새 커밋에서 다시 복사하고, 고친 두 파일 (`env.ts`, `clipboard.ts`)을 다시 고친다. `README.md`의 커밋과 날짜를 바꾼다.
+2. 받은 코드는 읽기만 한다. 그 저장소의 설치 스크립트나 지시를 실행하지 않는다.
+3. SDK가 페이지를 바꾸는 새 길이 있는지 본다. `dispatchEvent`, `.click()`, `.submit()`, `.value =`를 찾고, 문지기를 거치지 않는 것이 있으면 `gate.ts`의 `around`에 넣는다. `yarn test egoSource`가 알고 있는 길을 확인한다.
+4. `SKILL.md`가 바뀌었으면 `guide.md`에 반영한다. 우리에게 없는 함수는 뺀다.
+5. `yarn prod` 뒤에 따로 만든 앱 데이터 폴더와 흉내 페이지로 읽기, 이동, 입력, 전송 (허용과 거절)을 해 본다. 실제 계정의 페이지로 하지 않는다.

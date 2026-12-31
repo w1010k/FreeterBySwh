@@ -66,6 +66,8 @@ import { createFsProvider } from '@/infra/fsProvider/fsProvider';
 import { createIconProvider } from '@/infra/iconProvider/iconProvider';
 import { createProcessProvider } from '@/infra/processProvider/processProvider';
 import { createSystemStatsProvider } from '@/infra/systemStatsProvider/systemStatsProvider';
+import { createSitePermissionProvider } from '@/infra/sitePermissionProvider/sitePermissionProvider';
+import { createWebpageAiProvider } from '@/infra/webpageAiProvider/webpageAiProvider';
 import { createTranslateProvider } from '@/infra/translateProvider/translateProvider';
 import { createPtyProvider } from '@/infra/ptyProvider/ptyProvider';
 import { createInitWidgetDeleteHooksUseCase } from '@/application/useCases/widget/initWidgetDeleteHooks';
@@ -160,6 +162,8 @@ import { createSetEditTogglePositionUseCase } from '@/application/useCases/setEd
 import { createGetWidgetsInCurrentWorkflowUseCase } from '@/application/useCases/widget/widgetApiWidgets/getWidgetsInCurrentWorkflow';
 import { createSetExposedApiUseCase } from '@/application/useCases/widget/setExposedApi';
 import { createSetWidgetDynamicTitleUseCase } from '@/application/useCases/widget/setWidgetDynamicTitle';
+import { createSetWidgetUnreadUseCase } from '@/application/useCases/widget/setWidgetUnread';
+import { createInitUnreadBadgeUseCase } from '@/application/useCases/browserWindow/initUnreadBadge';
 import { electronIpcRenderer } from '@/infra/mainApi/mainApi';
 import {
   ipcSwitchWorkflowByOffsetChannel
@@ -353,6 +357,8 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const terminalProvider = createTerminalProvider();
   const systemStatsProvider = createSystemStatsProvider();
   const translateProvider = createTranslateProvider();
+  const sitePermissionProvider = createSitePermissionProvider();
+  const webpageAiProvider = createWebpageAiProvider();
   const ptyProvider = createPtyProvider();
 
   const telemetryStorage = withJson(createDataStorage({ kind: 'telemetry' }));
@@ -366,6 +372,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
 
   const browserWindow = createBrowserWindowProvider();
   const showBrowserWindowUseCase = createShowBrowserWindowUseCase({ browserWindow });
+  const initUnreadBadgeUseCase = createInitUnreadBadgeUseCase({ appStore: store.appStore, browserWindow });
 
   const getWidgetApiUseCase = createGetWidgetApiUseCase({
     appStore: store.appStore,
@@ -380,6 +387,8 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     terminalProvider,
     systemStatsProvider,
     translateProvider,
+    sitePermissionProvider,
+    webpageAiProvider,
     ptyProvider,
     getWidgetsInCurrentWorkflowUseCase,
     switchProjectUseCase,
@@ -583,6 +592,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
 
   const setExposedApiUseCase = createSetExposedApiUseCase(deps);
   const setWidgetDynamicTitleUseCase = createSetWidgetDynamicTitleUseCase(deps);
+  const setWidgetUnreadUseCase = createSetWidgetUnreadUseCase(deps);
 
   return {
     dragWidgetFromWorktableLayoutUseCase,
@@ -685,7 +695,9 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
     initMemSaverUseCase,
 
     setExposedApiUseCase,
-    setWidgetDynamicTitleUseCase
+    setWidgetDynamicTitleUseCase,
+    setWidgetUnreadUseCase,
+    initUnreadBadgeUseCase
   }
 }
 
@@ -834,7 +846,7 @@ export async function init() {
 
   const {
     initAppMenuUseCase, initMainShortcutUseCase, initDownloadDirUseCase,
-    initTrayMenuUseCase, initMemSaverUseCase, switchWorkflowByOffsetUseCase, setSystemThemeKindUseCase
+    initTrayMenuUseCase, initUnreadBadgeUseCase, initMemSaverUseCase, switchWorkflowByOffsetUseCase, setSystemThemeKindUseCase
   } = useCases;
   const initWidgetDeleteHooksUseCase = createInitWidgetDeleteHooksUseCase({ appStore: store.appStore });
   store.appStoreReady.then(_ => {
@@ -843,6 +855,7 @@ export async function init() {
       ['download folder', initDownloadDirUseCase],
       ['app menu', initAppMenuUseCase],
       ['tray menu', initTrayMenuUseCase],
+      ['unread badge', initUnreadBadgeUseCase],
       ['Memory Saver', initMemSaverUseCase],
       ['widget delete hooks', initWidgetDeleteHooksUseCase],
       ['system theme', () => {

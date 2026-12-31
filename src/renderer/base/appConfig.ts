@@ -25,6 +25,8 @@ export interface AppConfig {
   uiTheme: string;
   /** Folder downloads are saved to. Empty = OS default (~/Downloads). */
   downloadDir: string;
+  /** The page a new tab of the Webpage widget opens. Empty = a blank page. */
+  newTabUrl: string;
   /** Custom worktable background color (CSS color). Empty = theme default. */
   bgColor: string;
   /** Custom worktable background image (absolute file path). Empty = none. */

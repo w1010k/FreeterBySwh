@@ -89,7 +89,8 @@ describe('Webpage action bar', () => {
       () => undefined,
       undefined,
       [],
-      () => undefined
+      () => undefined,
+      { isOpen: false, onToggle: () => undefined }
     );
 
     expect(items.map(item => item.id)).toEqual([

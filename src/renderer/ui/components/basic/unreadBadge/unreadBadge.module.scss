@@ -1,0 +1,29 @@
+/*
+ * Copyright: (c) 2024, Alex Kaul
+ * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
+ */
+
+.unread-badge {
+  flex: 0 0 auto;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 4px;
+  border-radius: 7px;
+  box-sizing: border-box;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  background: var(--freeter-buttonPrimaryBackground);
+  color: var(--freeter-buttonPrimaryColor);
+}
+.is-dot {
+  min-width: 8px;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+}
+.is-urgent {
+  background: #D13438;
+  color: #FFFFFF;
+}

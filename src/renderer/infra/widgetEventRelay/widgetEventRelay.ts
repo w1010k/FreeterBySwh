@@ -9,21 +9,32 @@ import { WEBPAGE_FIND_EVENT, WebpageFindEventDetail } from '@/widgets/webpage/fi
 import { WEBPAGE_GO_HOME_EVENT, WebpageGoHomeEventDetail } from '@/widgets/webpage/homeEvents';
 import { WEBPAGE_NEW_TAB_EVENT, WebpageNewTabEventDetail } from '@/widgets/webpage/newTabEvents';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT, WebpageWindowBlockedEventDetail } from '@/widgets/webpage/windowBlockedEvents';
+import { applyAiEvent } from '@/widgets/webpage/aiChat';
+import { setWebpagePermissions } from '@/widgets/webpage/sitePermissions';
 import { WEBPAGE_ZOOM_EVENT, WebpageZoomEventDetail } from '@/widgets/webpage/zoomEvents';
+import { isOneOf, WebpagePermissions } from '@common/base/sitePermission';
+import { AiEvent, aiEventTypes } from '@common/base/webpageAi';
 import { isAllowedExternalUrl } from '@common/helpers/isAllowedExternalUrl';
 import {
   ipcFindInWebpageChannel,
   ipcGoHomeWebpageChannel,
   ipcSharedDataChangedChannel,
+  ipcWebpageAiEventChannel,
   ipcWebpageNewTabChannel,
+  ipcWebpagePermissionsChannel,
   ipcWebpageWindowBlockedChannel,
   ipcWebpageWindowBlockedReasons,
   ipcZoomWebpageChannel,
   ipcZoomWebpageDirections
 } from '@common/ipc/channels';
 
-function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
-  return (values as readonly unknown[]).includes(value);
+function isWebpagePermissions(value: unknown): value is WebpagePermissions {
+  const { question, entries } = (value ?? {}) as Partial<WebpagePermissions>;
+  return Array.isArray(entries) && (question === null || Array.isArray(question?.kinds));
+}
+
+function isAiEvent(value: unknown): value is AiEvent {
+  return typeof value === 'object' && value !== null && 'type' in value && isOneOf(aiEventTypes, value.type);
 }
 
 /** Returns true when a listener cancelled the event. */
@@ -66,6 +77,18 @@ export function startWidgetEventRelay(openExternalUrl: (url: string) => void): v
       if (!dispatch<WebpageNewTabEventDetail>(WEBPAGE_NEW_TAB_EVENT, { webContentsId, url, background: background === true })) {
         openExternalUrl(url);
       }
+    }
+  });
+
+  electronIpcRenderer.on(ipcWebpagePermissionsChannel, (webContentsId, permissions) => {
+    if (typeof webContentsId === 'number' && isWebpagePermissions(permissions)) {
+      setWebpagePermissions(webContentsId, permissions);
+    }
+  });
+
+  electronIpcRenderer.on(ipcWebpageAiEventChannel, (widgetId, event) => {
+    if (typeof widgetId === 'string' && isAiEvent(event)) {
+      applyAiEvent(widgetId, event);
     }
   });
 

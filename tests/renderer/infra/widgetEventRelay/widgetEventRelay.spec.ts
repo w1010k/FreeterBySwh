@@ -10,9 +10,13 @@ import { WEBPAGE_FIND_EVENT } from '@/widgets/webpage/findEvents';
 import { WEBPAGE_GO_HOME_EVENT } from '@/widgets/webpage/homeEvents';
 import { WEBPAGE_NEW_TAB_EVENT } from '@/widgets/webpage/newTabEvents';
 import { WEBPAGE_WINDOW_BLOCKED_EVENT } from '@/widgets/webpage/windowBlockedEvents';
+import { useWebpagePermissions } from '@/widgets/webpage/sitePermissions';
+import { openAiPanel, useAiChat } from '@/widgets/webpage/aiChat';
+import { renderHook } from '@testing-library/react';
 import { WEBPAGE_ZOOM_EVENT } from '@/widgets/webpage/zoomEvents';
 import {
-  ipcFindInWebpageChannel, ipcGoHomeWebpageChannel, ipcSharedDataChangedChannel, ipcWebpageNewTabChannel, ipcWebpageWindowBlockedChannel, ipcZoomWebpageChannel
+  ipcFindInWebpageChannel, ipcGoHomeWebpageChannel, ipcSharedDataChangedChannel, ipcWebpageAiEventChannel, ipcWebpageNewTabChannel,
+  ipcWebpagePermissionsChannel, ipcWebpageWindowBlockedChannel, ipcZoomWebpageChannel
 } from '@common/ipc/channels';
 
 jest.mock('@/infra/mainApi/mainApi');
@@ -49,6 +53,31 @@ describe('startWidgetEventRelay()', () => {
     send(ipcWebpageNewTabChannel, 7, 'https://b.test/', true);
     expect(got[1]).toEqual({ webContentsId: 7, url: 'https://b.test/', background: true });
     expect(openExternalUrl).not.toHaveBeenCalled();
+  });
+
+  it('puts the news about the AI into the conversation of its widget, and drops what it does not know', () => {
+    const { send } = setup();
+    openAiPanel('w', true);
+    send(ipcWebpageAiEventChannel, 'w', { type: 'text', text: 'hi' });
+    send(ipcWebpageAiEventChannel, 'w', { type: 'other', text: 'x' });
+    send(ipcWebpageAiEventChannel, 7, { type: 'text', text: 'x' });
+    send(ipcWebpageAiEventChannel, 'w', null);
+    expect(renderHook(() => useAiChat('w')).result.current.items).toMatchObject([{ type: 'text', text: 'hi' }]);
+  });
+
+  it('keeps the permission news of each webview, and drops what is not well formed', () => {
+    const { send } = setup();
+    const shown = (guestId: number) => renderHook(() => useWebpagePermissions(guestId)).result.current;
+    const permissions = { question: { id: 1, origin: 'https://a.test', topOrigin: 'https://a.test', kinds: ['camera'] }, entries: [] };
+
+    send(ipcWebpagePermissionsChannel, 7, permissions);
+    send(ipcWebpagePermissionsChannel, 8, { question: null });
+    send(ipcWebpagePermissionsChannel, 8, { question: {}, entries: [] });
+    send(ipcWebpagePermissionsChannel, '8', permissions);
+    expect([shown(7), shown(8)]).toEqual([permissions, { question: null, entries: [] }]);
+
+    send(ipcWebpagePermissionsChannel, 7, { question: null, entries: [] });
+    expect(shown(7)).toEqual({ question: null, entries: [] });
   });
 
   it('drops a new-tab link that is not a web address', () => {

@@ -24,6 +24,7 @@ export const labelZoomIn = 'Zoom in';
 export const labelZoomOut = 'Zoom out';
 export const labelMuteAudio = 'Mute audio';
 export const labelUnmuteAudio = 'Unmute audio';
+export const labelAiPanel = 'AI';
 export const labelFindInPage = 'Find in page';
 export const labelTranslatePage = 'Translate to Korean';
 export const labelShowOriginal = 'Show original';
@@ -31,6 +32,17 @@ export const labelPrintPage = 'Print…';
 export const labelOpenLinkInBrowser = 'Open link in web browser';
 export const labelOpenLinkInTempTab = 'Open link in temporary tab';
 export const labelAddTempTab = 'Open this page in a temporary tab';
+export const labelNewTab = 'New Tab';
+export const hintNewTab = (isMac: boolean) => `${isMac ? 'Cmd' : 'Ctrl'}+V in an empty tab opens the copied address`;
+export const labelReloadTab = 'Reload';
+export const labelMuteTab = 'Mute tab';
+export const labelUnmuteTab = 'Unmute tab';
+export const labelUnreadBadge = 'Unread badge';
+export const labelRenameTab = 'Rename…';
+export const labelTabTitle = 'Show';
+export const labelMakeTabFixed = 'Keep as a fixed tab';
+export const labelCloseTab = 'Close';
+export const labelReopenTab = 'Reopen closed temporary tab';
 export const labelSaveLinkAs = 'Save link as…';
 export const labelCopyLinkAddress = 'Copy link address';
 export const labelSaveImageAs = 'Save image as…';
@@ -168,6 +180,23 @@ export function saveLink(url: string, elWebview: Electron.WebviewTag) {
   elWebview.downloadURL(url);
 }
 
+export function isWebUrl(url: string): boolean {
+  return /^https?:/i.test(url);
+}
+
+/** The address of a tab that shows nothing yet. */
+export const blankUrl = 'about:blank';
+
+export function isBlank(elWebview: Electron.WebviewTag): boolean {
+  return [blankUrl, ''].includes(elWebview.getURL());
+}
+
+/** What a new tab opens: the start page from the Application Settings, or a blank page when there is none. */
+export function newTabUrlOf(startPage: string): string {
+  const url = sanitizeUrl(startPage);
+  return /^(https?|file):/i.test(url) ? url : blankUrl;
+}
+
 function normalizeUrl(url: string): string {
   const safeUrl = sanitizeUrl(url);
   return safeUrl ? new URL(safeUrl).toString() : '';
@@ -178,7 +207,7 @@ export function isTabUrl(tabUrls: readonly string[], url: string): boolean {
 }
 
 export function canAddTab(elWebview: Electron.WebviewTag) {
-  return /^https?:/.test(elWebview.getURL());
+  return isWebUrl(elWebview.getURL());
 }
 
 export function copyLinkAddress(url: string, widgetApi: WidgetApi) {

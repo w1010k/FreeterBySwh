@@ -6,6 +6,7 @@
 import { MenuItemsIpc } from '@common/base/menu';
 import { ProcessInfo } from '@common/base/process';
 import { ErrorReport } from '@common/base/errorReport';
+import { PermissionSite, SitePermissionAnswer, SitePermissionDecision, SitePermissionKind } from '@common/base/sitePermission';
 import { SystemStats } from '@common/base/systemStats';
 import { TelemetryEntitiesSnapshot } from '@common/base/telemetry';
 import { makeIpcChannelName } from '@common/ipc/ipc';
@@ -80,6 +81,11 @@ export const ipcShellOpenAppDataDirChannel = makeIpcChannelName('shell-open-app-
 export type IpcShellOpenAppDataDirArgs = [];
 export type IpcShellOpenAppDataDirRes = string;
 
+/** Null: nothing is unread. `icon`: a PNG data URL for the Windows taskbar, or empty when it could not be drawn. `count` 0: unread, but not counted. */
+export const ipcSetUnreadBadgeChannel = makeIpcChannelName('set-unread-badge');
+export type IpcSetUnreadBadgeArgs = [badge: { count: number; label: string; urgent: boolean; icon: string } | null];
+export type IpcSetUnreadBadgeRes = void;
+
 export const ipcSwitchWorkflowByOffsetChannel = makeIpcChannelName('switch-workflow-by-offset');
 export type IpcSwitchWorkflowByOffsetArgs = [offset: number];
 export type IpcSwitchWorkflowByOffsetRes = void;
@@ -92,6 +98,35 @@ export const ipcWebpageWindowBlockedReasons = ['popupLimit', 'scheme'] as const;
 export type IpcWebpageWindowBlockedReason = typeof ipcWebpageWindowBlockedReasons[number];
 /** main → app page: a guest asks for a new tab with a web page. Args: guest webContentsId, url, whether to stay on the page. */
 export const ipcWebpageNewTabChannel = makeIpcChannelName('webpage-new-tab');
+/** main → app page: the permission question and decisions of a webview. Args: guest webContentsId, WebpagePermissions. */
+export const ipcWebpagePermissionsChannel = makeIpcChannelName('webpage-permissions');
+export const ipcAnswerSitePermissionChannel = makeIpcChannelName('answer-site-permission');
+export type IpcAnswerSitePermissionArgs = [guestId: number, questionId: number, answer: SitePermissionAnswer];
+export type IpcAnswerSitePermissionRes = void;
+export const ipcChangeSitePermissionChannel = makeIpcChannelName('change-site-permission');
+export type IpcChangeSitePermissionArgs = [guestId: number, site: PermissionSite, kind: SitePermissionKind, decision: SitePermissionDecision | null];
+export type IpcChangeSitePermissionRes = void;
+/** main → app page: news about the AI conversation of a Webpage widget. Args: widget id, AiEvent. */
+export const ipcWebpageAiEventChannel = makeIpcChannelName('webpage-ai-event');
+export const ipcWebpageAiSendChannel = makeIpcChannelName('webpage-ai-send');
+/** `guestId`: the page of the tab the user looks at. Null: it is not there yet. */
+export type IpcWebpageAiSendArgs = [widgetId: string, text: string, guestId: number | null];
+export type IpcWebpageAiSendRes = void;
+export const ipcWebpageAiStopChannel = makeIpcChannelName('webpage-ai-stop');
+export type IpcWebpageAiStopArgs = [widgetId: string];
+export type IpcWebpageAiStopRes = void;
+export const ipcWebpageAiAnswerChannel = makeIpcChannelName('webpage-ai-answer');
+export type IpcWebpageAiAnswerArgs = [widgetId: string, askId: number, isAllowed: boolean];
+export type IpcWebpageAiAnswerRes = void;
+export const ipcWebpageAiTabOpenedChannel = makeIpcChannelName('webpage-ai-tab-opened');
+export type IpcWebpageAiTabOpenedArgs = [widgetId: string, requestId: number, guestId: number | null];
+export type IpcWebpageAiTabOpenedRes = void;
+export const ipcWebpageAiReloadChannel = makeIpcChannelName('webpage-ai-reload');
+export type IpcWebpageAiReloadArgs = [widgetId: string, guestId: number];
+export type IpcWebpageAiReloadRes = void;
+export const ipcWebpageAiCloseChannel = makeIpcChannelName('webpage-ai-close');
+export type IpcWebpageAiCloseArgs = [widgetId: string];
+export type IpcWebpageAiCloseRes = void;
 /** In-app popups open at once under one Webpage widget webview (main enforces it; the notice names it). */
 export const maxPopupsPerGuest = 5;
 

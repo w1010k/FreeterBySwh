@@ -169,7 +169,7 @@ describe('AppState', () => {
       const first = factory(state);
       expect(first).toEqual(createPersistentAppState(state));
 
-      const titleChanged: AppState = { ...state, ui: { ...state.ui, widgetDynamicTitles: { W: '00:59' } } };
+      const titleChanged: AppState = { ...state, ui: { ...state.ui, widgetDynamicTitles: { W: '00:59' }, widgetUnread: { W: [] } } };
       expect(factory(titleChanged)).toBe(first);
 
       const shelfChanged: AppState = { ...titleChanged, ui: { ...titleChanged.ui, shelf: { ...titleChanged.ui.shelf } } };

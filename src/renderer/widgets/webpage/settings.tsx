@@ -41,7 +41,7 @@ function isSettingsSessionPersist(val: unknown): val is SettingsSessionPersist {
   return false;
 }
 
-const tabTitleModes = ['page', 'custom', 'icon'] as const;
+export const tabTitleModes = ['page', 'custom', 'icon'] as const;
 export type TabTitleMode = typeof tabTitleModes[number];
 function sanitizeTabTitleMode(val: unknown): TabTitleMode | undefined {
   return tabTitleModes.find(mode => mode === val);
@@ -54,6 +54,8 @@ export interface TabSettings {
   titleMode?: TabTitleMode;
   /** The login session of this tab (`getTabDups`), saved when its place does not tell it. Dropped when the user edits the URL. */
   dup?: number;
+  /** The unread messages of this tab show nowhere: not on the tab, the workflow tab or the taskbar icon. */
+  hideUnread?: boolean;
 }
 
 /** The saved mode. Without one, a tab with a name shows the name and any other tab shows the page title. */
@@ -93,33 +95,59 @@ function sanitizeTabSetting(val: unknown): TabSettings | null {
     return { url: val.slice(0, sep).trim(), name: val.slice(sep + 1).trim() };
   }
   if (typeof val === 'object' && val !== null) {
-    const { url, name, titleMode: savedMode, dup: savedDup } = val as { url?: unknown; name?: unknown; titleMode?: unknown; dup?: unknown };
+    const { url, name, titleMode: savedMode, dup: savedDup, hideUnread } = val as Partial<Record<keyof TabSettings, unknown>>;
     const dup = sanitizeDup(savedDup);
     const titleMode = sanitizeTabTitleMode(savedMode);
     return {
       url: typeof url === 'string' ? url : '',
       name: typeof name === 'string' ? name : '',
       ...(titleMode && { titleMode }),
-      ...(dup && { dup })
+      ...(dup && { dup }),
+      ...(hideUnread === true && { hideUnread })
     };
   }
   return null;
 }
 
-/** `dup`: the login session of the tab the page is open in. */
-export function withAddedTab(settings: Settings, url: string, dup: number): Settings {
-  return { ...settings, tabs: [...settings.tabs, { url, name: '', titleMode: 'page', ...(dup > 0 && { dup }) }] };
+/** `dup`: the login session of the tab the page is open in. `hideUnread`: what that tab does. */
+export function withAddedTab(settings: Settings, url: string, dup: number, hideUnread = false): Settings {
+  return { ...settings, tabs: [...settings.tabs, { url, name: '', titleMode: 'page', ...(dup > 0 && { dup }), ...(hideUnread && { hideUnread }) }] };
 }
+
+/** The first tab has its own settings fields: these two put all tabs in one list and back. */
+function allTabs({ url, urlName, urlTitleMode, urlDup, urlHideUnread, tabs }: Settings): TabSettings[] {
+  return [{ url, name: urlName, titleMode: urlTitleMode, dup: urlDup, ...(urlHideUnread && { hideUnread: true }) }, ...tabs];
+}
+function withAllTabs(settings: Settings, [first, ...tabs]: TabSettings[]): Settings {
+  return {
+    ...settings, url: first.url, urlName: first.name, urlTitleMode: getTabTitleMode(first), urlDup: first.dup, urlHideUnread: first.hideUnread, tabs
+  };
+}
+const isShown = (tab: TabSettings) => tab.url.trim() !== '';
 
 /** `from` and `to` count the tabs the header shows. Rows without a URL are not shown: they go to the end. */
 export function withMovedTab(settings: Settings, from: number, to: number): Settings {
-  const all: TabSettings[] = [{ url: settings.url, name: settings.urlName, titleMode: settings.urlTitleMode, dup: settings.urlDup }, ...settings.tabs];
-  const isShown = (tab: TabSettings) => tab.url.trim() !== '';
+  const all = allTabs(settings);
   const shown = all.filter(isShown);
   const dups = getTabDups(shown);
   const numbered = shown.map((tab, i): TabSettings => ({ ...tab, dup: dups[i] || undefined }));
-  const [first, ...tabs] = [...moveItemInList(numbered, from, to), ...all.filter(tab => !isShown(tab))];
-  return { ...settings, url: first.url, urlName: first.name, urlTitleMode: getTabTitleMode(first), urlDup: first.dup, tabs };
+  return withAllTabs(settings, [...moveItemInList(numbered, from, to), ...all.filter(tab => !isShown(tab))]);
+}
+
+/** `idx` counts the tabs the header shows. */
+export function withTabChanged(settings: Settings, idx: number, change: Partial<Pick<TabSettings, 'name' | 'titleMode' | 'hideUnread'>>): Settings {
+  const all = allTabs(settings);
+  const target = all.filter(isShown)[idx];
+  return target ? withAllTabs(settings, all.map(tab => (tab === target ? { ...tab, ...change } : tab))) : settings;
+}
+
+/**
+ * The change that gives a tab a name and shows it as `titleMode`. An empty name goes back to the page title, unless the
+ * tab showed only its icon (`prevMode`).
+ */
+export function renamedTab(name: string, titleMode: 'custom' | 'icon', prevMode: TabTitleMode): Pick<TabSettings, 'name' | 'titleMode'> {
+  const trimmed = name.trim();
+  return { name: trimmed, titleMode: trimmed !== '' ? titleMode : (prevMode === 'icon' ? 'icon' : 'page') };
 }
 
 export type CustomActionSettings = CustomAction<'js'>;
@@ -132,6 +160,7 @@ export interface Settings {
   urlName: string;
   urlTitleMode?: TabTitleMode;
   urlDup?: number;
+  urlHideUnread?: boolean;
   tabs: TabSettings[];
   /** Links that open a new tab open in a temporary tab of the widget, not in the web browser. */
   openLinksInTab: boolean;
@@ -164,6 +193,7 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
     urlName: typeof settings.urlName === 'string' ? settings.urlName : (legacyUrl?.name ?? ''),
     ...(urlTitleMode && { urlTitleMode }),
     ...(urlDup && { urlDup }),
+    ...(settings.urlHideUnread === true && { urlHideUnread: true }),
     tabs: Array.isArray(settings.tabs)
       ? settings.tabs.map(sanitizeTabSetting).filter((t): t is TabSettings => t !== null)
       : [],
@@ -190,7 +220,7 @@ function useDebouncedTextSettingUpdater(
     setLocalValue(newVal);
     const updateValInSettings = () => updateSettings({
       ...settings,
-      ...(field === 'url' && newVal !== settings.url && { urlDup: undefined }),
+      ...(field === 'url' && newVal !== settings.url && { urlDup: undefined, urlHideUnread: undefined }),
       [field]: newVal
     })
     if (shouldDebounce) {
@@ -204,7 +234,7 @@ function useDebouncedTextSettingUpdater(
 
 type EditedTab = TabSettings & { titleMode: TabTitleMode };
 
-const tabTitleModeLabels: Record<TabTitleMode, string> = { page: 'Page Title', custom: 'Custom Name', icon: 'Icon Only' };
+export const tabTitleModeLabels: Record<TabTitleMode, string> = { page: 'Page Title', custom: 'Custom Name', icon: 'Icon Only' };
 
 function TabTitleModeSelect({ label, value, onChange }: { label: string; value: TabTitleMode; onChange: (mode: TabTitleMode) => void }) {
   return <select
@@ -336,7 +366,7 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
               aria-label={'Tab URL ' + (i + 1)}
               value={tab.url}
               placeholder='https://example.com'
-              onChange={e => updTab(i, { url: e.target.value, dup: undefined }, true)}
+              onChange={e => updTab(i, { url: e.target.value, dup: undefined, hideUnread: undefined }, true)}
               onBlur={() => updTab(i, {}, false)}
             />
             <TabTitleModeSelect

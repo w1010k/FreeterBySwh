@@ -28,6 +28,7 @@ import { WorkflowEntityDeps } from '@/base/state/entities';
 import { PasteWorkflowUseCase } from '@/application/useCases/workflowSwitcher/pasteWorkflow';
 import { CopyWorkflowUseCase } from '@/application/useCases/workflow/copyWorkflow';
 import { MoveWorkflowUseCase } from '@/application/useCases/workflowSwitcher/moveWorkflow';
+import { createUnreadBadge, sumUnread } from '@/base/unread';
 
 type Deps = {
   useAppState: UseAppState;
@@ -310,6 +311,12 @@ export function createWorkflowSwitcherViewModelHook({
 
     const workflows = useAppState.useEntityListIfIdsDefined(state => state.entities.workflows, workflowIds);
 
+    const widgetUnread = useAppState.useWithStrictEq(state => state.ui.widgetUnread);
+    const unreadBadges = useMemo(() => new Map(workflows?.map(({ id, layout }) => {
+      const unread = sumUnread(layout.flatMap(({ widgetId }) => widgetUnread[widgetId] ?? []));
+      return [id, unread ? createUnreadBadge(unread) : undefined];
+    })), [workflows, widgetUnread]);
+
     const onItemClick = useCallback((_evt: MouseEvent<HTMLElement>, itemId: EntityId) => {
       if (currentWorkflowId !== itemId) {
         switchWorkflowUseCase(currentProjectId, itemId);
@@ -437,6 +444,7 @@ export function createWorkflowSwitcherViewModelHook({
       isEditMode,
       itemIdInEditNameMode,
       workflows,
+      unreadBadges,
       currentWorkflowId,
       dndTargetListItemId,
       onItemClick,

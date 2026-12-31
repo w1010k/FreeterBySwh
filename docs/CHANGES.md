@@ -4616,12 +4616,12 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 
 | | 고정 탭 | 임시 탭 |
 | --- | --- | --- |
-| 추가 | 위젯 설정, 핀 버튼 | 탭 줄의 +, 링크 오른쪽 클릭, 새 탭 링크 (설정을 켰을 때) |
+| 추가 | 위젯 설정, 핀 버튼 | 머리글의 +, 탭이나 링크 오른쪽 클릭, 새 탭 링크 (설정을 켰을 때) |
 | 삭제 | 위젯 설정 | 탭의 x |
 | 순서 | 편집 모드에서 끌기 | 고정 탭 뒤에 연 순서대로 |
 | 앱을 다시 켜면 | 그대로 | 사라짐 |
 
-**임시 탭**: 설정이나 편집 모드 없이 열고 닫는다. +는 보던 페이지를 하나 더 연다. 링크를 오른쪽 클릭하면 Open link in temporary tab이 있다. 위젯 설정의 New-Tab Links를 켜면, 새 탭으로 열리는 링크가 기본 브라우저로 나가지 않고 임시 탭으로 열린다 (기본은 꺼짐). 가운데 클릭이나 Ctrl/Cmd+클릭은 보던 탭에 머문다. 임시 탭은 연 탭의 로그인을 그대로 쓰고, 닫으면 연 탭으로 돌아간다. 위젯 하나에 20개까지다.
+**임시 탭**: 설정이나 편집 모드 없이 열고 닫는다. +는 빈 탭이나 정해 둔 시작 페이지를 연다 (#129). 링크를 오른쪽 클릭하면 Open link in temporary tab이 있다. 위젯 설정의 New-Tab Links를 켜면, 새 탭으로 열리는 링크가 기본 브라우저로 나가지 않고 임시 탭으로 열린다 (기본은 꺼짐). 가운데 클릭이나 Ctrl/Cmd+클릭은 보던 탭에 머문다. 임시 탭은 연 탭의 로그인을 그대로 쓰고, 닫으면 연 탭으로 돌아간다. 위젯 하나에 20개까지다.
 
 **고정하기**: 액션 바의 핀 버튼 (Add this page as a fixed tab)을 누르면 보던 페이지가 마지막 고정 탭이 된다. 임시 탭에서 누르면 그 탭이 페이지를 다시 열지 않고 고정된다. 전에는 주소를 복사해 위젯 설정에 붙여 넣어야 했다. 보던 탭에 그대로 머물고, 이미 탭인 페이지에서는 버튼이 꺼진다. Actions 설정에서 숨기거나 옮길 수 있다.
 
@@ -4654,6 +4654,173 @@ File Explorer 위젯을 제거했다. Add Widget 목록에서 사라지고, 이�
 - **신규**: `src/renderer/widgets/webpage/{tempTabs,newTabEvents}.ts`, `src/renderer/widgets/webpage/icons/add-tab.svg`
 - **수정**: `src/main/infra/browserWindow/{browserWindow,windowOpenPolicy}.ts`, `src/common/ipc/channels.ts`, `src/renderer/infra/widgetEventRelay/widgetEventRelay.ts`, `src/renderer/widgets/webpage/{settings,widget}.tsx`, `src/renderer/widgets/webpage/{actions,actionBar,contextMenu,guestPage,index}.ts`, `src/renderer/base/widgetApi.ts` (`iconOnly`, `closable`, `movable`, `onMove`, `updateSettings`), `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/ui/components/widget/{widget.tsx,widget.module.scss}`, `settingsScreen.module.scss` (꺼진 입력을 흐리게)
 - **테스트**: `tests/renderer/widgets/webpage/{settings,widget,actionBar,contextMenu}.spec.ts`, `getWidgetApi.spec.ts`, `widgetEventRelay.spec.ts`, `windowOpenPolicy.spec.ts`, `tests/renderer/ui/components/widget/widget.spec.tsx`
+
+## 126. Webpage 탭 메뉴와 안 읽음 표시 *(2026-12-30)*
+
+**탭 메뉴**: 탭을 오른쪽 클릭하면 그 탭에서 할 일이 나온다. 전에는 위젯 설정이나 액션 바에 있었고, 보고 있지 않은 탭은 먼저 열어야 했다.
+
+| 항목 | 고정 탭 | 임시 탭 |
+| --- | --- | --- |
+| Reload, Mute tab | O | O |
+| Rename… | O | |
+| Show (Page Title, Custom Name, Icon Only) | O | |
+| Keep as a fixed tab | | O (이미 고정 탭인 페이지, 웹 주소가 아닌 페이지에서는 꺼짐) |
+| Close | | O |
+| Reopen closed temporary tab | O | O |
+
+- 고정 탭 삭제는 메뉴에 없다. 위젯 설정에서만 한다 (#125의 구분).
+- 이름은 탭 자리에서 바로 쓴다. Enter를 누르거나 다른 곳을 누르면 저장, Esc는 취소다. 비우면 페이지 제목으로 돌아간다. Icon Only 탭은 이름을 바꿔도 아이콘만 보이고, 이름은 툴팁에 나온다.
+- 닫은 임시 탭은 최근 10개까지 보던 페이지로 되살린다. 탭이 하나만 남아 탭 줄이 없으면 페이지 오른쪽 클릭 메뉴에서 되살린다.
+- 편집 모드에서는 전처럼 위젯 메뉴가 나온다.
+
+**안 읽음 표시**: Icon Only와 Custom Name 탭은 페이지 제목을 가려서 `(3)` 같은 안 읽음 표시도 보이지 않았다. 이제 배지로 보인다.
+
+| 페이지 제목 | 배지 |
+| --- | --- |
+| `(3) …`, Gmail의 `받은편지함 (3) - 주소` | 3 (100부터는 99+) |
+| `(9+) …` | 9+ |
+| Slack `! …` (멘션, DM) | ! |
+| Slack `* …`, Discord `• …` | 점 |
+
+**까다로웠던 포인트**
+
+- 이름을 쓰는 동안에도 다른 탭의 제목이 바뀌면 헤더가 다시 그려진다. 그때 글자를 다시 선택하면 다음 글자가 쓰던 이름을 지운다. 그래서 처음 한 번만 선택한다.
+- Esc를 그대로 두면 최대화한 위젯까지 닫힌다.
+- 이름을 쓰다가 다른 탭을 누르면, 누르는 순간 입력칸이 줄어 탭이 움직이고 클릭이 빗나갔다. 마우스 버튼을 뗀 뒤에 이름 쓰기를 끝낸다.
+- 보고 있지 않은 탭은 흐리게 그리는데, 배지까지 흐려졌다. 배지가 있는 탭은 흐리게 하지 않는다.
+- 좁은 위젯에서는 액션 바가 이름 칸을 가렸다. 이름을 쓰는 동안 액션 바를 숨긴다.
+- 배지는 페이지 제목만 읽는다. 제목이 `(1) 개요`인 문서에도 1이 나온다.
+
+**수정 파일**
+
+- **신규**: `src/renderer/widgets/webpage/unread.ts`
+- **수정**: `src/renderer/widgets/webpage/{settings,widget}.tsx`, `src/renderer/widgets/webpage/{actions,contextMenu,tempTabs}.ts`, `src/renderer/base/widgetApi.ts` (`badge`, `rename`, `menuOf`), `src/renderer/ui/components/widget/{widget.tsx,widgetViewModel.ts,widget.module.scss}`
+- **테스트**: `tests/renderer/widgets/webpage/{unread,settings,widget,contextMenu}.spec.ts`, `tests/renderer/ui/components/widget/widget.spec.tsx`
+
+## 127. 앱 밖에서도 보이는 안 읽음: 작업 표시줄, 트레이, 워크플로우 탭 *(2026-12-30)*
+
+안 읽음 배지 (#126)는 그 위젯을 볼 때만 보였다. 이제 AceDeck을 열지 않아도 안다.
+
+| 곳 | 보이는 것 |
+| --- | --- |
+| Windows 작업 표시줄의 AceDeck 아이콘 | 모든 Webpage 위젯의 합계 (다른 프로젝트 포함) |
+| Windows 트레이의 AceDeck 아이콘 | 같은 합계. 아이콘에는 점 (멘션이나 DM이 있으면 빨간색, 아니면 파란색), 숫자는 툴팁 (`AceDeck - 3 unread`) |
+| 워크플로우 탭 | 그 워크플로우의 Webpage 위젯 합계 |
+
+- 숫자가 있으면 숫자 (99+까지), 숫자 없이 멘션이나 DM만 있으면 `!`, 그 밖에는 점이다. 멘션이나 DM이 있으면 배지가 빨간색이다. 위젯 탭의 `!`도 빨간색이 되었다.
+- 제목을 그대로 보이는 탭, 탭이 하나인 위젯, 임시 탭도 센다.
+- **끄기**: 탭 오른쪽 클릭 메뉴의 Unread badge를 끄면 탭 배지와 합계에서 모두 빠진다. 제목이 거의 늘 `(9+)`인 사이트를 그 자리에서 뺄 수 있다. 그 위젯에서 같은 사이트와 로그인인 탭은 함께 꺼지고, 나중에 임시 탭으로 열어도 꺼진 채로 열린다. 탭이 하나인 위젯은 페이지 오른쪽 클릭 메뉴에 있다.
+- 창을 닫으면 작업 표시줄 아이콘이 없어진다. 트레이 아이콘은 남으므로 창을 닫아 둔 동안에도 안다.
+- macOS는 Dock 아이콘, Linux는 지원하는 작업 표시줄에 숫자를 보인다 (`app.setBadgeCount`). 이 두 OS에서는 확인하지 못했다. 트레이는 Windows만 바꿨다.
+
+**까다로웠던 포인트**
+
+- 같은 로그인으로 연 Notion 탭 네 개는 모두 같은 수를 보인다. 그대로 더하면 네 배가 된다. 세션과 사이트가 같으면 한 번만 센다. Gmail은 제목의 계정 주소로 나눈다.
+- 창을 닫으면 (트레이로 숨으면) 작업 표시줄 단추가 없어지고, 다시 열면 표시가 없는 새 단추가 생긴다. 창이 다시 나올 때 마지막 표시를 다시 둔다.
+- 트레이 아이콘은 16~24px이라 두 자리 숫자를 읽기 어렵고 `99+`는 읽히지 않는다. 그래서 점과 툴팁으로 나눴다. 점을 그린 아이콘은 화면 배율에 맞는 픽셀 크기로 만들어 Windows가 다시 늘이지 않게 한다.
+- 새 메시지가 오면 제목을 번갈아 바꾸는 페이지가 있다. 그대로 따라가면 탭 배지와 아이콘이 깜빡인다. 페이지마다 줄어든 값은 2초 (불러오는 중이면 10초) 기다렸다가 알린다. 직접 끄거나 탭을 닫으면 바로 바뀐다.
+- Gmail은 메일을 열면 제목에서 수가 사라지고, 임시보관함 제목에는 안 읽음이 아닌 수가 있다. 받은편지함에서 본 수를 그대로 둔다.
+- 제목이 바뀔 때마다가 아니라 안 읽음이 바뀔 때만 store에 쓰고, 합계가 바뀔 때만 main에 보낸다. 디스크에는 저장하지 않는다.
+- 떠 있는 위젯만 센다. Memory Saver가 내리거나 지운 위젯의 몫은 바로 사라진다.
+
+**수정 파일**
+
+- **신규**: `src/renderer/base/unread.ts`, `src/renderer/application/useCases/widget/setWidgetUnread.ts`, `src/renderer/application/useCases/browserWindow/initUnreadBadge.ts`, `src/renderer/infra/browserWindowProvider/unreadIcon.ts`, `src/renderer/ui/components/basic/unreadBadge/`, `src/main/application/interfaces/unreadBadgeProvider.ts`, `src/main/application/useCases/browserWindow/setUnreadBadge.ts`, `src/main/infra/unreadBadgeProvider/unreadBadgeProvider.ts`, `src/main/infra/trayProvider/unreadDot.ts`
+- **수정**: `src/renderer/widgets/webpage/{settings,widget}.tsx`, `src/renderer/widgets/webpage/{unread,tempTabs,actions,contextMenu}.ts`, `src/renderer/base/widgetApi.ts` (`setUnread`), `src/renderer/base/state/{ui,app}.ts` (`widgetUnread`), `src/renderer/ui/components/workflowSwitcher/`, `src/renderer/ui/components/widget/`, `src/common/ipc/channels.ts` (`set-unread-badge`), `src/main/controllers/browserWindow.ts`, `src/main/infra/trayProvider/trayProvider.ts`, `src/main/index.ts`, `src/renderer/init.ts`
+- **테스트**: `tests/renderer/base/unread.spec.ts`, `setWidgetUnread.spec.ts`, `initUnreadBadge.spec.ts`, `setUnreadBadge.spec.ts`, `unreadBadgeProvider.spec.ts`, `trayProvider.spec.ts`, `unreadDot.spec.ts`, `tests/renderer/widgets/webpage/{widget,unread,settings,contextMenu}.spec.ts`, `workflowSwitcher.spec.tsx`
+
+## 128. 카메라·마이크·위치는 사이트별로 묻기 *(2026-12-30)*
+
+전에는 Webpage 위젯의 페이지가 카메라, 마이크, 위치를 요청하면 묻지 않고 허용했다. 이제 처음 요청할 때 그 위젯 위에 바가 나온다. "meet.google.com wants to use your camera and microphone."처럼 어떤 사이트가 무엇을 원하는지 보이고, Allow나 Block을 누르면 사이트별로 기억한다. x (Not now)는 이번만 거부한다.
+
+| 처리 | 권한 |
+| --- | --- |
+| 묻기 | 카메라, 마이크, 위치, 클립보드 읽기 |
+| 전처럼 허용 | 알림, 전체 화면, 클립보드 쓰기, 저장소, 화면 켜 두기 등 |
+| 거부 | 화면 캡처, USB·HID·시리얼, NFC, 스마트카드, VR·AR, MIDI SysEx 등과 새로 생긴 모르는 권한 |
+
+- **답하기 전**: 페이지는 기다린다. 답하지 않고 다른 페이지로 가거나 닫으면 이번만 거부하고 기억하지 않는다. 숨은 탭의 질문은 그 탭을 열 때 보인다. 그동안 그 탭에 `?` 배지가 붙고, 마우스를 올리면 질문이 나온다. 안 읽음 합계 (#127)에는 넣지 않는다.
+- **다른 사이트가 끼워 넣은 페이지**: "zoom.us, embedded in example.com, wants to ..."처럼 두 사이트를 모두 보인다. 허용도 그 조합에만 적용된다.
+- **앱 안 팝업**: 팝업 창이 위젯을 덮으므로 팝업에 붙은 대화상자가 묻는다.
+- **바꾸기**: 페이지나 탭을 오른쪽 클릭하면 Site permissions에서 Allow, Block, Ask next time으로 바꾼다. 보고 있지 않은 탭도 그 탭의 메뉴 (#126)에서 바꾼다. 이미 켜진 카메라는 새로고침해야 꺼진다.
+- **임시 세션**: 결정을 디스크에 쓰지 않고, 앱을 끄면 잊는다. 저장된 결정도 쓰지 않으므로 따로 묻는다.
+
+**까다로웠던 포인트**
+
+- Electron의 권한 확인은 허용과 거부만 답할 수 있다. 정하지 않은 권한을 거부로 답하면 페이지가 요청조차 하지 않을 수 있어서 허용으로 답하고, 실제 접근은 요청 단계에서 막는다. 장치 이름 목록만은 답하기 전까지 숨긴다.
+- 페이지는 위젯이 준비되기 전 (dom-ready 전)에도 물을 수 있다. 이벤트로 보내면 사라지므로 상태로 보관한다.
+- 바의 버튼은 화면에 보인 지 0.5초 뒤에 눌린다. 페이지가 클릭 위치에 바를 띄우는 것을 막는다. 숨은 탭에서 기다리던 바는 탭을 연 때부터 센다. 새 창 알림이 가려졌다가 다시 나올 때도 새로 기다린다.
+- Electron은 어느 iframe이 요청했는지 주지 않는다. 주소로 찾으므로, 주소가 같고 origin이 다른 iframe이 섞이면 거부한다.
+
+**수정 파일**
+
+- **신규**: `src/common/base/sitePermission.ts`, `src/main/application/sitePermissions/{siteDecisions,sitePermissions}.ts`, `src/main/controllers/sitePermissions.ts`, `src/main/infra/permissions/{permissionPolicy,popupPermissionDialog}.ts`, `src/renderer/application/interfaces/sitePermissionProvider.ts`, `src/renderer/infra/sitePermissionProvider/sitePermissionProvider.ts`, `src/renderer/widgets/webpage/{sitePermissions,armedNotice}.ts`, `src/renderer/widgets/webpage/permissionBar.tsx`
+- **수정**: `src/main/infra/permissions/permissionHandler.ts`, `src/main/infra/browserWindow/browserWindow.ts`, `src/main/index.ts`, `src/common/ipc/channels.ts`, `src/renderer/base/widgetApi.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/infra/widgetEventRelay/widgetEventRelay.ts`, `src/renderer/init.ts`, `src/renderer/widgets/webpage/{widget.tsx,widget.module.scss,contextMenu.ts,index.ts}`
+- **테스트**: 신규 `sitePermission`, `siteDecisions`, `sitePermissions` (main 2개, renderer 1개), `popupPermissionDialog` spec. 수정 `permissionHandler`, `widgetEventRelay`, `getWidgetApi`, Webpage `widget`, `contextMenu` spec
+
+## 129. Webpage를 말로 조작하는 AI 패널 *(2026-12-30)*
+
+Webpage 위젯의 액션 바에 AI 버튼이 생겼다. 누르면 페이지 옆에 패널이 열린다. 할 일을 말하면 AI가 그때 보고 있는 탭에서, 보이는 상태 그대로 읽고 이동하고 입력하며 결과를 알려 준다. 페이지를 다시 읽지 않으므로 쓰던 글과 스크롤이 남는다. 따로 시키고 싶으면 +로 빈 탭을 열고 거기서 말하면 된다. AI는 이 PC에 설치하고 로그인한 Claude Code다. 조작하는 방법은 ego lite를 따랐다.
+
+| 하는 일 | 처리 |
+| --- | --- |
+| 읽기, 검색, 같은 사이트 안의 이동, 글자 입력, 빈 탭에서 처음 여는 사이트 | 묻지 않는다 |
+| 보내기, 삭제, 결제, 게시, 저장, 뜻을 알 수 없는 일, 처음 가는 사이트 | 확인 카드로 묻는다 |
+| 비밀번호와 카드 칸, 파일 첨부, 클립보드 | AI가 하지 못한다. 사용자에게 부탁한다 |
+
+- **확인 카드**: 누르려는 버튼, 그 주변의 글 (표의 어느 줄인지, 어느 채널인지, 칸이 아닌 곳에서 고른 값), 칸의 값, 실제로 나가는 내용을 보인다. 끌어 놓을 때는 놓는 자리도 보인다. 주변 글의 카드 번호와 주민등록번호는 가린다. AI가 한 말이 아니라 페이지와 요청에서 읽은 값이다. 버튼은 카드가 보인 지 0.5초 뒤에 눌린다. 허용은 그 동작 한 번뿐이고, 확인을 끄는 설정은 없다. 허용하는 사이에 페이지의 값이나 그 줄의 내용이 바뀌면 다시 묻고, 세 번을 물어도 계속 바뀌면 누르지 않는다. 거절하면 AI는 거기서 멈추고 알린다.
+- **거절한 뒤**: 페이지를 새로고침하지 않는다. 쓰던 글이 남아야 하기 때문이다. 페이지가 이미 보낸 것처럼 보일 수 있을 때는 패널이 "보내지 않았다"고 알리고, 되돌리는 방법과 새로고침 버튼을 준다. Notion처럼 바뀐 내용을 나중에 스스로 보내는 앱이 있다는 것도 함께 알린다. AI가 스스로 되돌리지는 않는다.
+- **일하는 동안**: 그 탭에 테두리와 "The AI is working in this tab"이 보이고, 마우스와 키가 페이지에 닿지 않는다. **Stop and take over**를 누르면 AI가 멈추고 바로 쓸 수 있다. 다른 탭이나 위젯은 그대로 쓴다.
+- **쓰던 글 지키기**: 사용자가 쓰던 글이 사라질 이동과 새로고침은 하지 않는다. AI는 새 임시 탭을 연다.
+- **다음 메시지**: 그때 보고 있는 탭에서 한다. 대화는 위젯마다 하나로 이어진다.
+- **진행과 멈춤**: AI가 무엇을 하는지 한 줄씩 나오고, 일하는 탭에 `AI` 배지가 붙는다. Stop을 누르면 멈춘다.
+- **패널 크기**: 폭은 끌어서 바꾸고 위젯마다 기억한다. 위젯이 좁으면 (560px 미만) 페이지 아래로 가고, 높이도 낮으면 위젯을 덮는다.
+- **준비가 안 됐을 때**: Claude Code가 없거나 로그인하지 않았으면 할 일을 알려 준다. 앱은 비밀번호나 토큰을 읽지 않는다.
+- **비용**: 패널을 쓰지 않으면 프로세스가 생기지 않고, 페이지에 아무것도 붙지 않는다. 일이 끝나면 페이지에서 떼어 낸다. 10분 조용하면 AI 프로그램을 끝내고, 다시 말하면 지난 대화를 이어 간다. 대화는 앱을 끄면 사라진다.
+- **개인 정보**: AI가 읽은 페이지의 글은 사용자의 Claude 계정으로 Anthropic에 간다.
+
+**구조**
+
+- Claude는 JavaScript 조각을 쓴다. 조각은 네트워크가 끊긴 숨은 페이지에서 돌고, ego lite의 SDK (`vendor/ego-browser`, MIT)가 worker thread에서 CDP 메시지로 바꾼다. main이 이것을 그 탭의 디버거로 보낸다. 그 길목에 문지기 (`gate.ts`)가 있어 SDK가 하는 모든 일이 거쳐 간다.
+- 문지기는 두 번 본다. 누르기 전에는 페이지의 실제 요소를, 누른 뒤에는 나가는 HTTP 요청과 소켓 메시지를 본다. 규칙은 `src/main/application/webpageAi/`에 순수 함수로 있다.
+- 문지기는 이미 열려 돌고 있는 페이지에 붙는다. 메시지를 보내면 AI가 생각하는 동안 먼저 붙어서, 페이지가 스스로 보내는 것을 배운다. 일이 끝나면 AI의 마지막 동작이 더 보낼 것이 없을 때 (길어야 10초) 떼고, 바꾼 함수를 모두 되돌린다. 그 전에 사용자가 그 탭을 만지면 바로 뗀다.
+
+**까다로웠던 포인트**
+
+- Slack이나 Notion은 소켓으로 끊임없이 말한다. 소켓이 있다고 모두 물으면 쓸 수 없고, 모두 보내면 놓친다. 페이지가 스스로 보내는 것을 배워 두고, 나머지는 메시지의 이름과 내용을 읽어 정한다.
+- 마우스를 누르면 Chromium이 그 페이지로 포커스를 옮긴다. 사용자가 다른 위젯에 쓰던 글자가 사라지고 한글 조합이 깨진다. 입력이 잠깐 멈춘 때 누르고, 포커스를 바로 돌려주고, 그 사이에 새어 들어온 키를 넘겨준다. PC가 바쁘면 누른 소식이 늦게 와서 돌려준 포커스를 다시 가져가므로, 실제로 돌아왔는지 확인하고 다시 돌려준다. 사용자가 다른 곳을 누르면 그곳이 새 자리다. 사용자가 다른 사이트 iframe 안의 칸에 쓰고 있었으면 그 칸까지 돌려준다. 위젯마다 AI가 일해도 앱 창 하나에 돌보는 곳은 하나이고, AI들은 차례로 누른다.
+- SDK는 목록과 날짜 칸을 클릭이 아니라 페이지 안의 코드로 바꾼다. 클릭과 키만 붙잡으면, 고르는 순간 저장하는 페이지가 묻지 않고 보낸다. 이 길과 주소를 직접 여는 길도 문지기를 거친다.
+- SDK에는 키 입력 1초, 동작 3초 같은 제한이 있다. 사용자가 카드를 읽는 동안 제한이 지나면, 허용해도 클릭이 되지 않는다. 사용자를 기다리는 동안 SDK의 시계를 멈춘다.
+- 카드를 읽는 사이에 페이지가 밀리면 허용한 버튼 자리에 다른 버튼이 온다. 누르기 직전에 같은 버튼인지 다시 본다.
+- 결제창의 카드 칸은 흔히 다른 사이트의 iframe 안에 있고, 바깥 페이지에서는 보이지 않는다. 그 안까지 들어가서 본다. 접근성 트리는 카드 번호를 그대로 주므로 AI에게 주기 전에 가린다.
+- AI가 일하는 숨은 탭을 `opacity: 0`으로 두면 Chromium이 그리지 않아서 스크롤이 1초에 한두 번만 된다. 0.001로 둔다.
+- 이미 돌던 페이지는 엔진의 원래 `send`를 쥐고 있을 수 있고, 그러면 함수를 감싸도 소용이 없다. 엔진의 함수 자체에 디버거 중단점을 건다. 그 자리에서 페이지를 세워 두고 물으면 탭이 얼므로, 묻지 않고 그 연결을 끊은 뒤 패널에 알린다. 공개 라이브러리 24개에는 이런 코드가 없었다.
+- 늦게 붙으면 그 페이지의 평소 통신을 몰라서 쓸데없는 질문이 두 배가 됐다. AI가 생각하는 몇 초 동안 먼저 붙어 배우게 하자 예전 수준으로 돌아왔다.
+- 사용자의 탭에서는 남의 것까지 붙잡기 쉽다. 사용자가 누른 뒤에 나가는 것, 사용자가 쓰는 다른 탭이 보내는 것은 AI의 것으로 묻지 않는다.
+- 오래된 사내 웹사이트는 `location.href='delete.do?no=3'`처럼 주소를 여는 것만으로 지운다. 처음에는 fetch만 보고 이동, 새 창, iframe, 그림, 스크립트는 그냥 보냈다. 주소가 일을 한다고 말하면 요청의 종류와 상관없이 묻는다. `delete.png` 같은 파일과 `cancel-policy` 같은 안내 페이지는 묻지 않는다.
+- 붙잡은 이동을 취소만 하면 페이지가 오류 화면으로 바뀌고 쓰던 글이 사라진다. 이동을 먼저 멈추고 취소한다.
+- 페이지가 `confirm()`을 부르면 Electron이 운영체제의 확인 창을 따로 띄운다. AI가 일하는 동안은 카드로만 묻는다.
+- CSS로 그린 스위치와 체크박스, 아이콘 글꼴 버튼은 가운데가 `::before`나 `::after`다. CDP는 그 자리의 요소로 가상 요소를 주므로, 그것을 가진 진짜 요소를 읽어야 누를 수 있다.
+- `draggable`로 끌면 Chromium이 끌기를 운영체제에 넘긴다. AI의 마우스로는 놓을 수 없어서, AI가 끄는 동안만 가로채 페이지에 직접 알린다. `<webview>`에서는 맨 위로 보낸 끌기가 다른 사이트의 iframe까지 내려가지 않는다.
+- 문서 편집기의 Enter는 줄을 바꾸고, 채팅의 Enter는 보낸다. 모양만으로는 가를 수 없다. 문서처럼 보이면 먼저 누르되 나가는 것을 붙잡아 두고, 줄이 정말 늘었는지 확인한 뒤에 보낸다.
+- 확인 카드에 "승인"만 보이면 AI가 틀린 줄을 골라도 알 수 없다. 줄의 글을 보이고, 묻는 동안 같은 버튼이 다른 줄의 것이 되면 다시 묻는다.
+- React는 친 글자를 `defaultValue`에도 넣는다. 값만 비교하면 쓰던 글이 없는 것으로 보인다. `:user-valid`와 포커스도 함께 본다.
+- `<webview>`는 DOM에서 옮기면 페이지를 다시 불러온다. 패널을 여닫아도 페이지의 자리는 그대로 둔다.
+- 빈 `<webview>`에 포커스가 있으면 `paste`가 앱에 오지 않는다. 빈 탭에서는 webview를 `inert`로 두고 탭 자리가 키를 받는다. 붙여넣은 주소는 webview를 이동시키지 않고 새 임시 탭으로 바꿔 연다. +를 누른 직후에는 webview가 아직 이동할 수 없기 때문이다.
+
+**+ 버튼과 새 탭의 시작 페이지**
+
+- +는 빈 임시 탭을 연다. 앱 설정의 **Start Page of New Tabs**에 주소를 적으면 그 페이지를 연다. 비워 두면 빈 탭이다. 새 탭은 연 탭의 로그인을 그대로 쓴다.
+- 탭이 하나뿐인 위젯에도 머리글 오른쪽 끝에 +가 있다. 제목은 전과 같고, 누르면 탭 줄이 나온다. 임시 탭을 모두 닫으면 제목으로 돌아간다. 원래 페이지는 다시 읽지 않는다.
+- 빈 탭은 이름이 New Tab이고 배경이 테마를 따른다. 주소 복사처럼 할 수 없는 버튼은 꺼진다. 닫은 빈 탭은 되살리기 목록에 넣지 않는다.
+- 빈 탭에서 `Ctrl+V` (macOS는 `Cmd+V`)를 누르면 복사해 둔 주소가 그 탭에서 열린다. +를 누른 뒤나 빈 탭을 고른 뒤 바로 된다. `http(s)://`로 시작하는 주소와, 앞이 빠졌어도 분명한 주소 (`example.com/a`, `localhost:3000`)를 연다. 문장, 여러 줄, 파일 이름, `javascript:`나 `file:` 같은 것이면 아무 일도 하지 않는다. 클립보드는 누른 순간에만 읽는다. 주소창과 빈 탭의 안내 글은 없고, + 버튼의 툴팁이 알려 준다.
+- 보던 페이지를 하나 더 여는 것은 탭 오른쪽 클릭 메뉴로 옮겼다 (**Open this page in a temporary tab**). 탭이 하나뿐이면 페이지 오른쪽 클릭 메뉴에 있다.
+
+**수정 파일**
+
+- **신규**: `vendor/ego-browser/`, `src/common/base/webpageAi.ts`, `src/main/application/interfaces/aiAgent.ts`, `src/main/application/webpageAi/`, `src/main/infra/webpageAi/`, `src/main/infra/utils/readFrame.ts`, `src/main/controllers/webpageAi.ts`, `src/renderer/preload/aiSandbox.ts`, `src/renderer/application/interfaces/webpageAiProvider.ts`, `src/renderer/infra/webpageAiProvider/`, `src/renderer/widgets/webpage/{aiChat.ts,aiPanel.tsx,aiPanel.module.scss,aiSplit.tsx,aiText.tsx,pastedAddress.ts,icons/ai.svg}`
+- **수정**: `src/main/index.ts`, `src/main/infra/browserWindow/browserWindow.ts`, `src/main/infra/permissions/permissionHandler.ts`, `src/main/infra/ipcMain/ipcMain.ts`, `src/common/ipc/channels.ts`, `src/renderer/init.ts`, `src/renderer/base/widgetApi.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`, `src/renderer/infra/widgetEventRelay/widgetEventRelay.ts`, `src/renderer/widgets/webpage/{widget.tsx,widget.module.scss,actionBar.ts,actions.ts,contextMenu.ts,tempTabs.ts,index.ts}`, `src/renderer/base/{appConfig.ts,state/ui.ts}`, `src/renderer/ui/components/applicationSettings/applicationSettings.tsx`, `src/renderer/ui/components/widget/{widget.tsx,widget.module.scss}`, `webpack.main.config.js`, `webpack.preload.config.js`
+- **테스트**: 신규 `tests/main/application/webpageAi/`, `tests/main/infra/webpageAi/`, `tests/main/controllers/webpageAi.spec.ts`, `tests/renderer/widgets/webpage/{aiChat,aiPanel,aiSplit,aiText,pastedAddress}`. 수정 Webpage `widget`, `actionBar`, `settings`, `widgetEventRelay`, `getWidgetApi` spec
 
 ## 부록: 참고 문서
 

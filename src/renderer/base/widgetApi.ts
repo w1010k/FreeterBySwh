@@ -7,11 +7,13 @@ import { EntityId } from '@/base/entity';
 import { WidgetContextMenuFactory, WidgetSettings } from '@/base/widget';
 import { ActionBarItems } from './actionBar';
 import { ProcessInfo } from '@common/base/process';
+import { PermissionSite, SitePermissionAnswer, SitePermissionDecision, SitePermissionKind } from '@common/base/sitePermission';
 import { SystemStats } from '@common/base/systemStats';
 import { IpcPtyCreateArgs, IpcPtyCreateRes, ShellOption } from '@common/ipc/channels';
 import { MenuItems } from '@common/base/menu';
 import { OpenDialogResult, OpenDirDialogConfig, OpenFileDialogConfig } from '@common/base/dialog';
 import { TelemetryActivityPayload, TelemetryActivityType } from '@common/base/telemetry';
+import { UnreadBadge, UnreadSource } from '@/base/unread';
 
 /**
  * Tabs rendered by the widget shell in the header, replacing the widget name.
@@ -28,6 +30,9 @@ export interface WidgetHeaderTabs {
     loading?: boolean;
     /** Status icon (raw SVG string) shown after the label, e.g. audio playing/muted. */
     audioIcon?: string;
+    badge?: UnreadBadge;
+    /** Given: a text field stands in for the label. `onDone` gets the new name, or null when the user pressed Esc or left it as it was. */
+    rename?: { value: string; onDone: (name: string | null) => void };
     /** False: no x on this tab, though the widget gives `onClose`. */
     closable?: boolean;
     /** False: `onMove` does not take this tab. */
@@ -35,13 +40,20 @@ export interface WidgetHeaderTabs {
   }>;
   active: number;
   onSelect: (index: number) => void;
-  /** Given: a + after the tabs adds one (e.g. a Terminal's new shell); `addTitle` names it. */
+  /**
+   * Given: a + after the tabs adds one (e.g. a Terminal's new shell); `addTitle` names it. With an empty list of tabs, the
+   * header shows the title as usual, and the + after it.
+   */
   onAdd?: () => void;
   addTitle?: string;
+  /** A second line of the tooltip of +. */
+  addHint?: string;
   /** Given: a button next to + shows these choices (e.g. which shell a new tab runs). */
   addMenu?: MenuItems;
   /** Given: each tab has an x that closes it. */
   onClose?: (index: number) => void;
+  /** Given: the menu a right-click on a tab opens (not in Edit Mode). */
+  menuOf?: (index: number) => MenuItems;
   /** Given: the tabs stay in the header in Edit Mode, where dragging the tab `from` onto the tab `to` puts it in that place. */
   onMove?: (from: number, to: number) => void;
 }
@@ -57,6 +69,11 @@ interface WidgetApiCommon {
    * clear.
    */
   readonly setDynamicTitle: (title: string | null) => void;
+  /**
+   * Tell the app what is unread in this widget, for the workflow tab and the taskbar icon. Pass an empty list when
+   * nothing is, and on unmount.
+   */
+  readonly setUnread: (sources: readonly UnreadSource[]) => void;
   /**
    * Record a semantic activity-timeline event (search, page visit, file open,
    * to-do done) for local usage analytics. No-op unless the user opted in.
@@ -77,6 +94,8 @@ interface WidgetApiCommon {
    * settings. Does nothing in the settings preview.
    */
   readonly updateSettings: (update: (settings: WidgetSettings) => WidgetSettings) => void;
+  /** The start page of new tabs, from the Application Settings. Empty: a blank page. */
+  readonly getNewTabUrl: () => string;
 }
 
 export interface WidgetApiWidget<T extends object = object> {
@@ -165,6 +184,27 @@ interface WidgetApiModules {
     /** Machine-translates page text (Webpage widget). Same order and length as `texts`; rejects on failure. */
     translateTexts: (texts: string[]) => Promise<string[]>;
   }
+  /** What the user lets the web pages of a <webview> do (its `getWebContentsId()` is `guestId`). */
+  readonly sitePermissions: {
+    /** Answers the question main asks about the page. */
+    answer: (guestId: number, questionId: number, answer: SitePermissionAnswer) => Promise<void>;
+    /** Changes what was decided for a site on the page. `null`: ask again next time. */
+    change: (guestId: number, site: PermissionSite, kind: SitePermissionKind, decision: SitePermissionDecision | null) => Promise<void>;
+  };
+  /** The AI that works in the Webpage widget. What it says comes to `aiChat.ts`. */
+  readonly ai: {
+    /** `guestId`: the webContents id of the tab the user looks at. The AI works there. Null: its page is not there yet. */
+    send: (text: string, guestId: number | null) => Promise<void>;
+    stop: () => Promise<void>;
+    /** Answers a question of the gate: what the AI wants to do cannot be undone. */
+    answer: (askId: number, isAllowed: boolean) => Promise<void>;
+    /** Gives the AI the tab it asked for (its webContents id). Null: there is no room for one. */
+    tabOpened: (requestId: number, guestId: number | null) => Promise<void>;
+    /** Loads a page again, although something on it is not saved. */
+    reload: (guestId: number) => Promise<void>;
+    /** Forgets the conversation. */
+    close: () => Promise<void>;
+  };
   /** In-app terminals: shells in pseudo-terminals run by the main process. */
   readonly pty: WidgetApiPty;
 }
@@ -180,6 +220,7 @@ export interface WidgetApiHandlers {
   readonly setContextMenuFactory: (factory: WidgetContextMenuFactory) => void;
   readonly exposeApi: (api: object) => void;
   readonly setDynamicTitle: (title: string | null) => void;
+  readonly setUnread: (sources: readonly UnreadSource[]) => void;
   readonly logActivity: (type: TelemetryActivityType, payload?: TelemetryActivityPayload) => void;
 }
 

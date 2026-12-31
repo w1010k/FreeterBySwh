@@ -211,7 +211,7 @@
 - 원인: 영속 상태의 `ui`는 `pickPersistentUi`가 런타임 상태에서 필드를 destructure로 빼서 만든다. 빼지 않은 `ui` 필드는 모두 저장된다.
 - 규칙: 런타임 전용 `ui` 필드를 추가하면 `pickPersistentUi`의 제외 목록에 넣고, `createUiState`와 테스트 fixture
   (`tests/renderer/base/state/fixtures/appState.ts`)에 기본값을 넣는다. 현재 제외 목록: `copy`, `dragDrop`, `editMode`, `palette`,
-  `memSaver`, `modalScreens`, `worktable`, `widgetDynamicTitles`, `systemThemeKind`, `appMenuLabels`, 위젯의 `exposedApi`.
+  `memSaver`, `modalScreens`, `worktable`, `widgetDynamicTitles`, `widgetUnread`, `systemThemeKind`, `appMenuLabels`, 위젯의 `exposedApi`.
 - 근거: CHANGES #11, `src/renderer/base/state/app.ts` `pickPersistentUi`, `createPersistentAppState`
 
 #### 영속 상태 병합의 깊이
@@ -432,10 +432,18 @@
 - 원인: 이 이동은 세션 권한 요청 `openExternal`로 처리되고, 요청의 `externalURL`에 대상 주소가 들어 있다. 앱에는 처리기가 없었고, Electron은 처리기가 없으면 모든
   권한 요청을 자동 승인한다 (Electron 보안 문서 5번). Electron 42.3.3 숨김 창 실험 (2026-10-05)으로 일반 창과 `<webview>` 모두에서 요청이 생기는 것을 확인했다.
 - 규칙: 처리기는 `registerPermissionHandler`가 기본 세션과 `session-created`로 이후의 모든 세션 (webview 파티션 포함)에 건다. 처리기는 세션마다 하나라서 다른 곳에서
-  `setPermissionRequestHandler`를 다시 호출하면 이 처리기를 덮어쓴다. 권한 정책은 `shouldGrantPermission`에 모은다. `openExternal` 외의 권한 (알림, 카메라, 마이크
-  등)은 지금 Electron 기본값처럼 모두 승인한다. 이 정책을 바꾸면 Webpage 위젯 안 웹앱 (화상 회의, 알림)의 동작이 바뀐다.
-- 근거: CHANGES #88, `src/main/infra/permissions/permissionHandler.ts` `registerPermissionHandler`, `shouldGrantPermission`, `src/main/index.ts`,
-  `src/main/infra/downloads/downloadManager.ts` (같은 세션 등록 방식)
+  `setPermissionRequestHandler`를 다시 호출하면 이 처리기를 덮어쓴다. 권한 정책은 `permissionPolicy.ts`의 표에 모은다 [fork #128].
+- 근거: CHANGES #88 #128, `src/main/infra/permissions/permissionHandler.ts` `registerPermissionHandler`, `src/main/infra/permissions/permissionPolicy.ts`,
+  `src/main/index.ts`, `src/main/infra/downloads/downloadManager.ts` (같은 세션 등록 방식)
+
+#### 권한 확인 처리기에는 "아직 묻지 않음"이 없다
+
+- 출처: `[fork #128]`
+- 증상: (개발 중 확인) 확인 처리기 (`setPermissionCheckHandler`)가 `false`를 주면 `navigator.permissions.query`가 `denied`를 돌려준다. 페이지는 차단된 줄 알고 요청하지 않을 수 있다.
+- 원인: 처리기는 참과 거짓만 답한다. `prompt`가 없다. 앱에 처리기가 없으면 Electron은 거의 모두 참으로 답한다. 예외는 `deprecated-sync-clipboard-read`로, 처리기를 달 때 거짓을 직접 줘야 한다.
+- 규칙: 정하지 않은 권한은 참으로 답한다. Electron 45.8.2에서 카메라, 마이크, 위치, 클립보드 읽기는 확인이 참이어도 요청 처리기를 거치는 것을 확인했다 (2026-12-30). 새 권한을 "묻기"로 옮길 때는 이것부터 다시 확인한다.
+  `local-fonts`, `hid`, `usb`, `serial`은 요청 없이 확인만 온다. `enumerateDevices`의 확인에는 `securityOrigin`이 있고 `permissions.query`의 확인에는 없다. 이 차이로 장치 이름만 숨긴다.
+- 근거: `src/main/infra/permissions/permissionHandler.ts` `registerPermissionHandler`
 
 #### preload의 removeListener
 
@@ -566,6 +574,96 @@
   `input.code`(`KeyT`, `KeyR`, `KeyF`)로 비교한다. 확대는 `input.key === '+'`만 받는다 (Windows 일부 레이아웃에서 `=`가 오지 않음). `Tab` 분기는
   `!input.meta`로 macOS `Cmd+Tab`을 건드리지 않는다.
 - 근거: CHANGES #6, #24, #25, #27, #29, `src/main/infra/browserWindow/guestKeyPolicy.ts`, `src/main/infra/browserWindow/browserWindow.ts`
+
+#### Webpage의 AI: 문지기가 보지 못하는 길
+
+- 출처: `[fork #129]`
+- 증상: AI가 목록에서 값을 고르자 페이지가 저장 요청을 보냈는데 묻지 않았다.
+- 원인: 문지기가 `Input.*`만 보고 있었다. ego SDK는 `<select>`와 날짜·색·범위 칸을 `Runtime.callFunctionOn`으로 바꾸고 `change`를 직접 일으킨다. 진행 중인 동작이 없으면 나가는 것은 페이지가 스스로 보내는 것으로 보고 보낸다.
+- 규칙: SDK가 페이지에 무언가를 하는 새 길이 생기면 `gate.ts` `around`에 먼저 넣는다. `egoSource.spec.ts`가 `dispatchEvent`를 부르는 SDK 파일과 함수 이름을 확인한다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/gate.ts`
+
+#### `opacity: 0`인 webview는 그려지지 않는다
+
+- 출처: `[fork #129]`
+- 증상: 숨은 탭에서 AI가 일할 때 스크롤이 필요한 클릭이 느리거나 3초 제한에 걸려 실패했다.
+- 원인: `opacity`가 0이면 Chromium이 그 화면을 그리지 않는 것으로 보고, 휠처럼 화면을 기다리는 입력을 드물게 처리한다. `requestAnimationFrame`의 빈도로는 드러나지 않는다.
+- 규칙: 보이지 않지만 움직여야 하는 webview는 `opacity: 0.001`로 둔다 (`widget.tsx` `drawnButUnseen`). 쓰지 않을 때는 `visibility: hidden`으로 되돌린다.
+- 근거: CHANGES #129, `src/renderer/widgets/webpage/widget.tsx`
+
+#### `DOM.getNodeForLocation`의 좌표
+
+- 출처: `[fork #129]`
+- 증상: 스크롤한 페이지에서 AI의 클릭이 실패하거나, 문지기가 눌릴 버튼이 아닌 다른 요소를 보고 판정했다.
+- 원인: 이 CDP 명령의 좌표는 창이 아니라 문서의 처음부터 센다. 마우스 명령의 좌표는 창을 기준으로 한다.
+- 규칙: `Page.getLayoutMetrics`의 `cssLayoutViewport` 위치를 더한다 (`gate.ts` `elementAt`). 좌표를 다루는 시험은 스크롤한 페이지, 스크롤 상자, iframe, 확대한 페이지에서도 한다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/gate.ts`
+
+#### 돌고 있는 페이지에 나중에 붙기
+
+- 출처: `[fork #129]`
+- 증상: 페이지가 미리 쥐고 있던 `WebSocket.prototype.send`로 보내면 훅이 모른다. 다른 사이트 iframe이 이미 있으면 snapshot이 실패한다.
+- 원인: 훅은 페이지의 함수만 바꾼다. `Target.attachedToTarget`은 SDK가 오기 전에 지나갔다. `Target.getTargets`는 필터를 주지 않으면 `Target.setDiscoverTargets`의 필터를 쓴다.
+- 규칙: 엔진의 함수에는 `Debugger.setBreakpointOnFunctionCall`을 건다 (`nativeGuard.ts`). 조건식은 부르는 쪽의 `this`와 `arguments`를 본다. 사라진 iframe의 함수는 멈추지 않지만 조건식은 돌므로 그 안에서 끊는다. 멈춘 자리에서 사용자를 기다리지 않는다. 같은 프로세스의 탭까지 언다. 새로 온 SDK에는 있던 iframe을 다시 알린다 (`tellOfChildren`). `Target.getTargets`에는 늘 필터를 준다.
+- 규칙: 페이지에서 떼어 낼 때는 훅을 먼저 되돌리고 디버거를 뗀다. 순서가 바뀌면 붙잡힌 메시지가 영원히 나가지 않는다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/{nativeGuard,pageHook,egoBridge}.ts`
+
+#### 붙잡은 이동을 취소하면 페이지가 사라진다
+
+- 출처: `[fork #129]`
+- 증상: 폼 제출이나 `location.href`로 나가는 요청을 `webRequest`에서 취소하자 페이지가 오류 화면으로 바뀌고 쓰던 글이 없어졌다.
+- 원인: Chromium은 막힌 이동에 오류 페이지를 연다.
+- 규칙: `mainFrame` 요청은 `webContents.stop()`을 먼저 부르고 취소한다 (`gate.ts` `stopLeaving`). `stop()`은 탭 전체가 불러오던 것을 끊으므로 iframe에는 쓰지 않는다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/gate.ts`
+
+#### 페이지의 확인 창이 두 곳에 뜬다
+
+- 출처: `[fork #129]`
+- 증상: AI가 누른 버튼이 `confirm()`을 부르면 확인 카드와 함께 운영체제의 확인 창도 뜬다. 카드에 답해도 그 창은 남는다.
+- 원인: Electron은 CDP의 `Page` 도메인이 켜져 있어도 `-run-dialog` 이벤트로 자기 창을 띄운다.
+- 규칙: AI가 일하는 동안 그 이벤트의 리스너를 떼어 두고, AI의 동작에서 온 것이 아니면 원래 리스너에 넘기고, 끝나면 되돌린다 (`egoBridge.ts` `holdDialogs`). 문서에 없는 이벤트이므로 Electron을 올릴 때 다시 확인한다. 시험은 `dialog.showMessageBox`가 불렸는지도 본다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/egoBridge.ts`
+
+#### 사라진 iframe에 보낸 입력은 답이 없을 수 있다
+
+- 출처: `[fork #129]`
+- 증상: 다른 사이트 iframe에서 Escape로 그 iframe을 닫자 드물게 명령이 15초 동안 끝나지 않았다.
+- 원인: 추정이다. 세션이 끝나는 순간 보낸 명령에 Chromium이 답하지 않는 때가 있다. 고친 뒤 42번 되풀이해 나오지 않았다.
+- 규칙: 자식 세션에 보내는 `Input.*`은 그 세션이 끝나는 것과 함께 기다린다 (`egoBridge.ts` `deliver`).
+- 근거: CHANGES #129, `src/main/infra/webpageAi/egoBridge.ts`
+
+#### 시험 앱이 사용자의 단축키와 화면을 건드린다
+
+- 출처: `[fork #129]`
+- 증상: 시험하려고 앱을 띄우자 사용자 화면에 단축키를 켤 수 없다는 창이 떴다.
+- 원인: 설치된 앱과 시험 앱이 같은 전역 단축키를 쓴다. 시험 앱이 먼저 잡으면 설치된 앱이 못 쓴다.
+- 규칙: 앱을 띄우는 시험은 `globalShortcut`을 흉내로 바꾸고, `dialog`를 가로채 예상하지 못한 알림을 실패로 친다. 창은 화면 밖에 둔다. 창 메시지로 키를 넣는 시험은 창을 활성화해서 사용자가 치던 글자를 가져온다. 별도의 Windows 데스크톱 (`CreateDesktop`)에서 돌린다.
+- 근거: CHANGES #129, `src/renderer/application/useCases/globalShortcut/initMainShortcut.ts`
+
+#### 클릭은 포커스를 가져간다
+
+- 출처: `[fork #129]`
+- 증상: 숨은 페이지에 `sendInputEvent`나 CDP로 마우스를 누르면 사용자가 다른 곳에 치던 글자가 그 페이지로 간다. 한글은 조합이 깨진다.
+- 원인: Chromium은 마우스를 누르는 순간 그 페이지로 포커스를 옮긴다. 끌 수 없다.
+- 규칙: 게스트에 마우스를 누르는 코드는 `createFocusKeeper`의 `press`를 거친다. 시험은 CDP로 넣은 키로 하지 않는다. 그런 키는 `before-input-event`를 지나지 않아 실제와 다르다. 창 메시지로 넣는다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/focusKeeper.ts`
+
+#### 돌려준 포커스를 다시 빼앗긴다
+
+- 출처: `[fork #129]`
+- 증상: PC가 바쁠 때 AI가 누른 뒤 사용자가 치던 글자가 AI의 페이지나 다른 칸으로 가거나 사라진다. 한 번 잃으면 그 뒤의 글자를 모두 잃는다.
+- 원인: 포커스는 프로세스 사이를 오간다. 돌려준 뒤에도 누른 소식이 늦게 와서 다시 가져가고, 돌려주는 명령이 사용자의 클릭보다 늦게 끝나기도 한다. `webContents.isFocused()`는 활성 창의 모든 웹뷰에서 true라서 알려 주지 못하고, 앱 화면의 `document.activeElement`도 실제와 다를 때가 있다.
+  웹뷰에 포커스를 돌려주면 바깥 페이지까지만 간다. 다른 사이트 iframe 안의 칸은 포커스를 잃는다.
+- 규칙: 돌려주고 끝내지 않는다. 그 페이지의 `document.hasFocus()`로 확인하고 다시 돌려준다. iframe은 그 안에서 확인하고 돌려준다. 사용자의 클릭은 `before-mouse-event`로 듣는다. `input-event`는 iframe 안의 클릭을 알리지 않는다. 시험은 AI가 누르기 시작한 뒤에 부하를 걸고, 쓰는 동안 누른 횟수를 함께 센다. 부하를 먼저 걸면 AI가 한 번도 누르지 않아 통과한 것처럼 보인다. 글자 비율이 아니라 어긋난 실행 수로 비교한다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/focusKeeper.ts`
+
+#### 붙잡은 이동과 페이지의 침묵
+
+- 출처: `[fork #129]`
+- 증상: 폼이 스스로 제출된 뒤 확인 카드가 나오지 않고 요청도 나가지 않았다.
+- 원인: 다른 문서로 넘어가는 요청을 `webRequest`에서 붙잡고 있으면 그 페이지는 `Runtime.evaluate`에 답하지 않는다. 화면의 변화를 읽고 정하려던 코드가 끝없이 기다렸다.
+- 규칙: 요청을 붙잡은 채로 페이지에 물을 때는 시간 제한을 둔다 (`onlyMoved`).
+- 근거: CHANGES #129, `src/main/application/webpageAi/screenOutcome.ts`
 
 #### 게스트 안의 휠·키 가로채기
 
@@ -722,7 +820,7 @@
 - 증상: Webpage 위젯에서 `Ctrl+Tab`으로 워크플로우를 바꾼 뒤에도 친 글자가 보이지 않는 페이지로 간다.
 - 원인: Chromium은 `inert`나 `visibility: hidden`이 된 보통 요소의 포커스를 스스로 빼지만 `<webview>`는 `document.activeElement`로 남긴다 (Electron 45.8.1에서 확인).
 - 규칙: webview가 들어갈 수 있는 영역을 `inert`로 만들면 effect에서 `releaseInertFocus()`를 부른다. 적용된 곳: `widgetLayout.tsx` (숨은 워크플로우), `widget.tsx` (편집 모드),
-  Webpage `widget.tsx` (숨은 탭). 포커스를 되돌려 주는 코드는 `focus()` 전에 `closest('[inert]')`를 확인한다 (`titleBar.tsx` `leaveBar`, `app.tsx` `ModalLayer`). webview의 `focus()`는
+  Webpage `widget.tsx` (숨은 탭, 빈 탭). 포커스를 되돌려 주는 코드는 `focus()` 전에 `closest('[inert]')`를 확인한다 (`titleBar.tsx` `leaveBar`, `app.tsx` `ModalLayer`). webview의 `focus()`는
   inert여도 동작한다. 모달 화면은 대화상자가 포커스를 가져가므로 필요 없다.
 - 근거: CHANGES #123, `src/renderer/helpers/releaseInertFocus.ts`
 
@@ -741,6 +839,30 @@
 - 원인: 위젯 전환 뒤에도 키보드 포커스가 이전 webview에 남는 경우가 많다. 일부 Windows 드라이버는 `WM_APPCOMMAND`를 만들지 않는다.
 - 규칙: 대상은 커서 아래 webview다 (`elementFromPoint`). 이벤트는 `app-command`와 `hookWindowMessage(WM_XBUTTONUP)` 두 경로로 받는다.
 - 근거: CHANGES #4, `src/main/infra/browserWindow/browserWindow.ts`
+
+#### 사라진 frame 읽기
+
+- 출처: `[fork #128]`
+- 증상: PC가 바쁠 때 `Render frame was disposed before WebFrameMain could be accessed`가 main에서 잡히지 않고 난다. 사용자에게는 오류 창이 뜬다.
+- 원인: `webContents.mainFrame`을 얻은 뒤에도 frame이 사라질 수 있고, 그 뒤에는 어느 속성을 읽어도 예외가 난다. 얻는 곳만 감싸면 막지 못한다.
+- 규칙: `WebFrameMain`의 속성은 `readFrame`으로 읽는다. null은 "사라짐"이고, 허용으로 다루지 않는다.
+- 근거: CHANGES #128, `src/main/infra/utils/readFrame.ts`, `src/main/infra/permissions/permissionHandler.ts`
+
+#### AI가 끄는 `draggable`
+
+- 출처: `[fork #129]`
+- 증상: `dragstart` 다음에 바로 `dragend`가 오고 놓이지 않는다. 다른 사이트의 iframe 안에서는 `dragover`가 오지 않는다.
+- 원인: Chromium이 끌기를 운영체제에 넘긴다. `Input.setInterceptDrags`로 가로챌 수 있다. `<webview>`의 맨 위 세션으로 보낸 `Input.dispatchDragEvent`는 다른 사이트의 iframe까지 내려가지 않는다. 일반 창에서는 내려가므로 작은 실험만으로는 놓친다.
+- 규칙: 가로채기는 맨 위 세션에서 켜고, 걸음은 그 자리의 frame 세션으로 보낸다. 잡으면 바로 끄고, 끝나지 않은 끌기는 `dragCancel`로 끝낸다.
+- 근거: CHANGES #129, `src/main/infra/webpageAi/egoBridge.ts`
+
+#### 빈 탭의 붙여넣기
+
+- 출처: `[fork #129]`
+- 증상: 빈 탭 안쪽을 마우스로 누른 뒤 Ctrl+V를 눌러도 아무 일이 없다. jsdom 시험은 통과한다.
+- 원인: 포커스가 빈 `<webview>`에 있으면 `paste`가 그 페이지로 가고 앱에는 오지 않는다. webview의 focus 이벤트에서 `focus()`로 되돌려도 실제 앱에서는 webview에 남았다 (Electron 45.8.2에서 확인).
+- 규칙: 앱이 키를 받아야 하는 동안에는 webview를 `inert`로 두고 바깥 요소에 포커스를 준다. webview가 받던 키와 마우스 버튼 (Alt+←와 Alt+→, 사이드 버튼)은 따로 이어 준다. 포커스와 키는 실제 앱에서 시험한다.
+- 근거: CHANGES #129, `src/renderer/widgets/webpage/widget.tsx`, `src/renderer/widgets/webpage/pastedAddress.ts`
 
 #### IME 조합 입력
 
@@ -968,6 +1090,14 @@
 - 근거: CHANGES #26, `src/renderer/widgets/to-do-list/todoStore.ts` `resetTodoListStore`
 
 ### 플랫폼
+
+#### 작업 표시줄 표시와 창 숨기기
+
+- 출처: `[fork #127]`
+- 증상: (회피) 창을 닫아 트레이로 보냈다가 다시 열면 작업 표시줄 아이콘의 안 읽음 표시가 없다.
+- 원인: Windows는 창을 숨기면 작업 표시줄 단추를 없애고, 다시 보일 때 새로 만든다. `setOverlayIcon`으로 둔 그림은 옛 단추와 함께 사라진다. 숨어 있는 동안 불러도 남지 않는다.
+- 규칙: 마지막 값을 기억하고 창의 `show` 이벤트에서 다시 둔다.
+- 근거: `src/main/infra/unreadBadgeProvider/unreadBadgeProvider.ts`
 
 #### Windows 경로의 대소문자
 

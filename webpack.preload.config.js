@@ -18,6 +18,7 @@ module.exports = {
   devtool: isProd ? undefined : 'eval',
   entry: {
     preload: path.join(__dirname, 'src', 'renderer', 'preload', 'index.ts'),
+    aiSandbox: path.join(__dirname, 'src', 'renderer', 'preload', 'aiSandbox.ts'),
   },
   output: {
     path: path.join(__dirname, 'build'),

@@ -7,6 +7,7 @@ import { ipcMain as electronIpcMain, IpcMainEvent as ElectronIpcMainEvent, IpcMa
 import { IpcMain, IpcMainEvent, IpcMainEventValidator, IpcMainListener } from '@/controllers/interfaces/ipcMain';
 import { BrowserWindow } from '@/application/interfaces/browserWindow';
 import { WebContents } from '@/application/interfaces/webContents';
+import { readFrame } from '@/infra/utils/readFrame';
 
 type ElectronIpcMainListener = (event: ElectronIpcMainEvent, ...args: unknown[]) => void;
 
@@ -17,8 +18,8 @@ function getBrowserWindowFromEventSender(sender: WebContents): BrowserWindow | n
 const electronEventToAppEvent: (event: ElectronIpcMainEvent | ElectronIpcMainInvokeEvent) => IpcMainEvent =
   event => ({
     sender: event.sender,
-    senderFrame: event.senderFrame,
-    isSenderFrameMain: event.senderFrame?.parent === null,
+    senderFrame: readFrame(() => event.senderFrame && { url: event.senderFrame.url }),
+    isSenderFrameMain: readFrame(() => event.senderFrame?.parent === null) ?? false,
     getSenderBrowserWindow: () => getBrowserWindowFromEventSender(event.sender)
   });
 

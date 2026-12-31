@@ -45,6 +45,11 @@ const reUrlsRequiringOriginalUA: RegExp[] = [
   /^https?:\/\/(?:[a-z0-9-_]*\.)+google.com\/?/i
 ]
 
+/** Some sites sign in only a browser that does not hide what it is. */
+export function needsOriginalUserAgent(url: string): boolean {
+  return reUrlsRequiringOriginalUA.some(re => re.test(url));
+}
+
 const guestIdOf = new WeakMap<Electron.WebContents, number>();
 let appPage: Electron.WebContents | null = null;
 const maxReportedUrl = 32768;
@@ -59,6 +64,10 @@ export function reportBlockedRequest(source: Electron.WebContents, url: string, 
     return;
   }
   appPage.send(ipcWebpageWindowBlockedChannel, guestId, url.length > maxReportedUrl ? '' : url, reason);
+}
+
+export function isAppPage(source: Electron.WebContents): boolean {
+  return source === appPage;
 }
 
 function popupTitle(url: string): string {
@@ -92,12 +101,20 @@ export function createRendererWindow(
   deps: {
     getWindowStateUseCase: GetWindowStateUseCase,
     setWindowStateUseCase: SetWindowStateUseCase,
+    /** A page of a Webpage widget was created: a webview (its id is `guestId`) or an in-app popup of it. */
+    onGuestPage: (page: Electron.WebContents, guestId: number) => void,
+    /** Where the new windows of the AI's own pages go. */
+    webpageAi: {
+      isAiPage: (page: Electron.WebContents) => boolean,
+      openTabFrom: (opener: Electron.WebContents, url: string) => void,
+      popupOpened: (opener: Electron.WebContents, popup: ElectronBrowserWindow) => void,
+    },
   },
   opts: {
     devTools?: boolean,
   }
 ): BrowserWindow {
-  const {getWindowStateUseCase, setWindowStateUseCase} = deps;
+  const {getWindowStateUseCase, setWindowStateUseCase, onGuestPage, webpageAi} = deps;
   const {h, w, x, y, isFull, isMaxi, isMini} = getWindowStateUseCase();
   const setDefaultValues = h < minHeight || w < minWidth;
   const keepPosition = isWindowPositionVisible({x, y, w}, screen.getAllDisplays().map(d => d.workArea));
@@ -182,17 +199,21 @@ export function createRendererWindow(
   win.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
 
   win.webContents.on('will-attach-webview', (_, wp, params) => {
-    for (const re of reUrlsRequiringOriginalUA) {
-      if (params.src.match(re)) {
-        params.useragent = uaOriginal;
-        break;
-      }
+    if (needsOriginalUserAgent(params.src)) {
+      params.useragent = uaOriginal;
     }
   })
 
   const attachWindowOpenHandler = (opener: Electron.WebContents, popups: {open: number}, guestId: number) => {
     opener.setWindowOpenHandler(({url, disposition, features}) => {
       const decision = decideWindowOpen({url, disposition, features, openPopups: popups.open, maxPopups: maxPopupsPerGuest});
+      const isAiPage = webpageAi.isAiPage(opener);
+      if (decision.kind === 'external' && isAiPage) {
+        if (isWidgetTabRequest(decision, true)) {
+          webpageAi.openTabFrom(opener, decision.url);
+        }
+        return {action: 'deny'};
+      }
       if (decision.kind === 'external' && isWidgetTabRequest(decision, opener.id === guestId)) {
         win.webContents.send(ipcWebpageNewTabChannel, guestId, decision.url, disposition === 'background-tab');
         return {action: 'deny'};
@@ -218,6 +239,7 @@ export function createRendererWindow(
         minimizable: false,
         icon,
         parent: win,
+        show: !isAiPage,
         title: popupTitle(url === '' || url === 'about:blank' ? opener.getURL() : url),
         webPreferences: {
           session: opener.session,
@@ -236,6 +258,10 @@ export function createRendererWindow(
     opener.on('did-create-window', (popup) => {
       popups.open++;
       guestIdOf.set(popup.webContents, guestId);
+      onGuestPage(popup.webContents, guestId);
+      if (webpageAi.isAiPage(opener)) {
+        webpageAi.popupOpened(opener, popup);
+      }
       popup.on('closed', () => { popups.open--; });
       popup.on('page-title-updated', evt => evt.preventDefault());
       popup.webContents.on('did-navigate', (_evt, navUrl) => {
@@ -286,6 +312,7 @@ export function createRendererWindow(
     });
 
     guestIdOf.set(wc, wc.id);
+    onGuestPage(wc, wc.id);
     attachWindowOpenHandler(wc, {open: 0}, wc.id);
   })
 
@@ -301,7 +328,7 @@ export function createRendererWindow(
     try {
       webContentsId = await win.webContents.executeJavaScript(
         `(() => { const el = document.elementFromPoint(${localX}, ${localY});
-          const wv = el && el.closest ? el.closest('webview') : null;
+          const wv = el && el.closest ? el.closest('webview') || el.querySelector(':scope > webview[inert]') : null;
           return wv ? wv.getWebContentsId() : null; })()`
       );
     } catch {

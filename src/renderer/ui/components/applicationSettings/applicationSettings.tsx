@@ -292,6 +292,22 @@ export function createApplicationSettingsComponent({
                   </div>
                 </Row>
 
+                <Row
+                  id='new-tab-url'
+                  title='Start Page of New Tabs'
+                  desc='The page that + opens in a Webpage widget. Leave empty to open a blank tab.'
+                  wide
+                >
+                  <input
+                    id="new-tab-url"
+                    type="text"
+                    aria-describedby={descId('new-tab-url')}
+                    value={appConfig.newTabUrl}
+                    placeholder='Blank page'
+                    onChange={e => updateSettings({...appConfig, newTabUrl: e.target.value})}
+                  />
+                </Row>
+
                 <div className={styles['group']} role="group" aria-labelledby='mem-saver-title' aria-describedby={descId('mem-saver')}>
                   <div className={styles['row-text']}>
                     <div id='mem-saver-title' className={styles['row-label']}>Memory Saver</div>

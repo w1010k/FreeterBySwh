@@ -5,6 +5,7 @@
 
 import { EntityId } from '@/base/entity';
 import { ActionBarItems } from '@/base/actionBar';
+import { UnreadBadge } from '@/base/unread';
 import React, { DragEvent, MouseEvent, useCallback, useEffect, useMemo, useRef } from 'react';
 
 export type ItemActionBarItemsFactory = (id: EntityId) => ActionBarItems;
@@ -12,6 +13,7 @@ export type ItemActionBarItemsFactory = (id: EntityId) => ActionBarItems;
 export interface WorkflowSwitcherItemProps {
   id: string;
   name: string;
+  unread?: UnreadBadge;
   isEditMode: boolean;
   isCurrent: boolean;
   isDropArea: boolean;
@@ -31,7 +33,7 @@ export interface WorkflowSwitcherItemProps {
 
 export function useWorkflowSwitcherItemViewModel(props: WorkflowSwitcherItemProps) {
   const {
-    id, name, isEditMode, isCurrent, onClick, onContextMenu,
+    id, name, unread, isEditMode, isCurrent, onClick, onContextMenu,
     isDropArea, onDragStart, onDragEnd, onDragEnter, onDragLeave,
     onDragOver, onDrop, actionBarItemsFactory, isEditNameMode, onEditName, onFinishEditName } = props;
 
@@ -101,6 +103,7 @@ export function useWorkflowSwitcherItemViewModel(props: WorkflowSwitcherItemProp
   return {
     id,
     name,
+    unread,
     isEditMode,
     isCurrent,
     isDropArea,

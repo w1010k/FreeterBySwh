@@ -13,7 +13,8 @@ import { fixtureMenuItemA } from '@testscommon/base/fixtures/menu';
 function setup() {
   const trayProviderMock: TrayProvider = {
     setMenu: jest.fn(async () => undefined),
-    setMainAction: jest.fn()
+    setMainAction: jest.fn(),
+    setUnread: jest.fn()
   }
   const useCase = createSetTrayMenuUseCase({
     trayProvider: trayProviderMock

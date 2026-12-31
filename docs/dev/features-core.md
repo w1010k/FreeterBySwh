@@ -62,6 +62,7 @@
 | `ui.editTogglePos`, `ui.projectSwitcher`, `ui.shelf`                                            | `ui.widgetDynamicTitles` [fork #11]                   |
 |                                                                                                 | `ui.systemThemeKind` (OS 밝음/어두움) [fork #110]     |
 |                                                                                                 | `ui.appMenuLabels` (메뉴 바 이름) [fork #110]         |
+|                                                                                                 | `ui.widgetUnread` (위젯의 안 읽음) [fork #127]        |
 
 - 로드 병합: `mergeAppStateWithPersistentAppState`. `ui.appConfig`, `ui.apps`, `ui.projectSwitcher`, `ui.shelf`는 한 단계만 펼쳐
   병합한다.
@@ -389,7 +390,7 @@
 #### 헤더, 액션바, 컨텍스트 메뉴
 
 - 헤더 이름 우선순위: `coreSettings.name` → `ui.widgetDynamicTitles[widgetId]` [fork #11] → 타입 이름.
-- 보기 모드에서 위젯이 `setHeaderTabs`로 탭을 주면 이름 대신 탭 목록을 그린다 (Webpage 탭 [fork #67]). `onMove`를 주면 편집 모드에서도 그리고 끌어서 순서를 바꾼다 [fork #125]. `onAdd`를 주면 탭 끝에 +, `onClose`를 주면 탭마다 x를 그린다 (Terminal 탭 [fork #100]). `onAdd`와 함께 `addMenu` (메뉴 항목)를 주면 + 옆에 ▾를 그리고, 누르면 OS 메뉴 (`showContextMenuUseCase`)로 띄운다 (Terminal 셸 선택 [fork #102]).
+- 보기 모드에서 위젯이 `setHeaderTabs`로 탭을 주면 이름 대신 탭 목록을 그린다 (Webpage 탭 [fork #67]). `onMove`를 주면 편집 모드에서도 그리고 끌어서 순서를 바꾼다 [fork #125]. `menuOf`를 주면 탭 오른쪽 클릭 메뉴를 띄우고 (편집 모드에서는 위젯 메뉴), 탭의 `badge`와 `rename`으로 안 읽음 표시와 이름 입력칸을 그린다 [fork #126]. `onAdd`를 주면 탭 끝에 +, `onClose`를 주면 탭마다 x를 그린다 (Terminal 탭 [fork #100]). `onAdd`와 함께 `addMenu` (메뉴 항목)를 주면 + 옆에 ▾를 그리고, 누르면 OS 메뉴 (`showContextMenuUseCase`)로 띄운다 (Terminal 셸 선택 [fork #102]).
 - 편집 모드 액션바: Widget Settings, Delete Widget, More Actions. More 메뉴에도 Widget Settings, Copy Widget, Delete Widget이
   있다 [fork #58]. 작은 위젯에서 bar가 잘려도 접근할 수 있게 하려는 것이다.
 - 보기 모드 액션바: 위젯이 `updateActionBar`로 준 항목 + 최대화 버튼 (`maximizable`일 때).
@@ -399,6 +400,7 @@
   탭을 view model state나 store에 연결한다. 미리보기 (`isPreview`)에서는 이 콜백들이 no-op다 (`previewHandlers`,
   `src/renderer/application/useCases/widget/getWidgetApi.ts`).
 - 활동 기록 콜백은 `widgetId`를 자동으로 붙여 `logTelemetryActivityUseCase`로 보낸다.
+- 안 읽음 표시 [fork #127]: 위젯이 `setUnread`로 알리면 `ui.widgetUnread`에 모인다. 워크플로우 탭은 레이아웃에 든 위젯의 것을, 작업 표시줄과 트레이 아이콘은 모든 위젯의 것을 `sumUnread` (`src/renderer/base/unread.ts`)로 더한다. 떠 있는 위젯만 센다.
 - 액션바와 워크플로우 탭 액션바는 리사이즈나 드래그 중에 숨긴다 (`dontShowActionBar`).
 
 ### 팔레트와 드래그 앤 드롭

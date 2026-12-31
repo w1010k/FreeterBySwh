@@ -105,10 +105,12 @@ export function setupWidgetSut<T>(widgetType: WidgetType<T>, initSettings: T, op
     setContextMenuFactory: mockWidgetApi.setContextMenuFactory || jest.fn(),
     exposeApi: mockWidgetApi.exposeApi || jest.fn(),
     setDynamicTitle: mockWidgetApi.setDynamicTitle || jest.fn(),
+    setUnread: mockWidgetApi.setUnread || jest.fn(),
     logActivity: mockWidgetApi.logActivity || jest.fn(),
     confirm: mockWidgetApi.confirm || jest.fn(async () => false),
     revealWidget: mockWidgetApi.revealWidget || jest.fn(),
     updateSettings: mockWidgetApi.updateSettings || jest.fn(),
+    getNewTabUrl: mockWidgetApi.getNewTabUrl || jest.fn(() => ''),
   };
   const modules: Pick<WidgetApi, WidgetApiModuleName> = {
     clipboard: {
@@ -161,6 +163,20 @@ export function setupWidgetSut<T>(widgetType: WidgetType<T>, initSettings: T, op
     translate: {
       translateTexts: jest.fn(async (texts: string[]) => texts),
       ...mockWidgetApi.translate
+    },
+    sitePermissions: {
+      answer: jest.fn(async () => undefined),
+      change: jest.fn(async () => undefined),
+      ...mockWidgetApi.sitePermissions
+    },
+    ai: {
+      send: jest.fn(async () => undefined),
+      stop: jest.fn(async () => undefined),
+      answer: jest.fn(async () => undefined),
+      tabOpened: jest.fn(async () => undefined),
+      reload: jest.fn(async () => undefined),
+      close: jest.fn(async () => undefined),
+      ...mockWidgetApi.ai
     },
     pty: {
       create: jest.fn(async () => ({ ok: true as const, terminalId: 'TERM-ID' })),

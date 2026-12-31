@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg width="100%" height="100%" viewBox="0 0 14 14" version="1.1" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="fill-rule:evenodd;clip-rule:evenodd;stroke-linejoin:round;stroke-miterlimit:2;">
+    <path d="M2,1 L12,1 C12.6,1 13,1.4 13,2 L13,6 L11.7,6 L11.7,2.3 L2.3,2.3 L2.3,8.7 L4.6,8.7 L4.6,10.4 L6,9.2 L6,10.9 L3.3,13.2 L3.3,10 L2,10 C1.4,10 1,9.6 1,9 L1,2 C1,1.4 1.4,1 2,1 Z" style="fill:currentColor;"/>
+    <path d="M7.2,6.4 L13.4,8.9 L10.9,10 L12.6,11.9 L11.6,12.8 L9.9,10.9 L8.7,13.2 Z" style="fill:currentColor;"/>
+</svg>

@@ -7,6 +7,7 @@ import { WidgetType } from '@/widgets/appModules';
 import { settingsEditorComp, Settings, createSettingsState } from './settings';
 import { widgetComp } from './widget';
 import { widgetSvg } from './icons';
+import { forgetAiChat } from './aiChat';
 import { forgetTempTabs } from './tempTabs';
 
 const widgetType: WidgetType<Settings> = {
@@ -22,8 +23,11 @@ const widgetType: WidgetType<Settings> = {
   createSettingsState,
   settingsEditorComp,
   widgetComp,
-  requiresApi: ['clipboard', 'shell', 'process', 'dataStorage', 'translate'],
-  onDeleted: forgetTempTabs,
+  requiresApi: ['clipboard', 'shell', 'process', 'dataStorage', 'translate', 'sitePermissions', 'ai'],
+  onDeleted: widgetId => {
+    forgetTempTabs(widgetId);
+    forgetAiChat(widgetId);
+  },
 }
 
 export default widgetType;

@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { createSettingsState, getTabDups, settingsEditorComp, withMovedTab } from '@/widgets/webpage/settings';
+import { createSettingsState, getTabDups, renamedTab, settingsEditorComp, withMovedTab, withTabChanged } from '@/widgets/webpage/settings';
 import { actionPresets } from '@/widgets/webpage/actionPresets';
 import { act, screen } from '@testing-library/react';
 import { setupSettingsSut } from '@tests/widgets/setupSut'
@@ -266,15 +266,15 @@ describe('Webpage Widget Settings', () => {
     expect(getSettings()).toEqual({ ...settings, customActions: [] });
   })
 
-  it('should list the built-in actions with custom actions between Translate and Mute', () => {
+  it('should list the built-in actions with custom actions between AI and Mute', () => {
     const settings = fixtureSettings({ customActions: [{ id: 'a1', name: 'Mine', js: 'x()' }] });
     setupSettingsSut(settingsEditorComp, settings);
 
     const showBoxes = screen.getAllByRole('checkbox', { name: /^(?!New-Tab)/ });
-    expect(showBoxes).toHaveLength(14);
+    expect(showBoxes).toHaveLength(15);
     expect(showBoxes.every(box => (box as HTMLInputElement).checked)).toBe(true);
     const names = showBoxes.map(box => box.getAttribute('aria-label') ?? box.parentElement!.textContent!.trim());
-    expect(names.indexOf('Show Action 1')).toBe(names.indexOf('Translate to Korean') + 1);
+    expect(names.indexOf('Show Action 1')).toBe(names.findIndex(name => name.startsWith('AI')) + 1);
     expect(names.indexOf('Mute or unmute audio')).toBe(names.indexOf('Show Action 1') + 1);
   })
 
@@ -297,7 +297,7 @@ describe('Webpage Widget Settings', () => {
 
     await user.click(screen.getAllByRole('button', { name: /move down/i })[0]);
     expect(getSettings().actionBar.order.slice(0, 3)).toEqual(['BACK', 'HOME', 'FORWARD']);
-    expect(getSettings().actionBar.order).toHaveLength(13);
+    expect(getSettings().actionBar.order).toHaveLength(14);
     const names = screen.getAllByRole('checkbox', { name: /^(?!New-Tab)/ }).map(box => box.parentElement!.textContent!.trim());
     expect(names.slice(0, 2)).toEqual(['Go Back', 'Go to start page']);
   })
@@ -494,6 +494,46 @@ describe('Webpage Widget Settings', () => {
     })
   })
 
+  describe('withTabChanged()', () => {
+    const b = { url: 'https://b/', name: 'B' };
+    const settings = fixtureSettings({ url: 'https://a/', urlName: 'A', urlDup: 2, tabs: [{ url: ' ', name: 'blank' }, b] });
+
+    it('should change the first tab, which is kept in its own fields', () => {
+      expect(withTabChanged(settings, 0, { titleMode: 'icon' })).toEqual({ ...settings, urlTitleMode: 'icon' });
+    })
+
+    it('should count only the tabs with a url', () => {
+      expect(withTabChanged(settings, 1, { name: 'New', titleMode: 'custom' }).tabs).toEqual([
+        { url: ' ', name: 'blank' }, { ...b, name: 'New', titleMode: 'custom' }
+      ]);
+      expect(withTabChanged(settings, 2, { name: 'New' })).toBe(settings);
+    })
+
+    it('should turn the unread badge off and on, for the first tab in its own field, and keep it in the saved data', () => {
+      const reload = (changed: typeof settings) => createSettingsState(JSON.parse(JSON.stringify(changed)));
+      const off = reload(withTabChanged(withTabChanged(settings, 0, { hideUnread: true }), 1, { hideUnread: true }));
+
+      expect(off).toMatchObject({ urlHideUnread: true, tabs: [{}, { hideUnread: true }] });
+      expect(withMovedTab(off, 0, 1).tabs[0]).toMatchObject({ url: 'https://a/', hideUnread: true });
+      const on = reload(withTabChanged(off, 0, { hideUnread: undefined }));
+      expect(on.urlHideUnread).toBeUndefined();
+      expect(createSettingsState({ url: 'https://a/', urlHideUnread: 'yes', tabs: [{ url: 'https://b/', hideUnread: 1 }] } as unknown as Parameters<typeof createSettingsState>[0]))
+        .toMatchObject({ url: 'https://a/', tabs: [{ url: 'https://b/', name: '' }] });
+    })
+  })
+
+  describe('renamedTab()', () => {
+    it('should show the name, or the page title for an empty name', () => {
+      expect(renamedTab(' Mail ', 'custom', 'icon')).toEqual({ name: 'Mail', titleMode: 'custom' });
+      expect(renamedTab('  ', 'custom', 'custom')).toEqual({ name: '', titleMode: 'page' });
+    })
+
+    it('should keep a tab that shows only its icon that way', () => {
+      expect(renamedTab('Mail', 'icon', 'icon')).toEqual({ name: 'Mail', titleMode: 'icon' });
+      expect(renamedTab('', 'custom', 'icon')).toEqual({ name: '', titleMode: 'icon' });
+    })
+  })
+
   describe('tabs with the same URL', () => {
     const [first, other, second] = [{ url: 'https://a/', name: 'Work' }, { url: 'https://b/', name: '' }, { url: ' https://a/ ', name: 'Personal' }];
 
@@ -503,22 +543,25 @@ describe('Webpage Widget Settings', () => {
       expect(getTabDups([{ ...first, dup: 1 }, other])).toEqual([1, 0]);
     })
 
-    it('should drop the saved number when the url is edited', async () => {
-      const settings = fixtureSettings({ url: 'https://a/', urlDup: 1, tabs: [{ url: 'https://b/', name: '', dup: 2 }] });
+    it('should drop the saved number and the unread choice when the url is edited', async () => {
+      const settings = fixtureSettings({
+        url: 'https://a/', urlDup: 1, urlHideUnread: true, tabs: [{ url: 'https://b/', name: '', dup: 2, hideUnread: true }]
+      });
       const { userEvent, fireEvent, getSettings } = setupSettingsSut(settingsEditorComp, settings);
       const user = userEvent.setup({ delay: null });
       const [urlInput, tabInput] = [screen.getByRole('textbox', { name: 'URL' }), screen.getByRole('textbox', { name: 'Tab URL 1' })];
 
       fireEvent.blur(urlInput);
       fireEvent.blur(tabInput);
-      expect(getSettings()).toMatchObject({ urlDup: 1, tabs: [{ dup: 2 }] });
+      expect(getSettings()).toMatchObject({ urlDup: 1, urlHideUnread: true, tabs: [{ dup: 2, hideUnread: true }] });
 
       await user.type(urlInput, 'c');
       await user.type(tabInput, 'd');
       fireEvent.blur(tabInput);
       expect(getSettings().url).toBe('https://a/c');
       expect(getSettings().urlDup).toBeUndefined();
-      expect(getSettings().tabs[0]).toMatchObject({ url: 'https://b/d', dup: undefined });
+      expect(getSettings().urlHideUnread).toBeUndefined();
+      expect(getSettings().tabs[0]).toMatchObject({ url: 'https://b/d', dup: undefined, hideUnread: undefined });
     })
 
     it('should keep their number, and so their login session, when moved past each other', () => {

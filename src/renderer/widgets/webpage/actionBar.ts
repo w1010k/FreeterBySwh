@@ -4,8 +4,8 @@
  */
 
 import { ActionBarItem, ActionBarItems } from '@/base/actionBar';
-import { canAddTab, canGoBack, canGoForward, canGoHome, canReload, copyCurrentAddress, goBack, goForward, goHome, isTabUrl, labelAddTab, labelAlreadyTab, labelAutoReloadStart, labelAutoReloadStop, labelCopyCurrentAddress, labelFindInPage, labelGoBack, labelGoForward, labelGoHome, labelMuteAudio, labelOpenInBrowser, labelReload, labelTranslatePage, labelUnmuteAudio, labelZoomIn, labelZoomOut, openCurrentInBrowser, reload, zoomReset, zoomStepIn, zoomStepOut } from './actions';
-import { addTabSvg, backSvg, copyUrlSvg, forwardSvg, homeSvg, openInBrowserSvg, reloadSvg, reloadStartSvg, reloadStopSvg, runScriptSvg, searchSvg, translateSvg, volumeOffSvg, volumeOnSvg, zoomInSvg, zoomOutSvg } from './icons';
+import { isBlank, canAddTab, canGoBack, canGoForward, canGoHome, canReload, copyCurrentAddress, goBack, goForward, goHome, isTabUrl, labelAddTab, labelAiPanel, labelAlreadyTab, labelAutoReloadStart, labelAutoReloadStop, labelCopyCurrentAddress, labelFindInPage, labelGoBack, labelGoForward, labelGoHome, labelMuteAudio, labelOpenInBrowser, labelReload, labelTranslatePage, labelUnmuteAudio, labelZoomIn, labelZoomOut, openCurrentInBrowser, reload, zoomReset, zoomStepIn, zoomStepOut } from './actions';
+import { addTabSvg, aiSvg, backSvg, copyUrlSvg, forwardSvg, homeSvg, openInBrowserSvg, reloadSvg, reloadStartSvg, reloadStopSvg, runScriptSvg, searchSvg, translateSvg, volumeOffSvg, volumeOnSvg, zoomInSvg, zoomOutSvg } from './icons';
 import { WidgetApi } from '@/base/widgetApi';
 import type { CustomActionSettings } from './settings';
 import { ActionBarLayout, applyActionBarLayout } from '@/widgets/actionLayout';
@@ -21,6 +21,7 @@ export const builtinActionsBeforeCustom: readonly BuiltinActionInfo[] = [
   { id: 'ZOOM-IN', label: labelZoomIn },
   { id: 'FIND', label: labelFindInPage },
   { id: 'TRANSLATE', label: labelTranslatePage },
+  { id: 'AI', label: labelAiPanel, note: 'opens the AI panel' },
 ];
 export const builtinActionsAfterCustom: readonly BuiltinActionInfo[] = [
   { id: 'MUTE', label: 'Mute or unmute audio' },
@@ -44,7 +45,8 @@ export function createActionBarItems(
   onToggleTranslate?: () => void,
   layout: ActionBarLayout = { hidden: [], order: [] },
   tabUrls: readonly string[] = [],
-  onAddTab?: (url: string) => void
+  onAddTab?: (url: string) => void,
+  aiPanel?: { isOpen: boolean; onToggle: () => void }
 ): ActionBarItems {
   if (!elWebview || !homeUrl) {
     return []
@@ -54,6 +56,7 @@ export function createActionBarItems(
   const mod = isMac ? 'Cmd' : 'Ctrl';
   const withKeys = (label: string, keys: string) => `${label} (${keys})`;
 
+  const hasPage = !isBlank(elWebview);
   let reloadItems: ActionBarItem[] = [
     {
       enabled: canReload(),
@@ -114,19 +117,27 @@ export function createActionBarItems(
       doAction: async () => zoomStepIn(elWebview)
     },
     ...(onFind ? [{
-      enabled: true,
+      enabled: hasPage,
       icon: searchSvg,
       id: 'FIND',
       title: withKeys(labelFindInPage, `${mod}+F`),
       doAction: async () => onFind()
     }] : []),
     ...(onToggleTranslate ? [{
-      enabled: true,
+      enabled: hasPage,
       icon: translateSvg,
       id: 'TRANSLATE',
       title: labelTranslatePage,
       pressed: translated,
       doAction: async () => onToggleTranslate()
+    }] : []),
+    ...(aiPanel ? [{
+      enabled: true,
+      icon: aiSvg,
+      id: 'AI',
+      title: aiPanel.isOpen ? 'Close the AI panel' : 'Open the AI panel',
+      pressed: aiPanel.isOpen,
+      doAction: async () => aiPanel.onToggle()
     }] : []),
     ...customActionBarItems(customActions, 'js', {
       icon: runScriptSvg,
@@ -148,14 +159,14 @@ export function createActionBarItems(
       doAction: async () => onAddTab(elWebview.getURL())
     }] : []),
     {
-      enabled: true,
+      enabled: hasPage,
       icon: copyUrlSvg,
       id: 'COPY-URL',
       title: labelCopyCurrentAddress,
       doAction: async () => copyCurrentAddress(elWebview, widgetApi)
     },
     {
-      enabled: true,
+      enabled: hasPage,
       icon: openInBrowserSvg,
       id: 'OPEN-IN-BROWSER',
       title: withKeys(labelOpenInBrowser, `${mod}+T`),

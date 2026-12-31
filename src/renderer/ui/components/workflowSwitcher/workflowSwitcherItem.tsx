@@ -7,12 +7,14 @@ import clsx from 'clsx';
 import styles from './workflowSwitcher.module.scss';
 import {WorkflowSwitcherItemProps, useWorkflowSwitcherItemViewModel} from './workflowSwitcherItemViewModel';
 import { ActionBar } from '@/ui/components/basic/actionBar';
+import { UnreadBadge } from '@/ui/components/basic/unreadBadge';
 import { memo } from 'react';
 
-/** Memoized: its props are the name and stable callbacks, so a layout change in a workflow does not re-render every tab. */
+/** Memoized: apart from the unread badge its props are the name and stable callbacks, so a layout change in a workflow does not re-render every tab. */
 export const WorkflowSwitcherItem = memo(function WorkflowSwitcherItem (props: WorkflowSwitcherItemProps) {
   const {
     name,
+    unread,
     isCurrent,
     isEditMode,
     isDropArea,
@@ -40,6 +42,7 @@ export const WorkflowSwitcherItem = memo(function WorkflowSwitcherItem (props: W
       <button
         role="tab"
         aria-selected={isCurrent}
+        aria-label={unread && `${name}, ${unread.label}`}
         className={clsx(styles['workflow-switcher-item-button'], isDropArea && styles['is-drop-area'])}
         draggable={isEditMode}
         onClick={onClickHandler}
@@ -51,6 +54,7 @@ export const WorkflowSwitcherItem = memo(function WorkflowSwitcherItem (props: W
         onDrop={onDropHandler}
       >
         {name}
+        {unread && <UnreadBadge badge={unread} className={styles['workflow-switcher-item-badge']}/>}
       </button>
       {
         isEditNameMode ?

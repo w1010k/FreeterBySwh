@@ -7,6 +7,8 @@
     "paths": {
       "@/*": ["../../src/main/*"],
       "@common/*": ["../../src/common/*"],
+      "@ego-browser": ["../../vendor/ego-browser/index"],
+      "@ego-browser-guide": ["../../vendor/ego-browser/guide"],
       "@tests/*": ["../../tests/main/*"],
       "@testscommon/*": ["../../tests/common/*"],
       "@utils/*": ["../../tests/utils/*"],

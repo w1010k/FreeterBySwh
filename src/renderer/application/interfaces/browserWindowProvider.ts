@@ -3,6 +3,10 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+import { Unread } from '@/base/unread';
+
 export interface BrowserWindowProvider {
   show: () => Promise<void>;
+  /** Null: no badge. */
+  setUnreadBadge: (unread: Unread | null) => Promise<void>;
 }

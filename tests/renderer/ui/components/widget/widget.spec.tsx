@@ -14,7 +14,7 @@ import { fixtureWidgetTypeAInColl, fixtureWidgetTypeBInColl } from '@tests/base/
 import { fixtureAppStore } from '@tests/data/fixtures/appStore';
 import { ActionBarItem, ContextMenuEvent, WidgetReactComponent } from '@/widgets/appModules';
 import { AppState } from '@/base/state/app';
-import { WidgetApi, WidgetApiModuleName, WidgetApiTarget } from '@/base/widgetApi';
+import { WidgetApi, WidgetApiModuleName, WidgetApiTarget, WidgetHeaderTabs } from '@/base/widgetApi';
 import { useEffect } from 'react';
 import { fixtureActionBarItemA, fixtureActionBarItemB, fixtureActionBarItemC, fixtureActionBarItemD } from '@tests/base/fixtures/actionBar';
 import { fixtureDragDropNotDragging } from '@tests/base/state/fixtures/dragDropState';
@@ -49,6 +49,7 @@ async function setup({
   const showContextMenuUseCase = jest.fn();
   const setExposedApiUseCase = jest.fn();
   const setWidgetDynamicTitleUseCase = jest.fn();
+  const setWidgetUnreadUseCase = jest.fn();
   const getWidgetApiUseCase = mocks?.getWidgetApiUseCase || jest.fn(
     ({ handlers }: WidgetApiTarget) => {
       const widgetApi: Partial<WidgetApi> = {
@@ -74,6 +75,7 @@ async function setup({
     showContextMenuUseCase,
     setExposedApiUseCase,
     setWidgetDynamicTitleUseCase,
+    setWidgetUnreadUseCase,
     logTelemetryActivityUseCase: jest.fn(),
   })
   const Widget = createWidgetComponent({
@@ -329,6 +331,7 @@ describe('<Widget />', () => {
                       onSelect,
                       onAdd,
                       addTitle: 'New Tab',
+                      addHint: 'What it does',
                       onClose
                     });
                   }, [widgetApi])
@@ -344,6 +347,7 @@ describe('<Widget />', () => {
 
     const tablist = screen.getByRole('tablist');
     expect(within(tablist).queryAllByRole('button')).toEqual([]);
+    expect(screen.getByRole('button', { name: 'New Tab' })).toHaveAttribute('title', 'New Tab\nWhat it does');
     fireEvent.click(screen.getByRole('button', { name: 'New Tab' }));
     expect(onAdd).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByTitle('Close Shell 2'));
@@ -585,6 +589,176 @@ describe('<Widget />', () => {
     expect(onMove).toHaveBeenCalledTimes(1);
     expect(onWidgetDrag).not.toHaveBeenCalled();
     document.body.removeEventListener('dragstart', onWidgetDrag);
+  })
+
+  describe('header tabs with a menu, a badge and a name field', () => {
+    async function setupTabs(headerTabs: Partial<WidgetHeaderTabs>, editMode = false) {
+      const api: { current?: WidgetApi } = {};
+      const Comp = ({ widgetApi }: { widgetApi: WidgetApi }) => {
+        useEffect(() => { api.current = widgetApi; }, [widgetApi]);
+        return <></>;
+      };
+      const sut = await setup({
+        appState: fixtureAppState({
+          ui: { editMode },
+          entities: { widgetTypes: { ...fixtureWidgetTypeAInColl({ id: widgetTypeId1, widgetComp: { type: 'react', Comp } as WidgetReactComponent }) } }
+        }),
+        widget: fixtureWidgetA({ type: widgetTypeId1 }),
+      });
+      const show = (tabs: Partial<WidgetHeaderTabs>) => api.current?.setHeaderTabs({
+        tabs: [{ label: 'A' }, { label: 'B' }], active: 0, onSelect: jest.fn(), onMove: jest.fn(), ...headerTabs, ...tabs
+      });
+      show({});
+      return { ...sut, show };
+    }
+
+    it('should open the menu of the right-clicked tab, also on its x, without selecting it', async () => {
+      const onSelect = jest.fn();
+      const menuOf = jest.fn((idx: number) => [{ label: `Menu ${idx}` }]);
+      const { showContextMenuUseCase, showWidgetContextMenuUseCase } = await setupTabs({ onSelect, menuOf, onClose: jest.fn() });
+
+      fireEvent.contextMenu(screen.getByRole('tab', { name: 'B' }));
+      fireEvent.contextMenu(screen.getByTitle('Close A'));
+
+      expect(showContextMenuUseCase.mock.calls).toEqual([[[{ label: 'Menu 1' }]], [[{ label: 'Menu 0' }]]]);
+      expect(showWidgetContextMenuUseCase).not.toHaveBeenCalled();
+      expect(onSelect).not.toHaveBeenCalled();
+    })
+
+    it('should open the widget menu in edit mode, and for tabs without a menu', async () => {
+      const menuOf = jest.fn(() => []);
+      const editing = await setupTabs({ menuOf }, true);
+      fireEvent.contextMenu(screen.getByRole('tab', { name: 'B' }));
+      expect(menuOf).not.toHaveBeenCalled();
+      expect(editing.showContextMenuUseCase).not.toHaveBeenCalled();
+      expect(editing.showWidgetContextMenuUseCase).toHaveBeenCalledTimes(1);
+      editing.comp.unmount();
+
+      const plain = await setupTabs({});
+      fireEvent.contextMenu(screen.getByRole('tab', { name: 'B' }));
+      expect(plain.showWidgetContextMenuUseCase).toHaveBeenCalledTimes(1);
+    })
+
+    it('should show a badge and say it in the tab name', async () => {
+      await setupTabs({ tabs: [
+        { label: 'Chat', icon: 'https://a/i.png', iconOnly: true, badge: { text: '3', label: '3 unread', urgent: false } },
+        { label: 'Team', badge: { text: '', label: 'Unread', urgent: false } },
+        { label: 'Mail' }
+      ] });
+
+      expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['3', 'Team', 'Mail']);
+      expect(screen.getByRole('tab', { name: 'Chat, 3 unread' }).querySelector('.widget-header-tab-badge')).not.toHaveClass('is-dot');
+      expect(screen.getByRole('tab', { name: 'Team, Unread' }).querySelector('.widget-header-tab-badge')).toHaveClass('is-dot');
+      expect(screen.getByRole('tab', { name: 'Mail' }).querySelector('.widget-header-tab-badge')).toBeNull();
+    })
+
+    const renaming = (value: string, onDone: jest.Mock): Partial<WidgetHeaderTabs> => ({ tabs: [{ label: 'A' }, { label: 'B', rename: { value, onDone } }] });
+
+    it('should save the typed name with Enter, but not while a Korean letter is being composed', async () => {
+      const onDone = jest.fn();
+      const { show } = await setupTabs(renaming('Old', onDone));
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Tab name' });
+      expect(input).toHaveFocus();
+      expect([input.selectionStart, input.selectionEnd]).toEqual([0, 3]);
+
+      fireEvent.change(input, { target: { value: '메일' } });
+      fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+      expect(onDone).not.toHaveBeenCalled();
+      expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+      show({ tabs: [{ label: 'A' }, { label: '메일' }] });
+
+      expect(onDone.mock.calls).toEqual([['메일']]);
+      expect(screen.getByRole('tab', { name: '메일' })).toHaveFocus();
+    })
+
+    it('should keep the typed text and the caret when the tabs change meanwhile', async () => {
+      const onDone = jest.fn();
+      const { show } = await setupTabs(renaming('Old', onDone));
+      const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Tab name' });
+      fireEvent.change(input, { target: { value: 'New' } });
+      input.setSelectionRange(3, 3);
+
+      show({ tabs: [{ label: '(1) A' }, { label: 'B', rename: { value: 'Old', onDone: jest.fn() } }] });
+
+      expect(input).toHaveValue('New');
+      expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    })
+
+    it('should cancel with Esc and keep the key from closing a maximized widget', async () => {
+      const onDone = jest.fn();
+      await setupTabs(renaming('Old', onDone));
+      const input = screen.getByRole('textbox', { name: 'Tab name' });
+      fireEvent.change(input, { target: { value: 'New' } });
+
+      expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false);
+      act(() => input.blur());
+
+      expect(onDone.mock.calls).toEqual([[null]]);
+    })
+
+    it('should save a changed name when the focus moves on, and nothing when it is the same', async () => {
+      const onDone = jest.fn();
+      const first = await setupTabs(renaming('Old', onDone));
+      act(() => screen.getByRole('textbox', { name: 'Tab name' }).blur());
+      expect(onDone.mock.calls).toEqual([[null]]);
+      first.comp.unmount();
+
+      await setupTabs(renaming('Old', onDone));
+      const input = screen.getByRole('textbox', { name: 'Tab name' });
+      fireEvent.change(input, { target: { value: 'New' } });
+      fireEvent.blur(input);
+      expect(onDone).toHaveBeenCalledTimes(1);
+      act(() => input.blur());
+      expect(onDone).toHaveBeenLastCalledWith('New');
+    })
+
+    it('should keep the tabs in place until a click elsewhere is over', async () => {
+      const onDone = jest.fn();
+      const onSelect = jest.fn(() => expect(onDone).not.toHaveBeenCalled());
+      await setupTabs({ ...renaming('Old', onDone), onSelect });
+      const input = screen.getByRole('textbox', { name: 'Tab name' });
+      fireEvent.change(input, { target: { value: 'New' } });
+
+      const other = screen.getByRole('tab', { name: 'A' });
+      fireEvent(other, new Event('pointerdown', { bubbles: true }));
+      act(() => input.blur());
+      fireEvent(other, new Event('pointerup', { bubbles: true }));
+      fireEvent.click(other);
+
+      expect(onSelect).toHaveBeenCalledWith(0);
+      await waitFor(() => expect(onDone.mock.calls).toEqual([['New']]));
+    })
+
+    it('should save the name when the press elsewhere turns into a drag', async () => {
+      const onDone = jest.fn();
+      await setupTabs(renaming('Old', onDone));
+      const input = screen.getByRole('textbox', { name: 'Tab name' });
+      fireEvent.change(input, { target: { value: 'New' } });
+
+      fireEvent(document.body, new Event('pointerdown', { bubbles: true }));
+      act(() => input.blur());
+      fireEvent(document.body, new Event('pointercancel', { bubbles: true }));
+
+      await waitFor(() => expect(onDone.mock.calls).toEqual([['New']]));
+    })
+
+    it('should save the name when Edit Mode turns on, as the field would hide the edit buttons', async () => {
+      const onDone = jest.fn();
+      const { appStore } = await setupTabs(renaming('Old', onDone));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Tab name' }), { target: { value: 'New' } });
+
+      act(() => appStore.set({ ...appStore.get(), ui: { ...appStore.get().ui, editMode: true } }));
+
+      expect(onDone.mock.calls).toEqual([['New']]);
+    })
+
+    it('should open a text menu, not the page menu, in the name field', async () => {
+      const { showContextMenuUseCase, showWidgetContextMenuUseCase } = await setupTabs(renaming('Old', jest.fn()));
+      fireEvent.contextMenu(screen.getByRole('textbox', { name: 'Tab name' }));
+
+      expect(showContextMenuUseCase).toHaveBeenCalledWith(expect.arrayContaining([expect.objectContaining({ role: 'paste' })]));
+      expect(showWidgetContextMenuUseCase).not.toHaveBeenCalled();
+    })
   })
 
   it('should display a widget type name, if the widget name is not set', async () => {
@@ -1426,6 +1600,7 @@ describe('<Widget />', () => {
         setContextMenuFactory: expect.any(Function),
         exposeApi: expect.any(Function),
         setDynamicTitle: expect.any(Function),
+        setUnread: expect.any(Function),
         logActivity: expect.any(Function),
       }
     }, testRequiresApi);

@@ -14,6 +14,8 @@ import { WidgetApiHandlers, WidgetApiModuleName, WidgetApiTarget, createWidgetAp
 import { ObjectManager } from '@common/base/objectManager';
 import { TerminalProvider } from '@/application/interfaces/terminalProvider';
 import { SystemStatsProvider } from '@/application/interfaces/systemStatsProvider';
+import { SitePermissionProvider } from '@/application/interfaces/sitePermissionProvider';
+import { WebpageAiProvider } from '@/application/interfaces/webpageAiProvider';
 import { TranslateProvider } from '@/application/interfaces/translateProvider';
 import { PtyProvider } from '@/application/interfaces/ptyProvider';
 import { GetWidgetsInCurrentWorkflowUseCase } from '@/application/useCases/widget/widgetApiWidgets/getWidgetsInCurrentWorkflow';
@@ -34,6 +36,7 @@ const previewHandlers: WidgetApiHandlers = {
   setContextMenuFactory: noop,
   exposeApi: noop,
   setDynamicTitle: noop,
+  setUnread: noop,
   logActivity: noop,
 };
 
@@ -73,6 +76,8 @@ interface Deps {
   terminalProvider: TerminalProvider;
   systemStatsProvider: SystemStatsProvider;
   translateProvider: TranslateProvider;
+  sitePermissionProvider: SitePermissionProvider;
+  webpageAiProvider: WebpageAiProvider;
   ptyProvider: PtyProvider;
   getWidgetsInCurrentWorkflowUseCase: GetWidgetsInCurrentWorkflowUseCase;
   switchProjectUseCase: SwitchProjectUseCase;
@@ -94,6 +99,8 @@ export function createGetWidgetApiUseCase({
   terminalProvider,
   systemStatsProvider,
   translateProvider,
+  sitePermissionProvider,
+  webpageAiProvider,
   ptyProvider,
   getWidgetsInCurrentWorkflowUseCase,
   switchProjectUseCase,
@@ -122,6 +129,7 @@ export function createGetWidgetApiUseCase({
           appStore.set(entityStateActions.widgets.updateOne(state, { id: widgetId, changes: { settings: update(widget.settings) } }));
         }
       } : noop,
+      getNewTabUrl: () => (isPreview ? '' : appStore.get().ui.appConfig.newTabUrl),
     }),
     {
       clipboard: () => ({
@@ -184,6 +192,18 @@ export function createGetWidgetApiUseCase({
       }),
       translate: () => ({
         translateTexts: (texts) => translateProvider.translateTexts(texts)
+      }),
+      sitePermissions: () => ({
+        answer: (guestId, questionId, answer) => sitePermissionProvider.answer(guestId, questionId, answer),
+        change: (guestId, site, kind, decision) => sitePermissionProvider.change(guestId, site, kind, decision)
+      }),
+      ai: ({ widgetId }) => ({
+        send: (text, guestId) => webpageAiProvider.send(widgetId, text, guestId),
+        stop: () => webpageAiProvider.stop(widgetId),
+        answer: (askId, isAllowed) => webpageAiProvider.answer(widgetId, askId, isAllowed),
+        tabOpened: (requestId, guestId) => webpageAiProvider.tabOpened(widgetId, requestId, guestId),
+        reload: guestId => webpageAiProvider.reload(widgetId, guestId),
+        close: () => webpageAiProvider.close(widgetId)
       }),
       pty: () => ptyProvider
     }

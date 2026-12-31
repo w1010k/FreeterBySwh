@@ -29,6 +29,14 @@ function setup(validatorReturnVal = true) {
 }
 
 describe('IpcMain', () => {
+  it('refuses, and does not throw on, a message of a frame that is gone', () => {
+    const { ipcMain, ipcMainEventValidator } = setup();
+    ipcMain.on('chan', () => undefined);
+    const gone = Object.defineProperty({}, 'url', { get: () => { throw new Error('Render frame was disposed'); } });
+    (<jest.Mock>electronIpcMain.on).mock.calls[0][1]({ ...fixtureElectronIpcMainEvent(), senderFrame: gone });
+    expect(ipcMainEventValidator).toHaveBeenCalledWith('chan', expect.objectContaining({ senderFrame: null, isSenderFrameMain: false }));
+  });
+
   describe('on()', () => {
     it('should call Electron ipcMain\'s on() with right params', () => {
       const { ipcMain } = setup(true);
@@ -48,7 +56,7 @@ describe('IpcMain', () => {
         const event = fixtureIpcMainEvent({
           getSenderBrowserWindow: expect.any(Function),
           sender: electronEvent.sender,
-          senderFrame: electronEvent.senderFrame,
+          senderFrame: { url: electronEvent.senderFrame?.url ?? '' },
           isSenderFrameMain: true
         })
 
@@ -67,7 +75,7 @@ describe('IpcMain', () => {
         const event = fixtureIpcMainEvent({
           getSenderBrowserWindow: expect.any(Function),
           sender: electronEvent.sender,
-          senderFrame: electronEvent.senderFrame,
+          senderFrame: { url: electronEvent.senderFrame?.url ?? '' },
           isSenderFrameMain: true
         })
         const arg1 = 123;
@@ -113,7 +121,7 @@ describe('IpcMain', () => {
         const event = fixtureIpcMainEvent({
           getSenderBrowserWindow: expect.any(Function),
           sender: electronEvent.sender,
-          senderFrame: electronEvent.senderFrame,
+          senderFrame: { url: electronEvent.senderFrame?.url ?? '' },
           isSenderFrameMain: true
         })
 
@@ -132,7 +140,7 @@ describe('IpcMain', () => {
         const event = fixtureIpcMainEvent({
           getSenderBrowserWindow: expect.any(Function),
           sender: electronEvent.sender,
-          senderFrame: electronEvent.senderFrame,
+          senderFrame: { url: electronEvent.senderFrame?.url ?? '' },
           isSenderFrameMain: true
         })
         const arg1 = 123;
@@ -178,7 +186,7 @@ describe('IpcMain', () => {
         const event = fixtureIpcMainEvent({
           getSenderBrowserWindow: expect.any(Function),
           sender: electronEvent.sender,
-          senderFrame: electronEvent.senderFrame,
+          senderFrame: { url: electronEvent.senderFrame?.url ?? '' },
           isSenderFrameMain: true
         })
 
@@ -197,7 +205,7 @@ describe('IpcMain', () => {
         const event = fixtureIpcMainEvent({
           getSenderBrowserWindow: expect.any(Function),
           sender: electronEvent.sender,
-          senderFrame: electronEvent.senderFrame,
+          senderFrame: { url: electronEvent.senderFrame?.url ?? '' },
           isSenderFrameMain: true
         })
         const arg1 = 123;

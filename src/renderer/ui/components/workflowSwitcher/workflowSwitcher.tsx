@@ -34,6 +34,7 @@ export function createWorkflowSwitcherComponent({
     const {
       isEditMode,
       workflows,
+      unreadBadges,
       currentWorkflowId,
       dndTargetListItemId,
       itemIdInEditNameMode,
@@ -129,6 +130,7 @@ export function createWorkflowSwitcherComponent({
                 key={item.id}
                 id={item.id}
                 name={item.settings.name}
+                unread={unreadBadges.get(item.id)}
                 isEditMode={isEditMode}
                 isCurrent={item.id === currentWorkflowId}
                 isDropArea={isEditMode && item.id === dndTargetListItemId}

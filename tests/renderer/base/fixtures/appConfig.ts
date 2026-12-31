@@ -14,6 +14,7 @@ const appConfig: AppConfig = {
   },
   uiTheme: 'light',
   downloadDir: '',
+  newTabUrl: '',
   bgColor: '',
   bgImage: '',
   bgImageMode: 'cover',

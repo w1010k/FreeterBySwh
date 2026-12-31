@@ -4,17 +4,23 @@
  */
 
 import { Controller } from '@/controllers/controller';
-import { IpcShowBrowserWindowArgs, ipcShowBrowserWindowChannel, IpcShowBrowserWindowRes } from '@common/ipc/channels';
+import {
+  IpcSetUnreadBadgeArgs, ipcSetUnreadBadgeChannel, IpcSetUnreadBadgeRes, IpcShowBrowserWindowArgs, ipcShowBrowserWindowChannel, IpcShowBrowserWindowRes
+} from '@common/ipc/channels';
 import { ShowBrowserWindowUseCase } from '@/application/useCases/browserWindow/showBrowserWindow';
+import { SetUnreadBadgeUseCase } from '@/application/useCases/browserWindow/setUnreadBadge';
 
 type Deps = {
   showBrowserWindowUseCase: ShowBrowserWindowUseCase;
+  setUnreadBadgeUseCase: SetUnreadBadgeUseCase;
 }
 
 export function createBrowserWindowControllers({
   showBrowserWindowUseCase,
+  setUnreadBadgeUseCase,
 }: Deps): [
     Controller<IpcShowBrowserWindowArgs, IpcShowBrowserWindowRes>,
+    Controller<IpcSetUnreadBadgeArgs, IpcSetUnreadBadgeRes>,
   ] {
   return [{
     channel: ipcShowBrowserWindowChannel,
@@ -22,6 +28,14 @@ export function createBrowserWindowControllers({
       const win = event.getSenderBrowserWindow();
       if (win) {
         showBrowserWindowUseCase(win);
+      }
+    }
+  }, {
+    channel: ipcSetUnreadBadgeChannel,
+    handle: async (event, badge) => {
+      const win = event.getSenderBrowserWindow();
+      if (win) {
+        setUnreadBadgeUseCase(badge, win);
       }
     }
   }]
