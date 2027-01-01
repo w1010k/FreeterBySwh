@@ -24,7 +24,10 @@ export interface Settings {
   theme: TerminalThemeSetting;
   /** Action bar buttons that type their input into the shown tab's shell (escapes: see decodeInput). */
   customActions: CustomAction<'input'>[];
-  /** The action bar buttons the user hid and their order. */
+  /**
+   * The action bar buttons the user hid and their order. Without a saved one Run Start Command is hidden: with "claude"
+   * as the start command, Claude Code already runs, and a press by mistake would send it "claude" as a message.
+   */
   actionBar: ActionBarLayout;
 }
 
@@ -59,6 +62,7 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
 
 function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponentProps<Settings>) {
   const {updateSettings} = settingsApi;
+  /** The text being typed: the "2" on the way to "20" is not clamped to 6. Only a size in the range is saved. */
   const [fontSizeText, setFontSizeText] = useState<string | null>(null);
   return (
     <>

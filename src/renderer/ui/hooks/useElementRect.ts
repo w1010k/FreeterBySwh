@@ -56,7 +56,12 @@ export function useElementRect(opts?: {
     };
   }, [measure]);
 
+  /**
+   * Compared at each commit, because React can change the element without a changed dependency. Emptied on unmount, so
+   * that a mount again (StrictMode) observes anew.
+   */
   const observedElRef = useRef<HTMLElement | null>(null);
+  /** A new observer calls back once at the start, so the new element needs no extra `measure()`. */
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;

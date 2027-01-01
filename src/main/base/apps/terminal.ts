@@ -6,6 +6,7 @@
 const escBackslashesDblQuotes = (str: string) => str.replace(/[\\"]/g, '\\$&');
 const escBashCmdLine = escBackslashesDblQuotes;
 const escAppleScriptCmdLine = escBackslashesDblQuotes;
+/** For the working folder on macOS: unquoted, a folder with a space makes `cd` fail and the command never runs. */
 const quoteShellArg = (str: string) => `'${str.replace(/'/g, '\'\\\'\'')}'`;
 
 export function createArgsFactoryToExecCmdLineInLinuxTerminal(terminal: string) {
@@ -36,6 +37,7 @@ export function createArgsFactoryToExecCmdLineInWinTerminal(terminal: string) {
   return factory;
 }
 
+/** `launch` comes before `activate`: without it, a Terminal that is not running starts with an extra empty window. */
 export function createArgsFactoryToExecCmdLineInMacTerminal(terminal: string) {
   let factory: (cmdLine: string, cwd?: string) => string[];
 

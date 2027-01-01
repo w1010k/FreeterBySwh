@@ -23,6 +23,10 @@ export const builtinActionsAfterCustom: readonly BuiltinActionInfo[] = [
   { id: 'RESTART', label: labelRestartShell },
 ];
 
+/**
+ * Picking one copies its name and input into a new row. The input goes to what runs in the shown tab, so the Claude
+ * Code ones are for a Claude Code that is running.
+ */
 export const inputPresets: readonly { name: string; input: string }[] = [
   { name: 'Send Ctrl+C', input: '\\x03' },
   { name: 'Send Esc', input: '\\e' },
@@ -32,6 +36,10 @@ export const inputPresets: readonly { name: string; input: string }[] = [
   { name: 'Git Status', input: 'git status\\r' },
 ];
 
+/**
+ * The escapes of Windows Terminal's sendInput. `\x80` and up stay as typed: the shell takes UTF-8, so such a code would
+ * not arrive as one byte.
+ */
 export function decodeInput(text: string): string {
   return text.replace(/\\(x[0-7][0-9a-fA-F]|[rnte\\])/g, (_m, esc: string) => {
     switch (esc) {
@@ -45,6 +53,7 @@ export function decodeInput(text: string): string {
   });
 }
 
+/** A line that goes on in the next row keeps its trailing spaces: at the wrap they are text. */
 export function bufferText(buffer: IBuffer): string {
   const lines: string[] = [];
   for (let i = 0; i < buffer.length; i++) {

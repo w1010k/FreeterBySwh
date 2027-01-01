@@ -33,7 +33,8 @@ export function resolveUniqueSavePath(dir: string, filename: string, exists: (p:
  * Routes all downloads (from the app window and every <webview> partition) to a
  * fixed folder instead of prompting with a save dialog each time. Defaults to
  * the OS Downloads folder; `setDownloadDir` overrides it (empty or a relative
- * path restores the default). Filename collisions get a ` (n)` suffix.
+ * path restores the default). Filename collisions get a ` (n)` suffix. A relative path would resolve against the
+ * process's current folder, which may be the install folder or a system one.
  */
 export function createDownloadManager(): DownloadManager {
   let customDir = '';
@@ -41,6 +42,10 @@ export function createDownloadManager(): DownloadManager {
   const reservedPaths = new Set<string>();
   const pathKey = (path: string) => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
 
+  /**
+   * A failure leaves the download to Electron's own save dialog. Every later session is attached too
+   * (`session-created`): a webview partition is created when its webview first loads.
+   */
   const attach = (ses: Session) => {
     ses.on('will-download', (_event, item) => {
       let reserved: string | undefined;

@@ -51,6 +51,7 @@ export function deleteWorkflowsSubCase(
         workflowIds,
       }
     })
+    /** Only the current project's new current workflow is activated: in another project its widgets would mount unseen. */
     const isOwnerCurrent = ownerProjectId === appState.ui.projectSwitcher.currentProjectId;
     appState = setCurrentWorkflowSubCase(appState, deactivateWorkflowUseCase, ownerProjectId, currentWorkflowId, isOwnerCurrent);
   }

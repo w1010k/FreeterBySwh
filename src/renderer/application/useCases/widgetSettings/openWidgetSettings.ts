@@ -12,6 +12,10 @@ type Deps = {
   appStore: AppStore;
 }
 
+/**
+ * Does not open for a type that is not registered (a removed widget): with no editor the screen stays empty, and it
+ * would keep the main screen inert until a restart.
+ */
 export function createOpenWidgetSettingsUseCase({
   appStore,
 }: Deps) {

@@ -10,6 +10,7 @@
   font-variant-numeric: tabular-nums;
  }
 
+ /** `safe`: when the content is higher than the widget, its top can still be reached by scrolling. */
  .timer-run-screen {
   box-sizing: border-box;
   display: flex;
@@ -21,6 +22,7 @@
   overflow: auto;
 }
 
+/** Digits of one width, so that the countdown does not jump each second. */
 .timer-run-screen-mmss {
   margin-bottom: 6px;
 }

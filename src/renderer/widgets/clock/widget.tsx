@@ -9,6 +9,10 @@ import { formatClock } from './clock';
 import styles from './widget.module.scss';
 import { useEffect, useState } from 'react';
 
+/**
+ * One tick a second for every clock, also with the seconds hidden: a light setState is not worth lining up with the
+ * minute.
+ */
 function WidgetComp({settings}: WidgetReactComponentProps<Settings>) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {

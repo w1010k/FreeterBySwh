@@ -47,6 +47,10 @@ function apply(a: number, b: number, op: Op): number {
   return a / b;
 }
 
+/**
+ * Cuts float noise (0.1 + 0.2) and too long results, then the zeros and the point left at the end, in an exponent form
+ * those of the mantissa (1.000000000000e-7 → 1e-7).
+ */
 function numToDisplay(n: number): string {
   if (!Number.isFinite(n)) {
     return 'Error';
@@ -61,6 +65,7 @@ function numToDisplay(n: number): string {
   return s;
 }
 
+/** On such a display a digit starts a new operand and Backspace gives 0: joined on, it would be another number (1e-75). */
 function isExponent(display: string): boolean {
   return display.includes('e');
 }

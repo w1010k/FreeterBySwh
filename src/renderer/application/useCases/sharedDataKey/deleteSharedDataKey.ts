@@ -38,6 +38,7 @@ function clearKeyInWidgets(widgets: EntityCollection<Widget>, keyId: EntityId): 
   return out;
 }
 
+/** Without this, a Note pasted later would be born with the deleted key, and what is typed in it would be dropped. */
 function clearSharedKeyInCopies(state: AppState, keyId: EntityId): AppState {
   const { widgets, workflows } = state.ui.copy;
   const copiedWidgets: typeof widgets.entities = {};
@@ -71,6 +72,7 @@ export function createDeleteSharedDataKeyUseCase({
   widgetDataStorageManager,
   deletingSharedDataKeys = new Set<EntityId>(),
 }: Deps) {
+  /** When any clear fails, the key stays. A second delete of the same key is ignored while the first runs. */
   return async function deleteSharedDataKeyUseCase(keyId: EntityId) {
     const initialState = appStore.get();
     const key = initialState.entities.sharedDataKeys[keyId];
@@ -103,6 +105,7 @@ export function createDeleteSharedDataKeyUseCase({
         throw failure.reason;
       }
 
+      /** Read again: the state may have changed while the dialog and the clears ran. */
       let next = appStore.get();
       next = entityStateActions.sharedDataKeys.removeOne(next, keyId);
       for (const w of affectedWidgets) {
@@ -118,6 +121,10 @@ export function createDeleteSharedDataKeyUseCase({
         });
       }
       next = clearSharedKeyInCopies(next, keyId);
+      /**
+       * The settings screen that started the delete holds its own draft: with the key left in it, OK would write the
+       * deleted id back.
+       */
       const draft = next.ui.modalScreens.data.widgetSettings.widgetInEnv;
       if (draft && resolveWidgetSharedKeyId(draft.widget) === keyId) {
         next = modalScreensStateActions.updateModalScreen(next, 'widgetSettings', {

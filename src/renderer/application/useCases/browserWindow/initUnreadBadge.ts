@@ -12,7 +12,11 @@ type Deps = {
   browserWindow: BrowserWindowProvider;
 }
 
-/** Keeps the unread badge on the taskbar icon in step with all widgets. Tells the window only when the total changes. */
+/**
+ * Keeps the unread badge on the taskbar icon in step with all widgets. Tells the window only when the total changes.
+ * Always tells once at the start: after a reload of the page main still has the old badge. Widgets of other projects
+ * count too.
+ */
 export function createInitUnreadBadgeUseCase({ appStore, browserWindow }: Deps) {
   return function initUnreadBadgeUseCase(): void {
     let shown: string | undefined;

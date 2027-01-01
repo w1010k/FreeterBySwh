@@ -25,6 +25,11 @@ import { AppState } from '@/base/state/app';
 import { ProjectManagerState } from '@/base/state/ui';
 import { generateWorkflowName } from '@/base/workflow';
 
+/**
+ * The window does not edit the workflow list or the current workflow, and both can change while it is open (a click on
+ * a web page's notification). The draft's values would undo that, and show a blank screen when Memory Saver has already
+ * deactivated the workflow they bring back.
+ */
 function withLiveWorkflows(draftProjects: EntityCollection<Project>, liveProjects: EntityCollection<Project>): EntityCollection<Project> {
   return mapEntityCollection(draftProjects, draft => {
     const live = liveProjects[draft.id];
@@ -74,6 +79,10 @@ export function createSaveChangesInProjectManagerUseCase({
   deactivateWorkflowUseCase,
   widgetDataStorageManager,
 }: Deps) {
+  /**
+   * A second OK on the same draft is ignored while its copies run: it would copy everything twice and leave the folders
+   * of one run unused. OK in a window opened again is a new draft, so another save.
+   */
   let savingDraft: ProjectManagerState | null = null;
   const getDraft = () => appStore.get().ui.modalScreens.data.projectManager;
   /** Adds the ids of the widgets it copies to `copiedWidgetIds`. Throws a `WidgetCloneError` when a copy fails or the window is closed meanwhile. */
@@ -215,6 +224,10 @@ export function createSaveChangesInProjectManagerUseCase({
       appStore.set(state);
     }
   }
+  /**
+   * Clears the copies only on a `WidgetCloneError`: that one is thrown before the state is saved, so the data of a
+   * saved widget is never cleared.
+   */
   const useCase = async () => {
     const draft = getDraft();
     if (savingDraft === draft) {

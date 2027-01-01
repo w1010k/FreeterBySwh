@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+/** In the order the Theme setting lists them: the light themes, then the dark ones. */
 const uiThemeIds = [
   'light', 'solarized-light', 'catppuccin-latte',
   'dark', 'one-dark', 'nord', 'tokyo-night', 'dracula', 'catppuccin-mocha', 'solarized-dark',

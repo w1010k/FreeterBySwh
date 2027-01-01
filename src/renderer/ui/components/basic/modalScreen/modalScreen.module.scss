@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+/** Below the title bar, so that the window can be moved while a screen is open. */
 .modal-screen {
   z-index: 1000;
   position: fixed;
@@ -12,6 +13,7 @@
   bottom: 0;
   background-color: var(--freeter-modalScreenBackground);
   color: var(--freeter-modalScreenColor);
+  /** No ring: the screen takes the focus only so that Tab starts inside it, and a ring round the window points at nothing. */
   &:focus-visible {
     outline: none;
   }

@@ -15,6 +15,7 @@ export interface BuiltinActionInfo {
 }
 
 export const customActionItemIdPrefix = 'CUSTOM-ACTION-';
+/** Made from the action's own fixed id, so a deleted row above does not change the place or the hiding of a button. */
 export function customActionItemId(action: { id: string }): string {
   return customActionItemIdPrefix + action.id;
 }
@@ -28,6 +29,7 @@ export function genCustomActionId(): string {
   return `a${Date.now()}-${customActionIdCounter}`;
 }
 
+/** An action without an id (saved by a Webpage before #115) or with a repeated one gets a new id, saved at the next save. */
 export function sanitizeCustomActions<K extends string>(val: unknown, field: K): CustomAction<K>[] {
   if (!Array.isArray(val)) {
     return [];
@@ -60,6 +62,7 @@ export function customActionBarItems<K extends string>(
     }));
 }
 
+/** Drops the ids of custom actions that are gone. */
 export function sanitizeActionBarLayoutFor(val: unknown, customActions: readonly { id: string }[]): ActionBarLayout {
   const layout = sanitizeActionBarLayout(val);
   const live = new Set(customActions.map(customActionItemId));

@@ -21,6 +21,10 @@ export type SetToDoListState = (newState: ToDoListState) => void;
 
 export type SetActiveItemEditorState = (newState: ActiveItemEditorState) => void;
 
+/**
+ * Repeated ids get a new one and no item is dropped: with one id, the React keys clash and an edit or a delete changes
+ * both items.
+ */
 export function sanitizeLoadedToDoListState(raw: unknown): ToDoListState {
   if (typeof raw !== 'object' || raw === null) {
     return { items: [], nextItemId: 1 };

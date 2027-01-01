@@ -80,6 +80,7 @@ export function updateWidgetCoreSettings<TSettings>(widget: Widget<TSettings>, s
   }
 }
 
+/** Frozen, because widgets share one object. */
 export function createWidgetEnv(envData: WidgetEnvAreaShelf): WidgetEnvAreaShelf;
 export function createWidgetEnv(envData: WidgetEnvAreaWorkflow): WidgetEnvAreaWorkflow;
 export function createWidgetEnv(envData: WidgetEnv): WidgetEnv {

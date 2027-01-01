@@ -28,6 +28,10 @@ export function createStore<TState extends object, TPersistentState extends obje
   const { getState, setState, subscribe } = zustandStore;
 
   let isLoaded = false;
+  /**
+   * Also runs after a failed load, so that the UI mounts. An error of `onStoreReady` is only logged and does not bring
+   * back the defaults.
+   */
   const finishLoad = (preparedState: StateInStore<TState>) => {
     setState(preparedState, true);
     isLoaded = true;
@@ -35,6 +39,10 @@ export function createStore<TState extends object, TPersistentState extends obje
       onStoreReady();
     }
   }
+  /**
+   * When the merge or the preparation throws, the saves are blocked: without that, one widget with broken data let the
+   * defaults overwrite everything at the first change (before 2026-12-21).
+   */
   const prepareLoadedState = (loadedState: TPersistentState | null): StateInStore<TState> => {
     if (loadedState !== null) {
       try {

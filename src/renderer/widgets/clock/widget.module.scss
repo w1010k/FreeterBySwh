@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+/** `safe`: when the content is higher than the widget, its top can still be reached by scrolling. */
 .clock {
   box-sizing: border-box;
   width: 100%;

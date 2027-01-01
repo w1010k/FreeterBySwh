@@ -28,10 +28,16 @@ export function createInitMainShortcutUseCase({
 
   const initMainShortcutUseCase = () => {
     let isStartup = true;
+    /** The subscription runs at once, inside `set`: this keeps the save that restores the setting from registering again. */
     let isRestoring = false;
     let setting = '';
     let isSettingOn = false;
 
+    /**
+     * A failure at the start keeps the setting, since it may work the next time, and says nothing in a repo run, which
+     * always fails beside the installed app. A failure of a new value brings back the one before, which main still
+     * holds.
+     */
     const apply = async (hotkey: string) => {
       const atStartup = isStartup;
       isStartup = false;

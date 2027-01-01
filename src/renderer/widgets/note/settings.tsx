@@ -7,6 +7,7 @@ import { CreateSettingsState, EntityId, ReactComponent, SettingBlock, SettingsEd
 import { useState } from 'react';
 
 const noteWidgetType = 'note';
+/** Select values that are not a key. They cannot equal an id: ids are uuids, which never start with an underscore. */
 const UNSHARED = '__unshared__';
 const CREATE_NEW = '__new__';
 

@@ -10,6 +10,7 @@ function luminance(hex: string): number {
     .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
+/** Solid colors only: one with an alpha suffix (#RRGGBBAA) is drawn fainter than its digits say. */
 function contrast(a: string, b: string): number {
   expect([a, b]).toEqual([expect.stringMatching(/^#[0-9A-F]{6}$/i), expect.stringMatching(/^#[0-9A-F]{6}$/i)]);
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);

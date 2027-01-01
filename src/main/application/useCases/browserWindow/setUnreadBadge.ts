@@ -15,6 +15,10 @@ interface Deps {
 const maxLabelLength = 100;
 const maxIconLength = 20000;
 
+/**
+ * An empty `icon` is right too (the renderer could not draw it): the tray and the other systems can do without the
+ * picture.
+ */
 function isUnreadBadge(val: unknown): val is UnreadBadge {
   if (typeof val !== 'object' || val === null) {
     return false;
@@ -26,6 +30,7 @@ function isUnreadBadge(val: unknown): val is UnreadBadge {
     && typeof icon === 'string' && icon.length <= maxIconLength && /^(data:image\/png;base64,[A-Za-z0-9+/]+=*)?$/.test(icon);
 }
 
+/** On the tray too: a closed window has no taskbar icon. */
 export function createSetUnreadBadgeUseCase({ unreadBadgeProvider, trayProvider }: Deps) {
   /** A badge that is not valid takes the old one away: a wrong number is worse than none. */
   return function setUnreadBadgeUseCase(badge: unknown, windowTarget: BrowserWindow): void {

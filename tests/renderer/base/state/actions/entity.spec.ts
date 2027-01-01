@@ -19,6 +19,10 @@ const fixtures = {
   'workflows': [fixtureWorkflowA, fixtureWorkflowB, fixtureWorkflowC]
 }
 
+/**
+ * In the describe.each loop the union is cast to one of its types, or TypeScript reports TS2349 (none of the signatures
+ * are compatible with each other).
+ */
 type StateActions = typeof entityStateActions.projects;
 type Fixtures = typeof fixtures.projects;
 

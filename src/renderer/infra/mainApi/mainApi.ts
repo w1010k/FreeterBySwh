@@ -16,4 +16,8 @@ if (!mainApi) {
   throw new Error('MainAPI unavailable');
 }
 
+/**
+ * The one place that takes the API, which the preload hands out once (D4): every IPC call of the renderer goes through
+ * this module.
+ */
 export const { electronIpcRenderer } = mainApi;

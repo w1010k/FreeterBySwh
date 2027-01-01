@@ -11,6 +11,7 @@ export interface HttpAuthCredentials {
   password: string;
 }
 
+/** The sign-in window has no preload, so its page reports with `console.log`, as the guest pages do (D22, D29). */
 const RESULT_MARKER = '__FREETER_HTTP_AUTH_RESULT__';
 
 export function buildAuthPromptHtml(authInfo: Pick<AuthInfo, 'host' | 'port' | 'isProxy' | 'realm'>): string {
@@ -47,6 +48,10 @@ export function buildAuthPromptHtml(authInfo: Pick<AuthInfo, 'host' | 'port' | '
   </body></html>`;
 }
 
+/**
+ * Reads the details object of `console-message`: Electron 45 deprecates the positional arguments and plans to remove
+ * them in 47.
+ */
 function promptForCredentials(wc: WebContents, authInfo: AuthInfo): Promise<HttpAuthCredentials | null> {
   return new Promise((resolve) => {
     const parent = BrowserWindow.fromWebContents(wc.hostWebContents ?? wc) ?? undefined;
@@ -110,6 +115,8 @@ type LoginDetails = { isRequestForNavigation?: boolean };
  * (not verified), so the one-at-a-time rule below is what stops stacking there.
  * Also one prompt at a time per webContents; a challenge that arrives while one
  * is open is cancelled the same way instead of stacking another modal.
+ * A request without webContents keeps the default too: there is no page to ask for. The docs of Electron name utility
+ * processes; which requests really come this way was not checked.
  */
 export function createLoginHandler(
   prompt: (wc: WebContents, authInfo: AuthInfo) => Promise<HttpAuthCredentials | null>

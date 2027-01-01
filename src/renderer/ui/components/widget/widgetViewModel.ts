@@ -75,6 +75,10 @@ export function createWidgetViewModelHook({
   setWidgetUnreadUseCase,
   logTelemetryActivityUseCase,
 }: Deps) {
+  /**
+   * What is possible is read when the menu opens; a step that would change nothing (an edge, the minimum size) is
+   * disabled.
+   */
   const createLayoutMenuItems = (id: EntityId, env: WidgetEnv): WidgetMenuItem[] => {
     if (env.area !== 'workflow') {
       return [];
@@ -208,12 +212,18 @@ export function createWidgetViewModelHook({
     const [contextMenuFactoryViewMode, setContextMenuFactoryViewMode] = useState<WidgetContextMenuFactory | undefined>(undefined);
 
     const widgetType = useAppState.useWithStrictEq(state => entityStateActions.widgetTypes.getOne(state, widget.type));
+    /** False for a removed type: it can only be deleted. */
     const hasSettings = !!widgetType;
     const sharedState = useAppState.useWithCustomEq(state => createSharedState(state, widgetType?.requiresState || []), sharedStateEquals);
     const dynamicTitle = useAppState(state => state.ui.widgetDynamicTitles[widget.id]);
     const WidgetComp = useWidgetTypeComp(widgetType, 'widgetComp');
     const isPreview = !!env.isPreview;
     const dataScope = widgetDataScope(env);
+    /**
+     * Made again only when these change: a new API runs all effects of the widget again (the Note editor is rebuilt,
+     * the Webpage title reset). So the maximize button is not added in here but to what the widget gave, at render; a
+     * widget that never set an action bar gets none.
+     */
     const widgetApi = useMemo(() => getWidgetApiUseCase({
       widgetId: widget.id,
       dataScope,
@@ -248,6 +258,7 @@ export function createWidgetViewModelHook({
       [actionBarItemsViewMode, editMode, env, hasSettings, widget.id]
     );
 
+    /** With a menu of its own the widget stops the event, so that the default menu above does not open. */
     const onContextMenuHandler = useCallback((event: ReactContextMenuEvent) => {
       const contextMenuFactory = editMode
         ? createContextMenuFactoryEditMode(widget.id, env, hasSettings)
@@ -272,6 +283,7 @@ export function createWidgetViewModelHook({
         showContextMenuUseCase(menuOfTab(tabIdx));
       }
     }, [menuOfTab]);
+    /** The text editing menu; without this the page menu of the widget would open. */
     const onTabNameContextMenu = useCallback((event: ReactContextMenuEvent) => {
       event.stopPropagation();
       showContextMenuUseCase(contextMenuForTextInput);

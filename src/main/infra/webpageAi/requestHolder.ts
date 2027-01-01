@@ -18,7 +18,7 @@ interface Watched {
 
 /**
  * Holds the HTTP requests of the AI's tabs, and of what works for them. A session is shared with the user's tabs and takes one
- * listener, so the listener is there only while the AI has a tab.
+ * listener, so the listener is there only while the AI has a tab. An error while judging blocks the request.
  */
 export function createRequestHolder() {
   const decideById = new Map<number, Decide>();

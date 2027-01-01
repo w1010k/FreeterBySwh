@@ -44,7 +44,10 @@ export function parseSiteDecisions(saved: unknown): Book {
 
 /**
  * What the user decided for each site. Kept on disk for web sites in sessions that are kept, and in memory with its
- * session for the rest: temporary sessions leave nothing behind, and local files all share one origin.
+ * session for the rest: temporary sessions leave nothing behind, and local files all share one origin. A page in a
+ * temporary session does not get the saved decisions either. When the file cannot be read (locked), nothing is saved in
+ * this run: it would overwrite the decisions that were not read. `memory` holds on to the session objects, which live
+ * as long as the app anyway.
  */
 export async function createSiteDecisions(storage: DataStorageJson, onError: (err: unknown) => void) {
   let saved: Book = new Map();

@@ -17,6 +17,7 @@ type Deps = {
 export function createInitWidgetDeleteHooksUseCase({ appStore }: Deps) {
   return () => {
     appStore.subscribeWithStrictEq(state => state.entities.widgets, (widgets, prev) => {
+      /** By key, not by size: one change can delete a widget and add another. */
       const deletedIds: string[] = [];
       for (const id of Object.keys(prev)) {
         const widget = prev[id];

@@ -56,6 +56,7 @@ export function createWidgetLayoutComponent({
       }
     }, [isVisible]);
 
+    /** Each scroll renders the layout again, but not its items: they are memoized. */
     const [scrollTop, setScrollTop] = useState(0);
     const rowHeightPx = calcGridRowHeight(viewportSize);
     const contentBottomPx = useMemo(() => Math.max(0, ...viewLayoutItems.map(

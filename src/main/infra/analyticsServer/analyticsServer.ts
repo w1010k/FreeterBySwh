@@ -82,6 +82,11 @@ async function eventsResponse(storage: AnalyticsRequestDeps['storage'], from: st
     .sort();
   const parts = await Promise.all(dates.map(async date => {
     const text = (await storage.getText(telemetryEventsKey(date)))?.trim() ?? '';
+    /**
+     * A file cut short (a crash while writing, or a read while a flush rewrites it) would break the whole joined
+     * response, so that day is sent empty. Only the brackets are checked: a year is about 40 MB, and parsing it would
+     * block main. Garbage between brackets passes.
+     */
     const events = text.startsWith('[') && text.endsWith(']') ? text : '[]';
     return `{"date":"${date}","events":${events}}`;
   }));
@@ -185,6 +190,7 @@ export function createAnalyticsServer({ pageDir, storage }: Deps): AnalyticsServ
       }
       return starting.then(({ url }) => url);
     },
+    /** Drops the open connections too: a keep-alive one of the browser would keep the port open. */
     stop: () => {
       const pending = starting;
       starting = null;

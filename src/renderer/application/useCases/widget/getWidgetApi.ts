@@ -112,6 +112,11 @@ export function createGetWidgetApiUseCase({
     ({ widgetId, isPreview, handlers }) => ({
       ...handlers,
       confirm: !isPreview ? (message, okLabel) => confirmDialog(dialogProvider, message, okLabel) : async () => false,
+      /**
+       * The place of the widget is looked up at each call: its workflow can move while it is mounted. The workflow goes
+       * first, so that the project switch activates that one and not the one it had open. The window comes last,
+       * already showing the widget.
+       */
       revealWidget: !isPreview ? () => {
         const state = appStore.get();
         const workflowId = findWidgetWorkflowId(state, widgetId);
@@ -122,6 +127,10 @@ export function createGetWidgetApiUseCase({
         }
         showBrowserWindowUseCase();
       } : noop,
+      /**
+       * Gives the settings as they are at the call, so that calls in a row lose nothing. Nothing in the preview, where
+       * the draft would go another way.
+       */
       updateSettings: !isPreview ? update => {
         const state = appStore.get();
         const widget = state.entities.widgets[widgetId];
@@ -140,6 +149,7 @@ export function createGetWidgetApiUseCase({
       dataStorage: ({ widgetId, dataScope }) => {
         const widgetType = appStore.get().entities.widgets[widgetId]?.type;
         const locate = () => locateWidgetData(appStore.get(), { widgetId, widgetType, scope: dataScope });
+        /** Chosen at each call, so that a change of the shared key takes effect without a new API object. */
         const getStorage = () => {
           const { store, id } = locate();
           return (store === 'shared' ? sharedDataStorageManager : widgetDataStorageManager).getObject(id);

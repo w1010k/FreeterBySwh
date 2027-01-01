@@ -15,6 +15,7 @@ interface Deps {
 }
 
 export function createTrayMenuProvider({ clickTrayMenuItemUseCase }: Deps): TrayMenuProvider {
+  /** As in the app menu provider: a click on the old menu must not switch to a wrong project. */
   let nextActionId = 0;
   let currentItems = new Map<number, MenuItem>();
   let previousItems = new Map<number, MenuItem>();

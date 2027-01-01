@@ -10,6 +10,7 @@
   background: var(--freeter-worktableBackground);
 }
 
+/** A layer of its own behind the widgets, so that its opacity does not reach them. */
 .worktable-bg {
   position: absolute;
   inset: 0;

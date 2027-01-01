@@ -45,6 +45,7 @@ export const pageMethods = [
   'keyboard.insertText'
 ] as const;
 const filesAreForUser = 'Files are chosen by the user here. Stop, and ask the user to attach the file in the tab.';
+/** What is off, with the reason the AI reads. */
 export const offMethods: Readonly<Record<string, string>> = {
   cdp: 'cdp() is not available here. Use the Page methods.',
   setInputFiles: filesAreForUser,

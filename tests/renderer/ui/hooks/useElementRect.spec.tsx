@@ -6,6 +6,7 @@
 import {useElementRect} from '@/ui/hooks/useElementRect';
 import {fireEvent, render, screen} from '@testing-library/react';
 
+/** jsdom has no layout: this stands for the rect, and changing it moves the element without a resize event. */
 let currentRect: { left: number; top: number; width: number; height: number };
 
 function Harness() {

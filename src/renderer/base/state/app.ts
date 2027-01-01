@@ -59,6 +59,7 @@ export function initAppStateWidgets(appState: AppState): AppState {
   }
 }
 
+/** The one list of the UI fields that are left out of the saved state. */
 function pickPersistentUi(ui: UiState) {
   const {
     copy, dragDrop, editMode, palette, memSaver, modalScreens, worktable, widgetDynamicTitles, widgetUnread, systemThemeKind, appMenuLabels,
@@ -213,6 +214,7 @@ export function mergeAppStateWithPersistentAppState(
   }
 }
 
+/** Items without four finite coordinates are dropped when a layout is converted; the original stays in the `-old-v` copy. */
 function isLayoutItem(val: unknown): val is WidgetLayoutItem {
   if (!isPlainObject(val) || !('id' in val) || !('rect' in val) || !isPlainObject(val.rect)) {
     return false;
@@ -221,6 +223,11 @@ function isLayoutItem(val: unknown): val is WidgetLayoutItem {
   return [x, y, w, h].every(Number.isFinite);
 }
 
+/**
+ * Version 4: the grid went back from 32x16 to 16x8 (#121, D91). Version 1 is from the time of the 16x8 grid, so it is
+ * left alone. Version 2 data saved before 2026-06-06 is 16x8 too, but the version does not tell, so it is halved as
+ * well.
+ */
 function halveWorkflowLayouts(workflows: EntitiesState['workflows']): EntitiesState['workflows'] {
   return Object.fromEntries(Object.entries(workflows).map(([id, wfl]) => [
     id,
@@ -230,6 +237,10 @@ function halveWorkflowLayouts(workflows: EntitiesState['workflows']): EntitiesSt
   ]));
 }
 
+/**
+ * Below 3, a layout field that is missing gets the default of its time, so that an update does not move the user's bars
+ * (#114: a new install has one merged bar). Stored values stay.
+ */
 export const migrateAppState: MigrateVersionedObject<object, PersistentAppState> = (fromData, fromVer) => {
   let toData = {
     ...fromData

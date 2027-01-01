@@ -19,6 +19,11 @@ interface Deps {
 }
 
 export function createAppMenuProvider({ clickAppMenuItemUseCase }: Deps): AppMenuProvider {
+  /**
+   * The ids go on from menu to menu, and the items of the last menu are kept: main applies a new menu at once, so
+   * clicks of the old and the new one can arrive mixed. With ids from 0 a click on the old menu ran a wrong item of the
+   * new one.
+   */
   let nextActionId = 0;
   let currentItems = new Map<number, MenuItem>();
   let previousItems = new Map<number, MenuItem>();

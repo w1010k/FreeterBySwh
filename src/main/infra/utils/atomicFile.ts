@@ -5,6 +5,7 @@
 
 import { open, rename } from 'node:fs/promises';
 
+/** Code that lists a folder written this way skips names that end with this. */
 export const tmpSuffix = '.tmp';
 const lockAttempts = 4;
 const lockErrors = new Set(['EBUSY', 'EACCES', 'EPERM']);
@@ -31,7 +32,8 @@ export async function retryWhileLocked<T>(op: () => Promise<T>): Promise<T> {
  * Two calls on one file must not overlap (they share the temp file): run them
  * through a `createInOrder` queue.
  * `mode` gives the new file the permission bits of the file it replaces; the
- * temp file would otherwise get the umask default.
+ * temp file would otherwise get the umask default. Only the rename is tried again: writing in place instead could cut
+ * off the last good copy.
  */
 export async function writeFileAtomic(filePath: string, data: string, mode?: number) {
   const tmpPath = filePath + tmpSuffix;

@@ -33,6 +33,7 @@ function sumTimes(times: CpuTimes[]): CpuTimes {
   return times.reduce((acc, t) => ({ idle: acc.idle + t.idle, total: acc.total + t.total }), { idle: 0, total: 0 });
 }
 
+/** Only the system drive: D44. */
 function systemDriveRoot(): string {
   return process.platform === 'win32' ? `${process.env.SystemDrive ?? 'C:'}\\` : '/';
 }
@@ -46,6 +47,10 @@ function readDisk(): SystemStats['disk'] {
   }
 }
 
+/**
+ * Several System Monitor widgets poll the one provider a few ms apart. Calls closer than this share the last result:
+ * with an interval near zero the later widgets would read 0% or 100%.
+ */
 const minSampleIntervalMs = 500;
 
 /**

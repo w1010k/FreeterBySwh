@@ -48,6 +48,10 @@ export function createStateStorage<TState extends object, TPersistentState exten
 ): StateStorage<TState, TPersistentState> {
   let lastJson: string | undefined;
   let lastPersistentState: TPersistentState | undefined;
+  /**
+   * Set when a load throws, or by blockSaves(): then nothing is written, because defaults may show but must not
+   * overwrite data that was not read, or an original whose copy could not be made.
+   */
   let loadFailed = false;
   const reported = new Set<'load' | 'save'>();
   const report = (phase: 'load' | 'save', error: unknown) => {
@@ -65,6 +69,11 @@ export function createStateStorage<TState extends object, TPersistentState exten
   const writeJson = (json: string) => {
     void retryStorage.setText(stateDataStoragKey, json);
   };
+  /**
+   * Runs once for the changes of `debounceMsec`, with the state as it is then, so dragging the width of a bar does not
+   * serialize at each step. The same JSON is not written again, so content that used up its retries does not start them
+   * anew; `flush` or a real change does.
+   */
   const serializeAndWrite = () => {
     if (lastPersistentState === undefined) {
       return;
@@ -77,6 +86,10 @@ export function createStateStorage<TState extends object, TPersistentState exten
     writeJson(json);
   };
   let pendingWrite: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * Set by the first change and not pushed back by later ones: changes in a row cannot put the write off for ever, and
+   * no more than `debounceMsec` of them can be lost.
+   */
   const scheduleWrite = () => {
     if (debounceMsec <= 0) {
       serializeAndWrite();
@@ -89,6 +102,10 @@ export function createStateStorage<TState extends object, TPersistentState exten
   };
 
 
+  /**
+   * The store starts with the defaults then, and its first save would overwrite the text. An empty (cut off) file has
+   * nothing to recover.
+   */
   const backUpUnloadableText = async (text: string) => {
     if (text.trim() !== '') {
       await dataStorage.setText(`${stateDataStoragKey}-corrupt-${Date.now()}`, text);
@@ -121,6 +138,13 @@ export function createStateStorage<TState extends object, TPersistentState exten
     return null;
   }
 
+  /**
+   * The two copies are made before the data is read, for a way back: an older version drops fields it does not know,
+   * and a migration can go wrong. They are outside any try that falls back to the defaults: a failed copy must throw
+   * and block the saves, or sound data would count as damaged and be overwritten. `-newer-` has a time, but comes once,
+   * since a save brings the version down; `-old-` has none, or a copy would be added at each start until the first
+   * save.
+   */
   const loadState = async () => {
     const text = await dataStorage.getText(stateDataStoragKey);
     if (text === undefined) {

@@ -11,6 +11,10 @@
   right: 0;
 }
 
+/**
+ * As high as the layout padding (calcs.ts). Hidden while a widget is maximized: it covers the view, and the worktable
+ * does not scroll.
+ */
 .more-below {
   position: absolute;
   left: 0;
@@ -28,6 +32,7 @@
   overflow: scroll;
   visibility: hidden;
 
+  /** Without it, dragging over the items fires dragleave. */
   &.is-drop-area * {
     pointer-events: none;
   }
@@ -62,6 +67,7 @@
 
 .layout-item {
   position: absolute;
+  /** Only the move and the size: borders, opacity and theme colors change at once. */
   transition: transform 100ms ease, width 100ms ease, height 100ms ease;
   @media (prefers-reduced-motion: reduce) {
     transition: none;
@@ -71,6 +77,10 @@
   box-sizing: border-box;
   z-index: 0;
 
+  /**
+   * The bottom padding of the layout: an absolute element ignores the padding of its parent. As big as layoutPadding in
+   * calcs.ts; a bigger one sticks out and the view scrolls by 1 to 2px.
+   */
   &:after {
     content: "";
     display: block;

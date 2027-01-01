@@ -4,12 +4,24 @@ const os = require('os');
 const path = require('path');
 
 const root = path.join(__dirname, '..', '..');
+/**
+ * Run `yarn electron resources/icon/build-icons.js` in the repository root after a change of acedeck.svg. Electron
+ * draws the SVG, so there is no extra dependency. The old names of the files: D86.
+ */
 const linuxSizes = [16, 32, 48, 64, 128, 256, 512, 1024];
+/** As in the icon this replaced: the small ones as bitmaps, 256 as PNG. */
 const icoSizes = [16, 32, 48, 256];
 
+/**
+ * One fixed temporary folder for every run: Chromium's child processes still hold it at the exit, so a new folder each
+ * time could not be deleted and would pile up.
+ */
 app.setPath('userData', path.join(os.tmpdir(), 'acedeck-icons-profile'));
 
-/** One .ico image: a 32-bit bottom-up bitmap with an (empty) AND mask, or the PNG as is. */
+/**
+ * One .ico image: a 32-bit bottom-up bitmap with an (empty) AND mask, or the PNG as is. The height in the header is
+ * that of the image and the mask together.
+ */
 function icoImage(size, png, rgba) {
   if (size >= 256) {
     return png;
@@ -53,6 +65,11 @@ function ico(images) {
   return Buffer.concat([dir, ...images.map(i => i.data)]);
 }
 
+/**
+ * Draws each size on a canvas of that size, so the display scale does not matter. Electron's Tray takes 16@2x.png at a
+ * scale of 150% and more, where it would stretch the 16px image. A failure must end the run: the hidden window would
+ * keep the app alive.
+ */
 async function build() {
   const win = new BrowserWindow({ show: false });
   await win.loadURL('about:blank');

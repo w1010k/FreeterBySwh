@@ -6,6 +6,12 @@
 import { basename, join } from 'node:path';
 import { parseSharedStorageId } from '@common/base/sharedStorageId';
 
+/**
+ * The id comes from the renderer and must be one folder name. An empty one is the storage folder itself, and a clear of
+ * it would erase the data of every widget; `a/../b` reaches the storage of another widget type, and `x/y` lies under
+ * widget x. Names that Windows turns into others (a dot at the end, device names) are not checked: a renderer that
+ * sends those can also send the real id of another widget. D84.
+ */
 function subfolder(dir: string, name: string, what: string): string {
   if (name === '' || name === '.' || name === '..' || basename(name) !== name) {
     throw new Error(`Invalid ${what}: ${JSON.stringify(name)}`);

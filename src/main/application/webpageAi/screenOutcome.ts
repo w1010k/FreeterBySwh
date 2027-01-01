@@ -14,7 +14,9 @@ const sleep = (ms: number) => new Promise<null>(resolve => setTimeout(resolve, m
 /**
  * Looks twice at what an action did to the screen. True: it only moved or opened something, so a message whose meaning is
  * unknown may leave. `read` gives null, or throws, when the page is gone, and never
- * answers while the page waits for another document: that one is held, so nothing tells what it does.
+ * answers while the page waits for another document: that one is held, so nothing tells what it does. After a `move`
+ * that is a new address or something that opened. After anything else only a dialog or a menu on the same address
+ * counts. Nothing may be deleted, emptied, or show the typed text.
  */
 export async function onlyMoved(cls: ActionClass, read: () => Promise<ScreenOutcome | null>): Promise<boolean> {
   for (const ms of looks) {

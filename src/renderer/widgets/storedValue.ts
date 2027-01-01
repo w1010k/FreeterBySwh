@@ -130,7 +130,10 @@ interface UseStoredValueOptions<T> {
   onLoad?: (value: T) => void;
 }
 
-/** A JSON value of the widget's data storage as React state, saved at every `setValue`. After a failed read `setValue` does nothing. */
+/**
+ * A JSON value of the widget's data storage as React state, saved at every `setValue`. After a failed read `setValue`
+ * does nothing, so no value shows that is not saved. The settings preview shows what it does not save.
+ */
 export function useStoredValue<T extends object | number>({
   dataStorage, storageKey, isPreview, initial, parse, merge, replaceUnread, onLoad
 }: UseStoredValueOptions<T>) {

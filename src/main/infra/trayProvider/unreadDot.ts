@@ -11,7 +11,7 @@ const forYou: Bgr = [0x38, 0x34, 0xE8];
 
 /**
  * Draws the unread dot over the bottom right corner of a square bitmap (4 bytes a pixel, colors multiplied by the alpha),
- * with a see-through gap that keeps it apart from the icon.
+ * with a see-through gap that keeps it apart from the icon. Pixels, because main has no canvas. No number: D98.
  */
 export function drawUnreadDot(bitmap: Buffer, size: number, urgent: boolean): Buffer {
   const color = [...(urgent ? forYou : newMessage), 255];

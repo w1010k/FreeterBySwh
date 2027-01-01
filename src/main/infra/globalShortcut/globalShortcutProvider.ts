@@ -7,6 +7,7 @@ import { globalShortcut } from 'electron';
 import { BrowserWindow } from '@/application/interfaces/browserWindow';
 import { GlobalShortcutProvider } from '@/application/interfaces/globalShortcutProvider';
 
+/** Electron throws on a string it cannot read: that is a failure too. */
 function register(accelerator: string, windowTarget: BrowserWindow): boolean {
   try {
     return globalShortcut.register(accelerator, () => {

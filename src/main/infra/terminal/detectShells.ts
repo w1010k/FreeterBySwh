@@ -21,7 +21,8 @@ const NOT_SHELLS = new Set(['tmux', 'screen', 'rbash', 'nologin', 'false', 'git-
 
 /**
  * The shells a new terminal tab can run, found once when first needed (after the PATH merge). The first is the default.
- * ponytail: known install folders only; a shell installed elsewhere is still usable through the Shell setting.
+ * ponytail: known install folders only; a shell installed elsewhere is still usable through the Shell setting. One
+ * shell per name: a system with a merged /usr lists both /bin/bash and /usr/bin/bash.
  */
 export function detectShells({ platform, env, exists, readFile, hasWslDistro }: Deps): ShellOption[] {
   if (platform === 'win32') {

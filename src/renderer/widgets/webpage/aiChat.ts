@@ -67,7 +67,7 @@ function withStep(items: readonly AiChatItem[], step: string): readonly AiChatIt
 
 /**
  * Applies main's news about the conversation of a widget. A question opens the panel: the AI waits for the answer. News about a
- * deleted widget is dropped.
+ * deleted widget is dropped. A `notSent` that follows another one of the same tab is left out.
  */
 export function applyAiEvent(widgetId: string, event: AiEvent): void {
   if (!chats.has(widgetId)) {

@@ -7,6 +7,7 @@ import {WidgetLayoutItemRect, widgetLayoutVisibleCols, widgetLayoutVisibleRows} 
 import {RectPx, WHPx, XYPx} from '@/ui/types/dimensions';
 
 const itemMargin: XYPx = {xPx: 4, yPx: 4};
+/** The same value as the `.layout-item:after` spacer in widgetLayout.module.scss. */
 const layoutPadding: XYPx = {xPx: 4, yPx: 4};
 
 /**
@@ -66,10 +67,12 @@ export function itemRectUnitsToPx(rectUnits: WidgetLayoutItemRect, colWidthPx: n
   return {xPx, yPx, wPx, hPx};
 }
 
+/** px = cell * units + margin * (units - 1), solved for the units. */
 export function _itemWHPxToUnits(wOrHPx: number, colOrRowSizePx: number, marginXOrYPx: number): number {
   return Math.round((wOrHPx + marginXOrYPx) / (colOrRowSizePx + marginXOrYPx));
 }
 
+/** px = (cell + margin) * units + layoutPadding, solved for the units. */
 function _itemXYPxToUnits(xOrYPx: number, colOrRowSizePx: number, layoutPaddingXOrYPx: number, marginXOrYPx: number): number {
   return Math.round((xOrYPx - layoutPaddingXOrYPx) / (colOrRowSizePx + marginXOrYPx));
 }

@@ -6,6 +6,7 @@
 import { TRANSLATE_MUTATION_MARKER, translateApplyJs, translateCollectJs, translateLogCaptureJs, translateRestoreJs } from '@/widgets/webpage/translate';
 import { translateMaxItems, translateMaxTextChars } from '@common/base/translate';
 
+/** The scripts run in the guest page through executeJavaScript; here, the same way in the page of jsdom. */
 const run = <T>(js: string): T => (0, eval)(js);
 const collect = () => run<string[]>(translateCollectJs);
 const apply = (tr: string[]) => run<void>(translateApplyJs(tr));

@@ -21,6 +21,10 @@ export interface ButtonProps extends Omit<React.DetailedHTMLProps<React.ButtonHT
   primary?: boolean | undefined;
 }
 
+/**
+ * The accessible name is the caption that is seen, which voice control says; `title` is then only the tooltip. Without
+ * a caption, `title` is the name.
+ */
 export const Button = ({
   caption,
   iconSvg,

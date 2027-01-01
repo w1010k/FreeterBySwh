@@ -52,7 +52,10 @@ function Values({ fields }: { fields: readonly AiAskField[] }) {
   </dl>;
 }
 
-/** What the AI is about to do, with the values that are really on the page or about to leave it. */
+/**
+ * What the AI is about to do, with the values that are really on the page or about to leave it. What was read around it
+ * is set apart with a line, so nobody takes the words of the page for those of the app.
+ */
 function AskCard({ ask, answer, onAnswer }: AskCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const isArmed = useArmedNotice(cardRef, answer === null ? ask : null);
@@ -117,6 +120,7 @@ function Item({ item, isCurrent, onAnswer, onReload }: ItemProps) {
   }
 }
 
+/** The app does not install Claude Code or sign in for the user. */
 function SetupCard({ problem, onOpenGuide, onRetry }: { problem: AiSetupProblem; onOpenGuide: (url: string) => void; onRetry: () => void }) {
   return <div className={styles['setup']} role="alert">
     {problem === 'notInstalled'
@@ -154,6 +158,7 @@ export function AiPanel({ chat, takeFocus, onSend, onStop, onAnswer, onNewChat, 
   const { items, isWorking, isStopping, setup } = chat;
   const [text, setText] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
+  /** New text does not move the list while the user reads further up. */
   const isAtEndRef = useRef(true);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 

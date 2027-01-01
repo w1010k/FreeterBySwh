@@ -15,6 +15,10 @@ function isElectronContextMenuParams(data: unknown): data is ContextMenuParams {
   return ((data as ContextMenuParams).x !== undefined && (data as ContextMenuParams).y !== undefined);
 }
 
+/**
+ * `unreadBadge` and `onOpenAgain` are given only without a tab bar, whose menu has them. `onReopenTab` is here too:
+ * with one tab left there is no tab bar to bring a closed tab back from.
+ */
 export function createContextMenuFactory(
   elWebview: Electron.WebviewTag | null,
   widgetApi: WidgetApi,

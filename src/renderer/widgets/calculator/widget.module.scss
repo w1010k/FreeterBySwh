@@ -60,6 +60,7 @@
   color: var(--freeter-accentText);
 }
 
+/** A solid color, not a dimmed one, tells these from the digits. */
 .key.is-fn {
   color: var(--freeter-textSecondary);
 }

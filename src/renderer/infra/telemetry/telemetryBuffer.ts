@@ -52,7 +52,9 @@ type Deps = {
  * append channel is the upgrade if day files grow large.
  */
 export function createTelemetryBuffer({ storage, dateOf = (ts) => toLocalDateStr(ts) }: Deps): TelemetryBuffer {
+  /** A rejected write does not break it, so the later ones still run. */
   let chain: Promise<void> = Promise.resolve();
+  /** Dropped when a write fails: nobody knows what reached the disk, so the next append reads the file again. */
   let cached: { key: string, events: TelemetryEvent[] } | null = null;
 
   const readDay = async (key: string): Promise<TelemetryEvent[]> => {

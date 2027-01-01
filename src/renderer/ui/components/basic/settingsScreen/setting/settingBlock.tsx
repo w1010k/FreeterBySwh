@@ -12,6 +12,7 @@ export interface SettingBlockProps extends React.PropsWithChildren {
   title: string;
 }
 
+/** The help icon goes after the label: inside it, the help would become part of the name of the control. */
 export const SettingBlock = ({
   titleForId,
   title,

@@ -33,7 +33,8 @@ function MenuLabel({ label }: { label: string }) {
 /**
  * The window's title bar on Windows and Linux (the window has no OS title bar, so it takes the theme colors). It shows
  * the app menu names; a click, Alt+letter, or Alt then the arrow keys and Enter open the menu, which main draws
- * (`popup-app-menu`). The OS draws the window buttons on the right (titleBarOverlay), over this bar.
+ * (`popup-app-menu`). The OS draws the window buttons on the right (titleBarOverlay), over this bar. D83.
+ * `--app-title-bar-height` is set in a layout effect: set after the first paint, the app shows under the bar, then jumps down.
  */
 export function createTitleBarComponent({
   useTitleBarViewModel,
@@ -44,6 +45,7 @@ export function createTitleBarComponent({
     const prevFocusRef = useRef<HTMLElement | null>(null);
     const altAloneRef = useRef(false);
     const [openIndex, setOpenIndex] = useState<number | null>(null);
+    /** Same as `openIndex !== null`. A ref, so that opening a menu does not recreate `open` and the window listeners. */
     const isOpenRef = useRef(false);
 
     useLayoutEffect(() => {
@@ -98,6 +100,7 @@ export function createTitleBarComponent({
       if (!visible) {
         return undefined;
       }
+      /** In the capture phase, to see the keys a focused element stops too (xterm stops Alt+F): after one, Alt was not alone. */
       const onKeyDownCapture = (e: KeyboardEvent) => {
         if (e.key !== 'Alt') {
           altAloneRef.current = false;
@@ -113,6 +116,7 @@ export function createTitleBarComponent({
           return;
         }
         if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code.startsWith('Key')) {
+          /** From the key's position: with a Korean IME on, `e.key` is a jamo or 'Process'. */
           const letter = e.code.slice(3).toLowerCase();
           const index = labels.findIndex(label => mnemonicOf(label) === letter);
           if (index >= 0) {

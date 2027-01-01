@@ -28,11 +28,19 @@ import {
   ipcZoomWebpageDirections
 } from '@common/ipc/channels';
 
+/**
+ * Permission news is kept (setWebpagePermissions), not sent as an event: a page can ask before its widget listens
+ * (before dom-ready).
+ */
 function isWebpagePermissions(value: unknown): value is WebpagePermissions {
   const { question, entries } = (value ?? {}) as Partial<WebpagePermissions>;
   return Array.isArray(entries) && (question === null || Array.isArray(question?.kinds));
 }
 
+/**
+ * AI news goes in through applyAiEvent, not as an event: it must reach the conversation also while the widget is not
+ * mounted.
+ */
 function isAiEvent(value: unknown): value is AiEvent {
   return typeof value === 'object' && value !== null && 'type' in value && isOneOf(aiEventTypes, value.type);
 }

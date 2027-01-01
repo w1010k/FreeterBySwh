@@ -9,7 +9,8 @@ import { IpcMainEventValidator } from '@/controllers/interfaces/ipcMain';
  * Accepts an IPC message only from the app page itself: a known channel, sent by
  * the main frame of a page at `scheme://authority`. The scheme is checked as well
  * as the host, because a single-label host like `freeter-app` could also be served
- * over http by anyone on the LAN who answers that name.
+ * over http by anyone on the LAN who answers that name. Not by `URL.origin`, which Node gives as "null" for a scheme
+ * that is not special.
  */
 export function createIpcMainEventValidator(channelPrefix: string, authority: string, scheme: string): IpcMainEventValidator {
   return (channel, event) => {

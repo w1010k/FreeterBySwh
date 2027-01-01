@@ -40,6 +40,7 @@ export function createDataStorageControllers({
     Controller<IpcDataStorageGetKeysArgs, IpcDataStorageGetKeysRes>,
     Controller<IpcCopyWidgetDataStorageArgs, IpcCopyWidgetDataStorageRes>,
   ] {
+  /** The ids are checked where the paths are made (dataStoragePaths.ts). */
   const open = async (ref: DataStorageRef): Promise<DataStorage> => {
     switch (ref.kind) {
       case 'app': return appDataStorage;
@@ -49,12 +50,17 @@ export function createDataStorageControllers({
       default: throw new Error('Unknown data storage');
     }
   };
+  /**
+   * Refuses the app storage (projects, workflows, settings): nothing calls for it, and one bug in the renderer could
+   * lose everything.
+   */
   const openToErase = (ref: DataStorageRef) => {
     if (ref.kind === 'app') {
       throw new Error('The app data storage cannot be erased');
     }
     return open(ref);
   };
+  /** No notice after a failure. */
   const change = async (ref: DataStorageRef, storage: Promise<DataStorage>, changeStorage: (storage: DataStorage) => Promise<void>) => {
     await changeStorage(await storage);
     if (ref.kind === 'shared') {

@@ -29,7 +29,8 @@ interface Deps {
 
 /**
  * Where the scripts of the AI run: a hidden page in a process without Node.js, in the sandbox of the OS, and with its network
- * cut. A script has nothing but the functions of ego-browser, which main runs for it.
+ * cut. A script has nothing but the functions of ego-browser, which main runs for it. A new script ends the one before.
+ * Messages come by `page.ipc`, so those of other pages do not mix in.
  */
 export async function createScriptSandbox({ preload, onCall }: Deps) {
   const own = session.fromPartition('webpage-ai-sandbox');

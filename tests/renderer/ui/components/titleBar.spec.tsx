@@ -143,8 +143,10 @@ describe('TitleBar', () => {
     const note = screen.getByRole('textbox', { name: 'note' });
     note.focus();
     note.addEventListener('keydown', e => {
-      e.preventDefault();
-      e.stopPropagation();
+      if (e.key !== 'Alt') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     });
     fireEvent.keyDown(note, { key: 'Alt', altKey: true });
     fireEvent.keyDown(note, { key: 'f', code: 'KeyF', altKey: true });

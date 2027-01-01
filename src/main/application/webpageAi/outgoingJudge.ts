@@ -81,6 +81,7 @@ export function createOutgoingJudge() {
   const seenOnMove = new Set<string>();
   const beats = createBeats();
 
+  /** A write has to come twice, and text of the user is never learned. */
   const learn = ({ cls, key }: Outgoing) => {
     if (cls === 'content') {
       return;

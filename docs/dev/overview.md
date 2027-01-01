@@ -150,15 +150,15 @@ main과 renderer는 같은 레이어 규칙을 따른다 [upstream].
 
 `src/main/index.ts` 실행 순서:
 
-1. `dataDirName` 결정 (`userDataDirName`). 모든 실행에서 `app.setPath('userData', ...)` [fork #112], 저장소 실행이면 `app.setName('AceDeck (dev)')` [fork #80]
-2. `app.requestSingleInstanceLock()`. 실패하면 종료. `second-instance`에서 기존 창을 표시, 복원, 포커스 [upstream]
+1. `dataDirName` 결정 (`userDataDirName`). 모든 실행에서 `app.setPath('userData', ...)` [fork #112], 저장소 실행이면 `app.setName('AceDeck (dev)')` [fork #80]. `setName`도 기본 userData 경로를 정하므로 `setPath` 뒤에 둔다
+2. `app.requestSingleInstanceLock()`. 실패하면 종료. `quit`은 비동기라서 나머지 조립을 `else`에 둔다. 그러지 않으면 종료되는 사이에 실행 중인 인스턴스의 데이터로 저장소, 트레이, 창을 만든다. `second-instance`에서 기존 창을 표시, 복원, 포커스 [upstream]
 3. `registerAppFileProtocol(isDevMode)` (app ready 전에 호출해야 한다) [upstream]
 4. `app.userAgentFallback`을 Chrome UA로 재작성 [fork #7]
-5. `will-quit`: 창 상태 flush [fork #30], OS 모니터 종료 [fork #64], Analytics 서버 종료 [fork #87], 전역 단축키 해제 [upstream]
-6. `app.whenReady()` 안에서 `createIpcMain(createIpcMainEventValidator(...))`, 다운로드 관리자, HTTP 인증 핸들러, 세션 권한 처리기 [fork #88], 저장소들, provider, use
-   case 생성
+5. `will-quit`: 창 상태 flush [fork #30], OS 모니터 종료 [fork #64], Analytics 서버 종료 [fork #87], 터미널 셸 종료 [fork #100], Webpage의 AI 종료 [fork #129], 전역 단축키 해제 [upstream]
+6. `app.whenReady()` 안에서 `createIpcMain(createIpcMainEventValidator(...))`, 오류 로그, 다운로드 관리자, HTTP 인증 핸들러, 데이터 복원 (D80), 저장소들, 세션 권한 처리기 [fork #88], provider, use
+   case 생성. 다운로드 관리자와 권한 처리기는 `session-created`로 webview 파티션의 세션을 잡으므로 창과 webview보다 먼저 만든다. 복원은 데이터를 읽기 전에, 권한 처리기는 사이트별 결정을 앱 데이터에서 읽으므로 복원 뒤에 온다. HTTP 인증 핸들러가 없으면 Electron은 webview의 인증 요청을 바로 취소한다
 7. `registerControllers(ipcMain, [...])`로 모든 controller 등록
-8. `createWindowStore(...)`의 로드 완료 콜백에서 `createRendererWindow(...)`로 창 생성, 자식 창 메뉴 제거, `initTrayUseCase(appWindow)`
+8. `createWindowStore(...)`의 로드 완료 콜백에서 `createRendererWindow(...)`로 창 생성 (저장된 위치와 크기가 있어야 하므로), 자식 창 메뉴 제거, `initTrayUseCase(appWindow)`. 앱 페이지가 다시 로드되면 (`did-navigate`) 이전 터미널 셸과 AI 대화를 끝낸다: 새 페이지에는 그 화면이 없고, 새 셸은 스스로 시작한다
 
 #### renderer composition root
 
@@ -169,7 +169,8 @@ main과 renderer는 같은 레이어 규칙을 따른다 [upstream].
 2. `createUseCases(store)` (async): 공통 deps는 `{appStore, idGenerator: uuidv4IdGenerator}`. provider (IPC 어댑터)와 모든 use
    case를 만든다. `createProcessProvider()`는 await한다 (main에 프로세스 정보를 묻는다)
 3. `store.appStoreReady` 이후: `initMainShortcutUseCase`, `initDownloadDirUseCase` [fork #41], `initAppMenuUseCase`,
-   `initTrayMenuUseCase`, `initMemSaverUseCase`, `startTelemetry` [fork #62]
+   `initTrayMenuUseCase`, `initMemSaverUseCase`, `startTelemetry` [fork #62] 등. 단계마다 try로 감싸 하나가 실패해도 뒤 단계가 돈다 (전에는 트레이 메뉴의 실패가 위젯 삭제 훅까지 막았다).
+   OS 테마는 이때 다시 읽는다: store는 로드 전의 변경을 무시한다
 4. main → renderer 알림 리스너 등록 (아래 IPC 절)
 5. `createUiHooks` (`useAppState`) → `createUI`: `{...stateHooks, ...useCases}`를 deps로 view-model 훅을 만들고 컴포넌트 팩토리에 넣어
    `App`을 조립
@@ -196,7 +197,7 @@ renderer 기능을 추가할 때: use case 파일 작성 → `createUseCases`에
 - `will-navigate`를 막아 앱 페이지를 벗어나지 않게 한다 (이미지 드래그 등) [upstream]
 - 창 이동, 크기, 상태 변경마다 `setWindowStateUseCase` 호출 (첫 변경 5초 뒤에 한 번 저장) [upstream]
 - `focus`, `blur` 때 `app-focus-changed` 전송 [fork #62]
-- 저장소 실행에서는 `page-title-updated`를 막아 제목 `AceDeck (dev)`를 고정 [fork #80]
+- 저장소 실행에서는 `page-title-updated`를 막아 제목 `AceDeck (dev)`를 고정 (페이지 제목이 "(dev)"를 덮는다) [fork #80]
 - 개발 빌드 (`isDevMode`)면 DevTools를 연다 [upstream]
 - macOS가 아니면 `titleBarStyle: 'hidden'`, `titleBarOverlay` (높이 `appTitleBarHeight`, 판단은 `infra/browserWindow/appTitleBar.ts`): OS 제목 표시줄 대신 renderer `TitleBar`가 그린다.
   창 버튼만 OS가 그 위에 그린다 [fork #110]
@@ -319,7 +320,7 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
   `mergeState(initialState, loaded)` → `prepareState` → `isLoading` 없는 상태로 교체 → `onStoreReady` [upstream]
 - 로드가 reject되면 기본 상태로 시작한다 [fork #30]
 - 로드 완료 전 `set`은 무시된다 (`isLoaded` 가드) [upstream]
-- `set` 전후 상태가 shallow 비교로 같으면 저장을 건너뛴다 [fork #30]
+- `set` 전후 상태가 shallow 비교로 같으면 저장을 건너뛴다 (dragOver처럼 잦은 호출이 바뀐 것 없이 저장 형태를 다시 만들지 않게) [fork #30]
 - renderer UI 훅 `createAppStateHook` (`src/renderer/ui/hooks/appState.ts`): 기본은 shallow 비교, `useWithStrictEq`,
   `useWithCustomEq`, `useEntityList` 변형이 있다 [upstream]
 
@@ -400,13 +401,13 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 | `window`                                  | main 창 상태 (키 `windowStateDataStoragKey = 'window'`)                                                                 | [upstream]   |
 | `widgets/<widgetId>/<key>`                | 위젯별 데이터                                                                                                           | [upstream]   |
 | `shared/<widgetType>/<sharedKeyId>/<key>` | 공유 데이터 키 버킷. `sharedKeyId`는 idGenerator가 만든 id다. To-Do List 프로젝트 동기화는 `shared/to-do-list/<scope>/` | [fork #8 #9] |
-| `telemetry/events-YYYY-MM-DD`             | 사용 통계 일자 파일                                                                                                     | [fork #62]   |
+| `telemetry/events-YYYY-MM-DD`             | 사용 통계 일자 파일. 따로 지우고 열어 볼 수 있게 자기 폴더에 둔다                                                                                                     | [fork #62]   |
 
 - `isDevMode` (`process.env.NODE_ENV !== 'production'`, `src/main/infra/processProvider/processProvider.ts`)는 renderer
   출처 (개발 서버 또는 빌드 파일)와 DevTools를 정한다. `app.isPackaged`는 데이터 폴더, 앱 이름, 창 제목 고정을 정한다. `yarn prod:run`은 production 빌드지만
   데이터는 `freeter-swh-dev`를 쓴다 [fork #80]
 - 오류 로그는 `appDataDir` 밖의 `<appData>/<데이터 폴더>/logs/error.log`다. 데이터 백업 (#108)에 섞이지 않는다. 1MB를 넘으면
-  `error.old.log`로 바뀌고 (이전 것은 덮어씀. 교체에 실패하면 1MB를 넘어도 계속 덧붙인다), 출처 (main, renderer)마다 1분에 20건을 넘는 항목은 버리고 개수만 다음 항목 앞에 적는다. 항목 머리 (어디서, 메시지)의 줄바꿈은 공백으로 바꾼다 [fork #119]
+  `error.old.log`로 바뀌고 (이전 것은 덮어씀. 교체에 실패하면 (열린 뷰어나 백신이 잠금) 1MB를 넘어도 계속 덧붙인다), 출처 (main, renderer)마다 1분에 20건을 넘는 항목은 버리고 개수만 다음 항목 앞에 적는다. 항목 머리 (어디서, 메시지)의 줄바꿈은 공백으로 바꾼다 [fork #119]
 - 메뉴 "Open Data Folder"는 `appDataDir`을 연다 (`useCases/shell/openAppDataDir.ts`) [fork #5]
 
 ### main 프로세스 기능 지도
@@ -505,6 +506,8 @@ infra 전용 구성: `infra/protocolHandler/` (`freeter-file` 스킴 등록) [up
 - 위치: spec은 `tests/<surface>/` 아래에 두고 대부분 src 경로를 그대로 따른다. UI 컴포넌트 spec은 한 단계 위 폴더에 있다 (예: `tests/renderer/ui/components/palette.spec.tsx`).
 - fixture: 범용 팩토리 `makeFixture` (`tests/utils/makeFixture/makeFixture.ts`, 결과를 `deepFreeze`)와 도메인 fixture
   `tests/<surface>/**/fixtures/` (예: `tests/renderer/base/fixtures/widget.ts`)
+- 대역을 쓰는 까닭: jsdom에는 레이아웃, 실제 canvas, constructable stylesheet, `getBattery`, webview의 메서드가 없고, 실제 contenteditable 편집기 (tiny-markdown-editor)도 안정적으로 돌지 않는다. `fireEvent.blur`는 포커스를 옮기지 않으므로 창이 포커스를 잃은 경우의 시험에 쓴다.
+- 남은 시험: `widgetLayout` 컴포넌트의 크기 변경 중 `is-resizing` 표시, 끌 때의 고스트, 끌기와 크기 변경이 use case를 부르는지. To-Do 위젯의 나머지 기능.
 - mock: `tests/main/infra/mocks/` (ipcMain, provider들), `tests/renderer/infra/mocks/`, renderer IPC는
   `src/renderer/infra/mainApi/__mocks__/mainApi.ts`
 - 타입 검사: `yarn test:typecheck`가 `tests/renderer/tsconfig.json`, `tests/main/tsconfig.json`, `tests/common/tsconfig.json`

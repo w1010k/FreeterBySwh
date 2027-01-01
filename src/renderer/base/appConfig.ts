@@ -41,7 +41,10 @@ export interface AppConfig {
   workflowBarWidth: number;
   /** Put the Top Bar's shelf into the workflow bar (one bar instead of two). Applies only while the Top Bar is shown and the workflow bar is at the top. */
   mergeTopBar: boolean;
-  /** Where the merged Top Bar's widgets sit: after the workflow tabs (right, the default) or before them (left). */
+  /**
+   * Where the merged Top Bar's widgets sit: after the workflow tabs (right, the default) or before them (left). Turning
+   * the merge off keeps it, so turning it on again brings the side back. Any other stored value counts as right.
+   */
   mergedTopBarSide: MergedTopBarSide;
   /** Local usage-analytics collection settings. */
   telemetry: TelemetryConfig;

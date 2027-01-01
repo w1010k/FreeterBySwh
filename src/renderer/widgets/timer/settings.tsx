@@ -40,6 +40,7 @@ function isEndSoundValue(val: unknown): val is string {
   return false;
 }
 const defaultEndSound = glockenspielArpeggioId;
+/** More would pass the limit of a timer's delay; below 0 the timer would end at once. */
 const maxMins = 24 * 60;
 
 function isFiniteNumber(val: unknown): val is number {

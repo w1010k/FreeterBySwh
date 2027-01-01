@@ -17,7 +17,10 @@ export interface ActionVerdict {
   cls: ActionClass;
   /** One of a few fixed sentences: never holds text of the page. */
   why: string;
-  /** How sure a `move` is: by the structure of the page (true), or by its name only. */
+  /**
+   * How sure a `move` is: by the structure of the page (true), or by its name only. A name alone is no sure ground for
+   * an HTTP request.
+   */
   strong: boolean | 'label';
   /** The name hints that it does something, so nothing unknown may leave after it. */
   suspect: boolean;
@@ -49,7 +52,11 @@ const ask = (why: string): ActionVerdict => ({ cls: 'ask', why, strong: false, s
 const refuse = (why: string): ActionVerdict => ({ cls: 'refuse', why, strong: false, suspect: false });
 const picksValue = unknown('Picks a value');
 
-/** A key press that is settled by the key itself. Null for Enter and Space on something that is not a text field: they click. */
+/**
+ * A key press that is settled by the key itself. Null for Enter and Space on something that is not a text field: they
+ * click. Enter in a text field may send, so it is asked about first. Only in an editor that looks like a document it is
+ * pressed first (`mayAddLine`).
+ */
 function classifyKey(key: string, f: ElementFacts): ActionVerdict | null {
   if (f.picks && /^(Arrow\w+|Home|End|Page\w+|Backspace|Delete)$/i.test(key)) {
     return picksValue;
@@ -75,7 +82,11 @@ function classifyKey(key: string, f: ElementFacts): ActionVerdict | null {
   return f.isDocument ? { ...unknown('Enter did not add a line', true), mayAddLine: true } : ask('Enter may send what is in this field');
 }
 
-/** Tells what one action of the AI does, from what the element on the page really is. */
+/**
+ * Tells what one action of the AI does, from what the element on the page really is. The first rule that fits wins, so
+ * the order is a rule too: a name that says it cannot be undone (`doesKo`, `doesEn`) comes before a place that looks
+ * like a way to another page.
+ */
 export function classifyAction(action: GateAction, f: ElementFacts): ActionVerdict {
   if (action.kind === 'drop') {
     return unknown('It was dropped somewhere else', true);
@@ -207,7 +218,9 @@ export type Decision = 'release' | 'ask' | 'look';
 
 /**
  * Decides about something that leaves the page after an action. `seenOnMove`: the same kind of message left after a sure
- * `move` before.
+ * `move` before. Typing aside, a write and a message with text of the page are asked about whatever was pressed. What
+ * is not understood leaves at once only after a `strong` move, or with `seenOnMove` after an action whose name is not
+ * suspect.
  */
 export function decideOutgoing(action: ActionVerdict, out: Outgoing, channel: OutgoingChannel, seenOnMove: boolean): Decision {
   const strong = action.strong === true || (action.strong === 'label' && channel !== 'http');

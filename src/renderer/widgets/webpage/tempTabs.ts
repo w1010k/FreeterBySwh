@@ -8,14 +8,20 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 /** A tab that is not in the settings: opened from a link or with +, and gone when it is closed or the app quits. */
 export interface TempTab {
   id: number;
-  /** The address it was opened with, its start page. */
+  /**
+   * The address it was opened with, its start page. Apart from `pageUrl`, or a tab that came back could not go to its
+   * start page.
+   */
   url: string;
   /** The page it showed when the widget was unmounted: it comes back there. */
   pageUrl?: string;
   /** The login session of the tab it was opened from (`getTabDups`), so the user is logged in there too. */
   dup: number;
   hideUnread?: boolean;
-  /** Its page starts without sound: the empty tab whose place it took was muted. */
+  /**
+   * Its page starts without sound: the empty tab whose place it took was muted. Not kept when the tab is closed or the
+   * widget is unmounted.
+   */
   muted?: boolean;
   /** The AI works in this tab. Its request, answered once the page has an id. */
   aiRequest?: number;
@@ -25,13 +31,17 @@ export interface TempTab {
 
 export interface TempTabs {
   list: readonly TempTab[];
-  /** The temporary tab that is shown. Null: a fixed tab is. */
+  /**
+   * The temporary tab that is shown. Null: a fixed tab is. An id, so the same tab is shown when tabs before it go.
+   * Apart from the number of the fixed tab, so the app starts with the last fixed tab.
+   */
   activeId: number | null;
   nextId: number;
   /** The tabs the user closed, the last one at the end, each with the page it showed. */
   closed: readonly TempTab[];
 }
 
+/** So a page that keeps opening tabs cannot use memory without end. A link over the limit goes to the web browser. */
 export const maxTempTabs = 20;
 const maxClosedTabs = 10;
 
@@ -50,6 +60,7 @@ export function forgetTempTabs(widgetId: string): void {
   tempTabsByWidget.delete(widgetId);
 }
 
+/** The key of a fixed tab is its URL, so the two never meet. */
 export function tempTabKey({ id }: Pick<TempTab, 'id'>): string {
   return `temp:${id}`;
 }
@@ -74,7 +85,10 @@ export function useTempTabs(widgetId: string, isPreview: boolean) {
     }));
     return true;
   }, []);
-  /** Puts a new tab in the place of an open one and shows it. */
+  /**
+   * Puts a new tab in the place of an open one and shows it. It gets a new `<webview>`: a blank one that is not ready
+   * yet loses a navigation, and would keep `about:blank` as its start page and in its history.
+   */
   const replace = useCallback((id: number, tab: Omit<TempTab, 'id'>) => setState(prev => {
     const fromNewTab = (item: TempTab) => (
       item.openerKey === tempTabKey({ id }) ? { ...item, openerKey: tempTabKey({ id: prev.nextId }) } : item
@@ -96,7 +110,10 @@ export function useTempTabs(widgetId: string, isPreview: boolean) {
       closed: tab && pageUrl !== undefined ? [...prev.closed, { ...tab, pageUrl, muted: undefined }].slice(-maxClosedTabs) : prev.closed
     };
   }), []);
-  /** Opens and shows the tab that was closed last, if any. */
+  /**
+   * Opens and shows the tab that was closed last, if any. It keeps its id, so a tab opened from it still goes back to
+   * it.
+   */
   const reopen = useCallback(() => setState(prev => {
     const tab = prev.closed.at(-1);
     return tab && prev.list.length < maxTempTabs

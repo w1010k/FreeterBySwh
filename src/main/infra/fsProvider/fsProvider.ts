@@ -17,6 +17,7 @@ const imageMimeByExt: Record<string, string> = {
   '.bmp': 'image/bmp',
   '.svg': 'image/svg+xml',
 };
+/** Checked before the file is read, so that a huge one is not loaded into the memory of main. */
 const maxImageBytes = 20 * 1024 * 1024;
 
 export function createFsProvider(): FsProvider {

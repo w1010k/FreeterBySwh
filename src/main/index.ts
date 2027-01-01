@@ -123,6 +123,7 @@ import {createWebpageAiControllers} from '@/controllers/webpageAi';
 import aiGuide from '@ego-browser-guide';
 
 let appWindow: BrowserWindow | null = null;
+/** Held so that it is not garbage collected before the user clicks it. */
 let updateNotification: Notification | null = null;
 
 /**
@@ -177,6 +178,7 @@ if (!app.requestSingleInstanceLock()) {
 
   const globalShortcutProvider = createGlobalShortcutProvider();
 
+  /** The stops below are set when their objects are made, and called in will-quit. */
   let flushWindowStore: (() => void) | undefined;
 
   let stopOsMonitor: (() => void) | undefined;
@@ -193,6 +195,7 @@ if (!app.requestSingleInstanceLock()) {
 
   registerAppFileProtocol(isDevMode);
 
+  /** Taken before the rewrite: some sites need the real Electron UA (browserWindow.ts). D20. */
   const uaOriginal = app.userAgentFallback;
   const chromeMajor = process.versions.chrome.split('.')[0];
   const platformSlug = process.platform === 'darwin'
@@ -247,6 +250,7 @@ if (!app.requestSingleInstanceLock()) {
       onExternalDenied: (webContents, url) => reportBlockedRequest(webContents, url, 'scheme')
     });
 
+    /** Throws on a bad id. The copy function given to the object manager is async, so that it rejects instead of throwing. */
     const getWidgetDataStoragePath = (id: string) => widgetDataStoragePath(appDataDir, id);
     const widgetDataStorageManager = createObjectManager(
       (id) => createFileDataStorage('string', getWidgetDataStoragePath(id)),

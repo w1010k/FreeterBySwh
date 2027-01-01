@@ -41,7 +41,10 @@ export function isOneOf<T extends string>(values: readonly T[], value: unknown):
   return (values as readonly unknown[]).includes(value);
 }
 
-/** The site as the user knows it: the host, and the scheme too when the page is not encrypted. */
+/**
+ * The site as the user knows it: the host, and the scheme too when the page is not encrypted. The host is taken from
+ * the origin as it is, so a look-alike domain shows as punycode.
+ */
 export function sitePermissionSiteName(origin: string): string {
   return origin === 'file://' ? 'A local file' : origin.replace(/^https:\/\//, '');
 }
@@ -53,6 +56,7 @@ const requests: Record<SitePermissionKind, string> = {
   clipboard: 'read your clipboard'
 };
 
+/** Names both sites for an embedded page. The bar of the widget and the dialog of a popup use the same sentence. */
 export function describeSitePermissionQuestion({ origin, topOrigin, kinds }: Omit<SitePermissionQuestion, 'id'>): string {
   const embedded = origin === topOrigin ? '' : `, embedded in ${sitePermissionSiteName(topOrigin)},`;
   const wanted = kinds.map(kind => requests[kind]).join(' and ').replace('and use your', 'and');

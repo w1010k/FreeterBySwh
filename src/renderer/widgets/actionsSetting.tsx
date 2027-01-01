@@ -41,6 +41,10 @@ export function ActionsSetting<K extends string>({
   ], layout);
   const updAction = (i: number, patch: Partial<CustomAction<K>>, shouldDebounce: boolean) =>
     onChange(customActions.map((a, _i) => i !== _i ? a : { ...a, ...patch }), layout, shouldDebounce);
+  /**
+   * With a saved order, the new action goes after the last custom one, or else before the first built-in button that
+   * follows the custom ones: its place in the default order.
+   */
   const addAction = (name: string, value: string) => {
     const action = { id: genCustomActionId(), name, [field]: value } as CustomAction<K>;
     let newLayout = layout;
@@ -53,6 +57,10 @@ export function ActionsSetting<K extends string>({
     }
     onChange([...customActions, action], newLayout, false);
   };
+  /**
+   * Only chosen here and added by the button: on Windows a closed select sends `change` at each arrow key, and would
+   * add a preset each time.
+   */
   const [presetIdx, setPresetIdx] = useState('');
   const deleteAction = (i: number) => {
     const itemId = customActionItemId(customActions[i]);
@@ -61,6 +69,7 @@ export function ActionsSetting<K extends string>({
       order: layout.order.filter(id => id !== itemId)
     }, false);
   };
+  /** Passes the same `customActions` array, so that a widget that draws its bar again for a new array does not. */
   const setActionShown = (itemId: string, shown: boolean) => onChange(customActions, {
     ...layout,
     hidden: shown ? layout.hidden.filter(id => id !== itemId) : [...layout.hidden, itemId]
@@ -71,6 +80,7 @@ export function ActionsSetting<K extends string>({
     onChange(customActions, { ...layout, order: ids }, false);
   };
 
+  /** The title of the block points here: pointing at a checkbox, a click on the title would change it. */
   const presetId = idPrefix + '-preset';
   return (
     <SettingBlock titleForId={presetId} title='Actions' moreInfo={moreInfo}>

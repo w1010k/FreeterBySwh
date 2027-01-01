@@ -15,6 +15,7 @@ export interface MoreInfoProps {
   focusable?: boolean;
 }
 
+/** A Tab stop that reads the help as its name and shows it with CSS: a title tooltip needs a mouse. */
 export const MoreInfo = ({
   info,
   className,

@@ -23,7 +23,10 @@ export function createCloneWorkflowSubCase({
   idGenerator,
   widgetDataStorageManager,
 }: Deps) {
-  /** Throws a `WidgetCloneError`, and leaves no copied widget data, when a copy fails or `isCancelled` turns true before the last one. */
+  /**
+   * Throws a `WidgetCloneError`, and leaves no copied widget data, when a copy fails or `isCancelled` turns true before
+   * the last one. The copies are cleared here because, after a failure, the caller cannot know their ids.
+   */
   async function subCase(
     workflow: Workflow,
     deps: WorkflowEntityDeps,

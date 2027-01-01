@@ -26,6 +26,7 @@ function updateModalScreen<I extends ModalScreenId>(state: AppState, screenId: I
   }
 }
 
+/** For the widget and workflow settings, true only for the same widget or workflow: another one replaces the draft. */
 function hasDraftForSameTarget(state: AppState, screenId: ModalScreenId, next: unknown): boolean {
   const { data } = state.ui.modalScreens;
   switch (screenId) {

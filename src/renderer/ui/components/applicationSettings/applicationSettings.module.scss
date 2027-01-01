@@ -11,6 +11,7 @@
   right:0;
 }
 
+/** One column in the middle, so that the controls do not stretch over a wide window. */
 .settings-content {
   max-width: 760px;
   margin-inline: auto;
@@ -82,10 +83,12 @@
   color: var(--freeter-textSecondary);
 }
 
+/** The panel makes selects and text fields full width; here that is the width of this column. */
 .row-control {
   min-width: 0;
 }
 
+/** Under .settings-content to outweigh the panel's full-width rule by one class, whatever the order of the stylesheets. */
 .settings-content .control-line {
   display: flex;
   align-items: center;
@@ -96,6 +99,7 @@
     min-width: 0;
     width: auto;
   }
+  /** As high as the other fields: the panel's rule leaves number fields out. */
   input[type=number] {
     width: 96px;
     height: 28px;

@@ -25,6 +25,7 @@ export function useDynamicIcon(
   key: string
 ): { icon: string | null; retryIfMissing: () => void } {
   const [fetched, setFetched] = useState<{ key: string; icon: string | null }>({ key, icon: null });
+  /** The same key and icon keep the state object, so a widget without an icon does not render a second time on mount. */
   const storeIcon = useCallback((iconKey: string, iconValue: string | null) => {
     setFetched(prev => (prev.key === iconKey && prev.icon === iconValue) ? prev : { key: iconKey, icon: iconValue });
   }, []);

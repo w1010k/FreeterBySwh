@@ -23,7 +23,10 @@ type Deps = {
  * transitions, DOM listeners for activity, main→renderer app focus/blur, and
  * periodic heartbeat + flush. All collection is gated on the user's consent
  * inside the collector, so this can run unconditionally. The collector is built
- * in the composition root and shared with the widget API (for activity events).
+ * in the composition root and shared with the widget API (for activity events). The store subscription catches every
+ * path that changes the current workflow (switch, close, delete, project switch); the switch use cases alone would miss
+ * some. The focus is read once at the start, because a window that starts focused may get no focus event from main.
+ * `visibilitychange` is a second signal for the focus; the collector ignores repeats.
  */
 export function startTelemetry({ appStore, collector }: Deps) {
   appStore.subscribe(

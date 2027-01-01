@@ -40,6 +40,7 @@ export function createShelfItemComponent({
 
     const [isResizing, setIsResizing] = useState(false);
     const dragRef = useRef<{ startX: number; startY: number; startW: number; startH: number } | null>(null);
+    /** Removes the window listeners of a drag when the component goes away before the mouseup. */
     const detachResizeRef = useRef<(() => void) | null>(null);
     const onResizerMouseDown = useCallback((e: React.MouseEvent) => {
       e.preventDefault();

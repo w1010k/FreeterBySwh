@@ -73,6 +73,7 @@ export const darkTheme = {
 
   textareaBackground: base.inputBackground,
   textareaColor: base.inputColor,
+  /** Separator lines and decorative edges. Not the edge of a textarea: globals.scss draws that with inputBorder. */
   textareaBorder: base.inputBorder,
 
   /**

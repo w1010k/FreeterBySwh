@@ -22,6 +22,11 @@
     display: none;
   }
 
+  /**
+   * In the workflow bar: in the flow, so that the section is as wide as its tabs and can shrink. The same overlaps as
+   * the workflow tabs next to it: the list covers the bottom border of the bar, and the tabs start 1px above the list
+   * to lose their top border.
+   */
   &.is-compact {
     position: static;
     flex: 1 1 auto;
@@ -36,6 +41,7 @@
       font-size: 14px;
     }
 
+    /** The edge of the section draws the line here. */
     .shelf-item:last-child .shelf-item-caption {
       border-right-color: transparent;
     }
@@ -55,6 +61,7 @@
     box-sizing: border-box;
     white-space: nowrap;
     min-width: 96px;
+    /** 2px more: the tab overlaps the 1px borders of the bar above and below. */
     height: calc(var(--shelf-bar-height) + 2px);
     padding: 0 12px;
     font-size: 16px;
@@ -62,6 +69,7 @@
     text-align: center;
     cursor: pointer;
   }
+  /** `top` is an inline style, measured from the tab (shelfItemViewModel.ts). */
   .shelf-item-widget-box {
     display: block;
     z-index: 1;

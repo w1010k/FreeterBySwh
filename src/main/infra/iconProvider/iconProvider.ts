@@ -30,7 +30,8 @@ export function isImageContentType(ct: string | null): boolean {
 /**
  * Sniff the MIME type from the first bytes of a buffer. Some servers lie in
  * `Content-Type` (returning `text/html` for a genuine favicon, or serving an
- * HTML error page for a 404/WAF block), so we don't trust the header alone.
+ * HTML error page for a 404/WAF block), so we don't trust the header alone. An SVG is found by a real `<svg` tag in the
+ * first 512 bytes, not by its first byte: it can start with a BOM, spaces or an XML header.
  */
 export function extractMimeFromBytes(bytes: Uint8Array): string | null {
   if (bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
@@ -68,6 +69,10 @@ function toBase64DataUri(mime: string, bytes: Uint8Array): string {
   return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
+/**
+ * Electron's net.fetch: it takes the system proxy and the certificates of the OS. Node's `fetch` takes neither, so
+ * behind a proxy or a company TLS check only the favicons could fail (assumed, not reproduced).
+ */
 export type IconFetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
@@ -108,6 +113,10 @@ export async function readBodyCapped(res: Response, maxBytes: number, truncate =
   return bytes;
 }
 
+/**
+ * Aborts at the end in every case: in net.fetch, cancelling the body does not end the request, and a connection whose
+ * body was not read stays until the app quits.
+ */
 async function fetchBytes(
   fetchFn: IconFetchFn,
   url: string,
@@ -262,6 +271,7 @@ function dedupeInflight<T>(
 
 export function createIconProvider(fetchFn: IconFetchFn): IconProvider {
   const fileIconCache = new Map<string, string | null>();
+  /** A miss is kept for the session too: a failed site is not asked again in the background (D30). */
   const faviconCache = new Map<string, string | null>();
   const inflightFileIcon = new Map<string, Promise<string | null>>();
   const inflightFavicon = new Map<string, Promise<string | null>>();

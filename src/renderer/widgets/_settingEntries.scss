@@ -4,6 +4,10 @@
  */
 
 
+/**
+ * Each settings.module.scss takes this with @use, so the class names stay local to the widget. The selectors outweigh
+ * the rules of the settings panel (display: block, width: 100%) and cover the controls of every widget that uses them.
+ */
 .entries {
   display: flex;
   flex-direction: column;

@@ -11,11 +11,22 @@ export type FetchFn = (url: string, init: { method: string; headers: Record<stri
   text(): Promise<string>;
 }>;
 
+/**
+ * The free endpoint of browser translation extensions: no key and no SLA. When Google changes it or limits the rate,
+ * translation fails and the page stays as it was. The way out is the paid Cloud Translation API (D78).
+ */
 const endpoint = 'https://translate.googleapis.com/translate_a/t';
 
+/**
+ * Measured on 2026-11-12 with 500 sentences of about 60 characters, one round of the widget: 5 requests of 100 at once
+ * took 120-190 ms, one after another 510-750 ms, one request of 500 took 170 ms to 3.3 s. So the chunks go at once.
+ */
 const maxChunkItems = 100;
+/** Of the encoded body, where a Korean character takes 9 bytes. 52 KB worked too (2026-11-12). */
 const maxChunkBodyBytes = 40000;
+/** So a request that hangs (a proxy that drops packets) does not keep the widget waiting: it shows the failure. */
 const requestTimeoutMs = 15000;
+/** The answers of about 10 rounds of the widget. Kept while the app runs, a few MB at most. */
 const maxCacheEntries = 5000;
 
 function escapeHtml(s: string): string {
@@ -34,6 +45,7 @@ export function decodeHtmlEntities(s: string): string {
   });
 }
 
+/** A parameter over the byte limit goes alone. `translateMaxTextChars` keeps it near the size that was measured. */
 function chunkParams(texts: string[]): string[][] {
   const chunks: string[][] = [];
   let cur: string[] = [];
@@ -54,6 +66,10 @@ function chunkParams(texts: string[]): string[][] {
   return chunks;
 }
 
+/**
+ * One item for each `q`: `[translation, language]` or a string (checked on 2026-11-12). One `q` gives `[[translation,
+ * language]]`, and some clients report a flat `[translation, language]`.
+ */
 function parseReply(body: string, expected: number): string[] {
   let data: unknown = JSON.parse(body);
   if (expected === 1 && Array.isArray(data) && data.length === 2 && typeof data[0] === 'string' && typeof data[1] === 'string') {
@@ -71,6 +87,11 @@ function parseReply(body: string, expected: number): string[] {
   });
 }
 
+/**
+ * Keeps the answers, because a page that sets its text again (a framework, a ticker) asks for the same text over and
+ * over. The answers are read before the cache is cut, or an old entry this call needs could be gone. One failed chunk
+ * fails the call, and the widget puts the page back.
+ */
 export function createTranslateProvider(fetchFn: FetchFn): TranslateProvider {
   async function translateChunk(params: string[], targetLang: string): Promise<string[]> {
     const url = `${endpoint}?client=gtx&sl=auto&tl=${encodeURIComponent(targetLang)}&format=html`;

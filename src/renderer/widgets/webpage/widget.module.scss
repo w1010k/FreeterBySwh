@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+/** White, as in a browser, for pages with a transparent background. */
 .webview {
   position: absolute;
   top: 0;
@@ -25,6 +26,7 @@
   background: var(--freeter-componentBackground);
   color:  var(--freeter-componentColor);
 }
+/** The chip of Loading in the error color, to tell it from "Translating...". */
 .translate-failed {
   color: var(--freeter-dangerText);
 }
@@ -105,6 +107,7 @@
   position: absolute;
   inset: 0;
 }
+/** So the background of the widget shows, not a white flash in a dark theme. */
 .tab-pane-blank .webview {
   opacity: 0;
 }
@@ -168,6 +171,7 @@
   display: block;
   padding: 6px;
 }
+/** In a narrow widget the input shrinks, so that the bar does not go past the left edge. */
 .find-bar {
   position: absolute;
   top: 6px;
@@ -265,6 +269,7 @@
   z-index: 5;
   flex-wrap: wrap;
 }
+/** The site name wraps and is never cut: a cut one could hide the end of a fake domain. */
 .permission-text {
   flex: 1 1 160px;
   min-width: 0;
@@ -294,6 +299,7 @@
   cursor: default;
 }
 
+/** The padding is inside the 100% (border-box), so that Retry stays in a short widget. */
 .load-error {
   position: absolute;
   top: 0;

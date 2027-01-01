@@ -110,6 +110,10 @@ export function createWorktableViewModelHook({
     const widgetTypes = useAppState.useEntityList(state => state.entities.widgetTypes, widgetTypeIds);
     const copiedWidgets = useAppState.useEntityList(state => state.ui.copy.widgets.entities, copiedWidgetIds);
 
+    /**
+     * Not "no active workflows": with a deactivation delay, workflows of another project stay on the list. The note is
+     * drawn over the layouts, not in their place: that would unmount those widgets.
+     */
     const noWorkflows = !activeWorkflows.some(({ wfl }) => wfl.id === currentWorkflowId);
 
     return {

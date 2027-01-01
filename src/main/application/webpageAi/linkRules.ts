@@ -27,8 +27,13 @@ function pathAndQuery(url: string): string {
   }
 }
 
-/** Takes out what only looks like a verb: the ending of a server script (`view.do`, `view.action`), and `no` for a number (`?no=3`). */
+/**
+ * Takes out what only looks like a verb: the ending of a server script (`view.do`, `view.action`), and `no` for a
+ * number (`?no=3`). With them every link of many boards would be asked about. Not used for a link with a dangerous name
+ * ("Leave the site"): on such sites the address often does it at once.
+ */
 const withoutFalseVerbs = (path: string) => path.replace(/\.(do|action)(?=$|[/;?])/i, '').replace(/([?&])no(?==\d)/gi, '$1number');
+/** A way to a place on the same page (`#`). It gives no did-navigate, so the gate ends the action before it by itself. */
 export const staysOn = (href: string, url: string) => href.replace(withoutHash(url), '').startsWith('#');
 const doesSomething = (href: string) => /^https?:/i.test(href) && URL.canParse(href) && getDoesSomething(href, true);
 const runsByItself = 'Opening this address may do something by itself';
@@ -36,14 +41,21 @@ const runsByItself = 'Opening this address may do something by itself';
 /** Says what the verb in the address is about: a query, a number, an id. `/claim` is a form, `/claim/7` may claim. */
 const namesThing = /\?.|\/[^/]*\d[^/]*(\/|$)|\/[0-9a-f-]{12,}(\/|$)/i;
 
-/** Why an address may do something when it is only opened. `url`: the page it is opened from. */
+/**
+ * Why an address may do something when it is only opened. `url`: the page it is opened from. For an address the AI
+ * opens itself: one that is asked about as a link must not get by this way.
+ */
 export function addressRisk(href: string, url: string): string | null {
   const path = withoutFalseVerbs(pathAndQuery(href));
   const mayRun = dangerUrl.test(href) || doesSomething(href) || (!staysOn(href, url) && (tokenUrl.test(href) || (verbUrl.test(path) && namesThing.test(path))));
   return mayRun ? runsByItself : null;
 }
 
-/** Why opening this web link may do something by itself (a GET that deletes, a one-time token). Null: it only opens a page. */
+/**
+ * Why opening this web link may do something by itself (a GET that deletes, a one-time token). Null: it only opens a
+ * page. A dangerous word in the name of a menu ("Report a delay") is no risk while the address is a plain one. Asked
+ * before the press: on its way out a GET is held only when its address says plainly what it does.
+ */
 export function linkRisk(f: ElementFacts): string | null {
   const label = [f.name, f.text, f.ariaLabel, f.title, f.value].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
   const path = pathAndQuery(f.href);

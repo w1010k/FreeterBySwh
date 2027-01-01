@@ -268,6 +268,10 @@ export function createWorkflowSwitcherViewModelHook({
       const workflowIds = state.entities.projects[currentProjectId]?.workflowIds;
       const currentWorkflowId = state.entities.projects[currentProjectId]?.currentWorkflowId;
       const dndTargetListItemId = state.ui.dragDrop.over?.workflowSwitcher?.workflowId;
+      /**
+       * A boolean, not the objects: they change at every grid cell of a resize, and the bar would render again each
+       * time. For the same reason the selector reads no workflow entity.
+       */
       const dontShowActionBar = !!state.ui.worktable.resizingItem || !!state.ui.dragDrop.from;
       const copiedWorkflowsEntitites = state.ui.copy.workflows.entities;
       const copiedWorkflowsList = state.ui.copy.workflows.list;
@@ -302,6 +306,10 @@ export function createWorkflowSwitcherViewModelHook({
     })
     const topBarOnLeft = topBarIsMerged && shelfOnLeft;
 
+    /**
+     * Memoized because the action bar and the menus below depend on it: a new array on each render would defeat their
+     * memo.
+     */
     const copiedWorkflows = useMemo(
       () => mapIdListToEntityList(copiedWorkflowsEntitites, copiedWorkflowsList),
       [copiedWorkflowsEntitites, copiedWorkflowsList]
@@ -312,6 +320,7 @@ export function createWorkflowSwitcherViewModelHook({
     const workflows = useAppState.useEntityListIfIdsDefined(state => state.entities.workflows, workflowIds);
 
     const widgetUnread = useAppState.useWithStrictEq(state => state.ui.widgetUnread);
+    /** A workflow that Memory Saver unmounted has no widgets, so no badge either. */
     const unreadBadges = useMemo(() => new Map(workflows?.map(({ id, layout }) => {
       const unread = sumUnread(layout.flatMap(({ widgetId }) => widgetUnread[widgetId] ?? []));
       return [id, unread ? createUnreadBadge(unread) : undefined];
@@ -472,6 +481,7 @@ export function createWorkflowSwitcherViewModelHook({
       showEditToggleLeft,
       showEditToggleRight,
       showShelf: topBarIsMerged && (shelfHasItems || isEditMode),
+      /** Also true while the empty shelf is hidden, so that the tabs keep their place at the right end. */
       shelfOnLeft: topBarOnLeft,
       workflowBarPos,
       workflowBarWidth,

@@ -28,6 +28,10 @@ export function createInitTrayMenuUseCase({
       isLoading: state.isLoading,
       projectIds: state.ui.projectSwitcher.projectIds,
       currentProjectId: state.ui.projectSwitcher.currentProjectId,
+      /**
+       * Saving a new name leaves `projectIds` the same, and the tray showed the old name. One string of the names, not
+       * the project entities: those are new objects at each workflow switch.
+       */
       projectNames: JSON.stringify(state.ui.projectSwitcher.projectIds.map(id => state.entities.projects[id]?.settings.name)),
     }), ({
       isLoading,

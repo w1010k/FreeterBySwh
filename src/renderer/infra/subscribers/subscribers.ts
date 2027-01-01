@@ -7,7 +7,10 @@
 export function createSubscribers<T>() {
   const subs = new Map<string, Set<(v: T) => void>>();
   return {
-    /** Returns the unsubscribe function. */
+    /**
+     * Returns the unsubscribe function. That one deletes only from its own set: a new subscriber may have made another
+     * set for the id.
+     */
     add(id: string, fn: (v: T) => void): () => void {
       const set = subs.get(id) ?? new Set();
       subs.set(id, set);

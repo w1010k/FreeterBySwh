@@ -5,6 +5,10 @@
 
 import { DataStorage } from '@common/application/interfaces/dataStorage';
 
+/**
+ * Skips a write of the text a key already holds. A read is remembered only when no write, delete, clear or newer read
+ * of the key came meanwhile: an old read must not make a real write look like a repeat.
+ */
 export function setTextOnlyIfChanged<T extends DataStorage>(dataStorage: T): T {
   const previous = new Map<string, string | undefined>();
   const revisions = new Map<string, object>();

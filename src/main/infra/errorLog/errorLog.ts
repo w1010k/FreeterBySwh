@@ -24,10 +24,14 @@ function indent(text: string): string {
 
 export function createErrorLog(filePath: string, now: () => number = Date.now): ErrorLog {
   const oldFilePath = filePath.replace(/\.log$/, '') + '.old.log';
+  /**
+   * One per source, so that a flood from the renderer does not push out the entries of main, nor the other way round.
+   */
   const limits: Record<ErrorSource, { windowStart: number; count: number; dropped: number }> = {
     main: { windowStart: 0, count: 0, dropped: 0 },
     renderer: { windowStart: 0, count: 0, dropped: 0 },
   };
+  /** Writes run one at a time, so that the size check and the rotation do not overlap. */
   let queue: Promise<void> = Promise.resolve();
 
   async function append(text: string) {

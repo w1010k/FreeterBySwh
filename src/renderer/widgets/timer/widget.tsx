@@ -30,6 +30,7 @@ function parseTimerState(stored: unknown): TimerState {
   return typeof pausedLeft === 'number' && pausedLeft > 0 ? { endMsecs: 0, pausedLeft } : idleState;
 }
 
+/** A refused notification is ignored: the sound has already played. */
 function showTimeUpNotification(mins: number) {
   if (typeof Notification !== 'undefined') {
     try {
@@ -82,6 +83,7 @@ function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Se
     latestRef.current = { dataStorage, endSoundFile, endSoundVol: settings.endSoundVol, endDesktop, mins: settings.mins };
   });
 
+  /** The interval and the one-off timeout can both see the end: it counts once. */
   const endedRef = useRef(false);
   const tick = useCallback(() => {
     if (endedRef.current) {
@@ -139,6 +141,7 @@ function WidgetComp({id, env, settings, widgetApi}: WidgetReactComponentProps<Se
   useEffect(() => () => setDynamicTitle(null), [setDynamicTitle])
 
   const totalMmss = useMemo(()=>msecsToMMSS(msecs), [msecs])
+  /** Half a second more, so that the first tick does not show two seconds less. */
   const start = useCallback(() => {
     setTimer({ endMsecs: Date.now() + msecs + 500, pausedLeft: null });
     setMmss(msecsToMMSS(msecs));

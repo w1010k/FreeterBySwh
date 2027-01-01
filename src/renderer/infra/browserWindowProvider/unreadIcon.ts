@@ -8,7 +8,11 @@ import { UnreadBadge } from '@/base/unread';
 const size = 32;
 const fontSizes = [0, 0.8, 0.68, 0.5];
 
-/** The badge as a PNG data URL for the Windows taskbar, or an empty string when the canvas cannot be used. */
+/**
+ * The badge as a PNG data URL for the Windows taskbar, or an empty string when the canvas cannot be used. 32 px:
+ * Windows scales it down (two digits and `99+` were readable on a real taskbar at 125%). The colors do not follow the
+ * theme, as the taskbar does not.
+ */
 export function drawUnreadIcon({ text, urgent }: UnreadBadge): string {
   const canvas = document.createElement('canvas');
   canvas.width = size;

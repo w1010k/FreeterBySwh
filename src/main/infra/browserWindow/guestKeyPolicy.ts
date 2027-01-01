@@ -30,7 +30,8 @@ export type GuestKeyAction =
  * The guest page gets a key first, and the menu accelerators get only the keys the page does not `preventDefault`. The
  * shortcuts here must work on every page, so they are caught in main's `before-input-event` (D21). Every non-null action
  * consumes the key. A `null` key can still reach a menu accelerator (D93).
- * `getUrl` is called only for CmdOrCtrl+T.
+ * `getUrl` is called only for CmdOrCtrl+T. Alt+Arrow is here because Chromium's own mapping inside a <webview> changes
+ * with the OS and the focus. Letters compare `code`: with Caps Lock or a Korean layout `key` is another letter.
  */
 export function decideGuestKey(input: GuestKeyInput, getUrl: () => string): GuestKeyAction | null {
   if (input.type !== 'keyDown') {

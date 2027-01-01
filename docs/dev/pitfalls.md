@@ -126,7 +126,7 @@
 
 - 출처: `[fork #82 #83]`
 - 증상: 빠른 키 입력에서 같은 값이 두 번 커밋됐다. 채우기 핸들 드래그가 실제 마우스에서만 아무 일도 안 했다. 셀 클릭 직후 수식 입력줄 타이핑이 직전 셀에 써졌다.
-- 원인: 이벤트가 마지막 `setState` 커밋보다 먼저 도착하면 핸들러는 낡은 렌더 상태를 본다 (예: mouseup이 마지막 `setFillBox` 커밋보다 먼저 실행).
+- 원인: 이벤트가 마지막 `setState` 커밋보다 먼저 도착하면 핸들러는 낡은 렌더 상태를 본다 (예: 지금은 제거됨, Spreadsheet의 mouseup이 마지막 `setFillBox` 커밋보다 먼저 실행).
 - 규칙: 연속 이벤트 핸들러가 읽는 상태 (draft, 선택, 채우기 범위)는 ref로 미러링하고 핸들러에서만 ref를 쓴다. 렌더 중 ref 쓰기는 lint가 막는다. jsdom의 `fireEvent`는
   `act()`로 감싸 매 이벤트마다 상태를 flush하므로 이 종류의 버그를 잡지 못한다.
 - 근거: CHANGES #82, #83 (Spreadsheet는 2026-11-10에 제거)
@@ -146,7 +146,7 @@
 - 출처: `[fork #82]`
 - 증상: 선택 셀 외곽선이 보이지 않았다. 빌드 오류와 경고는 없었다.
 - 원인: 테마에 없는 `var(--freeter-x)`가 들어간 선언은 통째로 무효가 된다. 테마 키는 `themes/{light,dark}.ts` 객체이고 런타임에 `--freeter-<key>`로 주입된다.
-- 규칙: 새 `var(--freeter-*)`는 두 테마 객체에 키가 있는지 확인한다. 새 키는 `named.ts`의 `createTheme`에도 넣어야 컴파일된다 (반환 타입이 `typeof darkTheme`). 폴백 형태 `var(--a, var(--b))`는 안전하다 (Calculator의 `buttonBorder`가 이 형태).
+- 규칙: 새 `var(--freeter-*)`는 두 테마 객체에 키가 있는지 확인한다. 새 키는 `named.ts`의 `createTheme`에도 넣어야 컴파일된다 (반환 타입이 `typeof darkTheme`). 폴백 형태 `var(--a, var(--b))`는 안전하다.
   `tests/renderer/widgets/theme.spec.ts`가 모든 위젯 SCSS에서 폴백 없는 `var(--freeter-*)`를 검사한다.
 - 근거: CHANGES #82, `src/renderer/ui/components/app/uiTheme/themes/light.ts`, `tests/renderer/widgets/theme.spec.ts`
 
@@ -250,7 +250,7 @@
 - 원인: `initAppStateWidgets`가 매 로드마다 저장된 설정을 `createSettingsState`에 통과시키고, 결과는 다음 저장 때 디스크로 돌아간다. 설정은 인스턴스마다 저장되므로 기본값
   변경은 새 위젯에만 닿는다.
 - 규칙: `createSettingsState`와 데이터 정규화 함수는 멱등이어야 하고 데이터를 잘라내지 않는다 (늘리기만 한다). 옛 형태 판별은 명시적 버전 스탬프로 한다 (선례였던 Spreadsheet
-  `SETTINGS_VERSION`은 위젯과 함께 지웠다). 옛 형태 정규화 선례: web-query `entries`(#47), webpage 탭 파이프 문법 (#67).
+  `SETTINGS_VERSION`은 위젯과 함께 제거됨). 옛 형태 정규화 선례: web-query `entries`(#47), webpage 탭 파이프 문법 (#67).
 - 근거: `src/renderer/base/state/app.ts` `initAppStateWidgets`, `src/renderer/widgets/web-query/settings.tsx` `createSettingsState`
 
 #### Web Query 내장 엔진의 오래된 descr
@@ -442,7 +442,7 @@
 - 증상: (개발 중 확인) 확인 처리기 (`setPermissionCheckHandler`)가 `false`를 주면 `navigator.permissions.query`가 `denied`를 돌려준다. 페이지는 차단된 줄 알고 요청하지 않을 수 있다.
 - 원인: 처리기는 참과 거짓만 답한다. `prompt`가 없다. 앱에 처리기가 없으면 Electron은 거의 모두 참으로 답한다. 예외는 `deprecated-sync-clipboard-read`로, 처리기를 달 때 거짓을 직접 줘야 한다.
 - 규칙: 정하지 않은 권한은 참으로 답한다. Electron 45.8.2에서 카메라, 마이크, 위치, 클립보드 읽기는 확인이 참이어도 요청 처리기를 거치는 것을 확인했다 (2026-12-30). 새 권한을 "묻기"로 옮길 때는 이것부터 다시 확인한다.
-  `local-fonts`, `hid`, `usb`, `serial`은 요청 없이 확인만 온다. `enumerateDevices`의 확인에는 `securityOrigin`이 있고 `permissions.query`의 확인에는 없다. 이 차이로 장치 이름만 숨긴다.
+  `local-fonts`, `hid`, `usb`, `serial`은 요청 없이 확인만 온다. `enumerateDevices`의 확인에는 `securityOrigin`이 있고 `permissions.query`의 확인에는 없다. 이 차이로 장치 이름만 숨긴다 (참이면 묻기도 전에 이름이 보인다).
 - 근거: `src/main/infra/permissions/permissionHandler.ts` `registerPermissionHandler`
 
 #### preload의 removeListener
@@ -518,7 +518,7 @@
   받은 뒤에 검사해서, 타임아웃 4초 동안 받은 만큼 main 메모리에 쌓였다. 로컬 파일도 같다. `getImageDataUrl`은 읽기 전에 `stat`으로 크기를 검사한다.
 - 규칙: HTTP 오류 또는 `content-length` 초과로 본문을 읽기 전에 반환할 때도 `res.body.cancel()`로 응답을 닫고, `finally`에서 늘 `controller.abort()`를 부른다. `net.fetch`에서는
   본문 취소만으로 요청이 끊기지 않아 (Electron 45.8.1에서 확인) 불필요한 다운로드와 연결이 앱을 끌 때까지 남는다. `getFavicon`의 오류·대용량 응답에서 취소 후 HTML fallback으로 넘어가는지 테스트한다.
-- 규칙: HTML 단계는 상한에 닿으면 버리지 않고 앞부분만 쓴다 (`readBodyCapped(..., true)`). 2026-12-21 이전에는 64KB를 넘는 첫 페이지(github.com, naver.com 등)에서
+- 규칙: HTML 단계는 상한에 닿으면 버리지 않고 앞부분만 쓴다 (`readBodyCapped(..., true)`, 파비콘 `<link>`는 `<head>` 앞쪽에 있다). 2026-12-21 이전에는 64KB를 넘는 첫 페이지(github.com, naver.com 등)에서
   HTML 단계가 늘 실패했다. 요청은 `net.fetch`로 한다. Node `fetch`는 시스템 프록시와 OS 인증서 저장소를 쓰지 않는다.
 - 규칙: `net.fetch` 요청에는 `cache: 'no-store'`를 넣는다. `net.fetch`는 디스크에 남는 HTTP 캐시를 거치므로, 캐시된 404가 다시 시도를 헛되게 한다.
 - 근거: CHANGES #21, `src/main/infra/iconProvider/iconProvider.ts` `readBodyCapped`, `src/main/infra/fsProvider/fsProvider.ts` `getImageDataUrl`
@@ -537,7 +537,7 @@
 - 증상: (회피) 방문 URL과 창 제목이 담긴 데이터가 다른 사이트나 로컬 프로세스에 노출될 수 있다.
 - 원인: 브라우저 리포트가 `127.0.0.1` HTTP 서버에서 텔레메트리 원본을 읽는다.
 - 규칙: 라우트를 추가해도 불변식을 유지한다. Host 헤더 정확히 일치 (아니면 403), 실행마다 바뀌는 토큰 경로 접두사 (아니면 404), CORS 미허용, 페이지 CSP,
-  `Referrer-Policy: no-referrer`, 자산 이름 정규식 (`reAssetName`), `api/clear`는 POST만.
+  `Referrer-Policy: no-referrer` (토큰이 URL 경로에 있어, 눌러서 넘어간 페이지로 샌다), 자산 이름 정규식 (`reAssetName`), `api/clear`는 POST만.
 - 근거: CHANGES #87, `src/main/infra/analyticsServer/analyticsServer.ts` `handleAnalyticsRequest`
 
 #### 데이터 URL 창에 넣는 외부 문자열
@@ -555,7 +555,7 @@
 - 원인: React 19는 root에서 잡히지 않은 렌더 오류를 `window.reportError`로 알리고, 이것이 `window`의 `error` 이벤트를 일으킨다. 여기에 `onUncaughtError`까지 두면 같은 오류를 두 번 받는다.
   실패한 `invoke`는 main의 `registerControllers`가 이미 기록하는데, 호출한 쪽이 `.catch`를 안 하면 renderer의 `unhandledrejection`으로 다시 온다. Chromium은 창이나 터미널 크기를 바꿀 때
   Error 없이 "ResizeObserver loop ..." `error` 이벤트를 낸다.
-- 규칙: renderer root에는 `onCaughtError`만 둔다 (설정하면 React 기본 console 출력을 대체하므로 직접 `console.error`를 부른다). `logGlobalErrors`는 Error 없는 ResizeObserver 알림과
+- 규칙: renderer root에는 `onCaughtError`만 둔다 (설정하면 React 기본 console 출력을 대체하므로 직접 `console.error`를 부른다). `logGlobalErrors`는 Error 없는 ResizeObserver 알림 (해가 없다)과
   "Error invoking remote method"로 시작하는 reject를 건너뛴다. 단, main의 발신자 검증 실패나 등록되지 않은 채널로 생긴 reject도 같은 문구라 renderer 쪽에서는 기록되지 않는다 (검증 실패는 main
   console에만 남는다). 건수 제한은 main과 renderer에 따로 둔다.
 - 근거: `src/renderer/index.tsx`, `src/renderer/infra/errorLog/errorLog.ts`, `src/main/infra/errorLog/errorLog.ts`
@@ -587,7 +587,7 @@
 
 - 출처: `[fork #129]`
 - 증상: 숨은 탭에서 AI가 일할 때 스크롤이 필요한 클릭이 느리거나 3초 제한에 걸려 실패했다.
-- 원인: `opacity`가 0이면 Chromium이 그 화면을 그리지 않는 것으로 보고, 휠처럼 화면을 기다리는 입력을 드물게 처리한다. `requestAnimationFrame`의 빈도로는 드러나지 않는다.
+- 원인: `opacity`가 0이면 Chromium이 그 화면을 그리지 않는 것으로 보고, 휠처럼 화면을 기다리는 입력을 드물게 처리한다 (잰 값: 1초에 한두 번, 10번 중 2번). `requestAnimationFrame`의 빈도로는 드러나지 않는다.
 - 규칙: 보이지 않지만 움직여야 하는 webview는 `opacity: 0.001`로 둔다 (`widget.tsx` `drawnButUnseen`). 쓰지 않을 때는 `visibility: hidden`으로 되돌린다.
 - 근거: CHANGES #129, `src/renderer/widgets/webpage/widget.tsx`
 
@@ -670,7 +670,7 @@
 - 출처: `[fork #24 #36]`
 - 증상: `before-input-event`로는 `Ctrl+휠`을 받을 수 없다.
 - 원인: `before-input-event`는 키보드만 지원한다.
-- 규칙: `dom-ready`에서 `executeJavaScript`로 리스너를 주입하고 (`{ capture: true, passive: false }`), magic prefix `console.log`로
+- 규칙: `dom-ready`에서 `executeJavaScript`로 리스너를 주입하고 (`{ capture: true, passive: false }`, passive면 `preventDefault`가 듣지 않는다), magic prefix `console.log`로
   신호를 보내 호스트의 `console-message`에서 받는다 (`ZOOM_WHEEL_MARKER`, `NOTIFICATION_CLICK_MARKER`). prefix 매치 뒤 `Number.isFinite`로 값을 검증한다.
   주입 호출에는 `.catch(() => undefined)`를 붙인다. 한계: DevTools에 마커 로그가 섞이고, 사이트 자체의 `Ctrl+휠` 기능은 먹히지 않는다.
 - 알림 클릭 (#95): `window.Notification` 교체는 `dom-ready`에 해도 늦지 않다. 페이지가 알림을 만들 때 전역을 읽기 때문이다 (2026-10-09 Telegram Web에서
@@ -678,7 +678,7 @@
   Service Worker로 가므로 페이지 주입으로 잡을 수 없다.
 - 마커 위조: 게스트 페이지는 아무 문자열이나 `console.log`로 찍을 수 있다. 그래서 마커를 받은 호스트의 동작이 위젯 밖 (앱 화면, 창 포커스)에 미치면
   마커에 실행마다 바뀌는 난수를 붙이고, 주입 스크립트는 주입 시점의 `console.log`를 잡아 둔다 (`NOTIFICATION_CLICK_MARKER`). 한계: dom-ready 전에
-  `console.log`를 바꾼 페이지는 마커를 읽을 수 있다. 줌 마커는 영향이 위젯 안에 머물러 고정 문자열이다.
+  `console.log`를 바꾼 페이지는 마커를 읽을 수 있다. 줌과 번역 마커는 영향이 위젯 안에 머물러 고정 문자열이다 (번역 마커를 꾸민 페이지는 자기 글자를 다시 번역받을 뿐이다).
 - 근거: CHANGES #24, #36, #95, `src/renderer/widgets/webpage/guestPage.ts`
 
 #### getWebContentsId 호출 시점
@@ -731,7 +731,7 @@
 - 출처: `[fork #45 #48]`
 - 증상: 리사이저를 끄는 커서가 webview 위를 지나면 드래그가 멈췄다. 드래그 중 `Alt+Tab`으로 포커스가 빠지면 버튼을 뗀 뒤에도 너비가 커서를 따라갔다.
 - 원인: webview가 `mousemove`/`mouseup`을 삼킨다. 포커스를 잃으면 `mouseup`이 오지 않는다.
-- 규칙: 드래그 중에는 전체 화면 투명 오버레이 (`.resize-overlay`)를 띄운다. `mousemove`에서 `buttons`에 왼쪽 버튼이 없으면 끝내고, `window` `blur`에도 끝낸다.
+- 규칙: 드래그 중에는 전체 화면 투명 오버레이 (`.resize-overlay`)를 띄운다. `mousemove`에서 `buttons`에 왼쪽 버튼이 없으면 끝내고, `window` `blur`에도 끝낸다 (오버레이가 남으면 다음 클릭을 삼킨다).
   언마운트 cleanup에서 `window` 리스너를 해제한다.
 - 위젯 타일 리사이즈에도 같은 종료 조건을 둔다. 편집 모드에서는 위젯 본문이 `inert`라 오버레이는 없다. 2026-10-05 이전에는 셸프 팝업과 타일 리사이즈에 종료 조건이
   없었다. 그때는 포커스를 잃으면 `resizingItem`이 남아 액션바와 셸프 위젯이 계속 숨었다.
@@ -745,7 +745,7 @@
 - 증상: 같은 URL을 두 탭에 등록하면 한 탭의 이동을 다른 탭이 따라갔다.
 - 원인: 한 위젯의 탭들은 위젯 설정 `sessionScope`(`app`/`prj`/`wfl`/`wgt`, 기본 `prj`)가 정한 같은 파티션을 쓴다. 같은 파티션의 같은 origin 게스트끼리
   SharedWorker/BroadcastChannel을 공유한다.
-- 규칙: 중복 URL 탭에만 파티션 접미사 (`:dup1`, `:dup2`…)를 붙인다. 첫 등장 탭의 파티션 문자열은 바꾸지 않는다 (기존 로그인 유지). 탭 정보 (`tabInfos`)의 키는 탭 키다 (URL
+- 규칙: 중복 URL 탭에만 파티션 접미사 (`:dup1`, `:dup2`…)를 붙인다. 첫 등장 탭의 파티션 문자열은 바꾸지 않는다 (기존 로그인 유지). 탭 정보 (`tabInfos`)의 키는 pane id다 (URL
   키를 쓰면 중복 탭끼리 타이틀·파비콘·음소거 아이콘을 덮어쓴다).
 - 근거: CHANGES #67, `src/renderer/widgets/webpage/widget.tsx` `partitionSuffix`,
   `src/renderer/widgets/webpage/settings.tsx` `sessionScope`
@@ -766,7 +766,7 @@
 - 규칙: `setWindowOpenHandler`의 판정을 유지한다. 코드의 판정식은 `disposition === 'new-window' || /\bpopup\b/i.test(features)`이고, 참이면 내부
   팝업, 거짓이면 외부 브라우저다. 같은 프레임 이동은 이 핸들러를 거치지 않는다.
 - 규칙: 내부 팝업이 다시 여는 창도 같은 핸들러 (`attachWindowOpenHandler`)를 거친다. 게스트 하나 아래의 내부 팝업은 동시에 `maxPopupsPerGuest` (5)개까지다.
-  팝업 제목은 페이지 origin으로 고정한다 (`popupTitle`, `page-title-updated` 차단). 팝업 webPreferences는 opener에서 상속받지 않고 명시한다. 앱 창
+  팝업 제목은 페이지 origin으로 고정한다 (`popupTitle`, `page-title-updated` 차단). 팝업 webPreferences는 opener에서 상속받지 않고 명시한다 (node, preload, webview가 실수로 붙지 않게). 앱 창
   자체는 `setWindowOpenHandler`로 모든 새 창을 거부한다. 거부하지 않으면 앱 링크를 가운데 클릭할 때 preload를 상속한 두 번째 앱 페이지가 열릴 수 있다 (추정).
 - 근거: CHANGES #3, #13, #90, `src/main/infra/browserWindow/browserWindow.ts` `rePopupFeatures`, `attachWindowOpenHandler`
 
@@ -908,7 +908,7 @@
 - 규칙: Note는 IPC broadcast + `useSharedDataChangedEffect`를 쓰고, To-Do는 renderer 안 in-memory store (`todoStore.ts`,
   `useSyncExternalStore`)를 쓴다. Note가 쓰므로 `ipcSharedDataChangedChannel`, `init.ts` 재발행, main broadcast는 지우지 않는다. 첫 디스크
   로드는 `await` 뒤에 store가 이미 채워졌는지 다시 확인한다 (경합 가드). To-Do 디스크 저장은 스코프별 하나의 saver (`getOrCreateTodoListSaver`)로 모은다.
-- 규칙: saver는 호출마다 호출한 위젯의 writer를 받는다. 2026-10-05 이전에는 스코프에서 처음 렌더링된 위젯의 `doSave`를 계속 썼다. 그 위젯이 삭제되거나 셸프로
+- 규칙: saver는 호출마다 호출한 위젯의 writer를 받는다. 2026-10-05 이전에는 스코프에서 처음 렌더링된 위젯의 저장 함수를 계속 썼다. 그 위젯이 삭제되거나 셸프로
   옮겨지면 스코프의 저장이 엉뚱한 버킷 (`widgets/<id>/todo` 또는 `shared/to-do-list/app`)으로 갔다. 저장소 쪽은 위젯 API를 만들 때의 `widgetDataScope(env)`로 스코프를
   고정한다 ("widgetApi 메모이제이션").
 - 규칙: 워크플로우를 다른 프로젝트로 옮기는 코드는 Memory Saver의 `activeWorkflows[].prjId`도 함께 바꾼다. 위젯의 `env.projectId`는 이
@@ -1006,7 +1006,7 @@
   셀 에디터 (`CellEditor`)에서 따로 파싱하다 던진 `UnrecognizedMarkdownConstructError`다. 문서 본문 파싱과 달리 `onError`로 보고되지 않는다
   (`suppressHtmlProcessing` 사용 시 HTML 노드).
 - 규칙: 위젯 셸이 위젯마다 `WidgetErrorBoundary`로 본문을 감싼다 (CHANGES #92). 오류가 난 위젯만 오류 안내와 Retry 버튼으로 바뀌고, 설정이 바뀌면 다시
-  시도한다. 위젯 안에서 더 좁게 격리하고 싶으면 위젯이 자기 boundary를 둔다 (제거 전 Markdown Editor의 탭별 `DocErrorBoundary` 사례). 이벤트 핸들러와 비동기 코드의 예외는
+  시도한다. 위젯 안에서 더 좁게 격리하고 싶으면 위젯이 자기 boundary를 둔다 (Markdown Editor의 탭별 `DocErrorBoundary`가 그 사례였다. 제거됨). 이벤트 핸들러와 비동기 코드의 예외는
   boundary가 잡지 않는다.
 - 근거: CHANGES #91, #92, `src/renderer/ui/components/widget/widgetErrorBoundary.tsx` (Markdown Editor는 #96에서 제거됨)
 
@@ -1126,13 +1126,13 @@
 - 출처: `[fork #64]`
 - 증상: (회피) 크래시나 강제 종료 뒤 PowerShell 프로세스가 남는다.
 - 원인: Windows에는 부모 종료 시그널이 없다.
-- 규칙: 장수 자식 프로세스는 `will-quit`에서 stop하고, `process.once('exit')`에서 kill하고, 스크립트 안에서 부모 PID를 감시해 스스로 끝내게 한다. 동의가 꺼져 있으면
+- 규칙: 장수 자식 프로세스는 `will-quit`에서 stop하고, `process.once('exit')`에서 kill하고 (`will-quit`이 놓치는 종료), 스크립트 안에서 부모 PID를 감시해 스스로 끝내게 한다. 동의가 꺼져 있으면
   PowerShell을 띄우지 않는다.
 - 규칙: `spawn`한 프로세스에는 항상 `'error'` 리스너를 단다. 실행 파일이나 작업 폴더가 없으면 `spawn`은 ENOENT를 비동기로 낸다. 리스너가 없으면 main의 처리되지 않은
   예외가 되어 Electron 오류 창이 뜬다 (2026-10-05 이전 `spawnDetached`). 작업 폴더가 없을 때도 메시지는 `spawn cmd.exe ENOENT`라 원인이 드러나지 않는다.
 - 규칙: 아무도 읽지 않는 stdout/stderr는 `'ignore'`로 둔다. 파이프 버퍼가 차면 자식이 멈춘다.
 - 규칙: `osActivityMonitor`는 `start()`를 다시 부르지 않는다. 그래서 `foregroundWindow`의 reader가 PowerShell이 스스로 끝나면 30초 뒤 다시 띄운다. 연속 5번
-  죽으면 멈추고, 샘플이 오면 횟수를 초기화한다.
+  죽으면 멈추고 (고장 난 PowerShell이 끝없이 뜨지 않게), 샘플이 오면 횟수를 초기화한다.
 - 근거: CHANGES #64, `src/main/infra/osActivity/foregroundWindow.ts`, `src/main/infra/childProcessProvider/childProcessProvider.ts`, `src/main/index.ts`
 
 #### Terminal의 붙여넣기 (Ctrl+V)

@@ -222,7 +222,10 @@ export function AnalyticsPage() {
   const [quick, setQuick] = useState<QuickRange | null>('7d');
   /** Bumped by Reload / Delete all to refetch the same range. */
   const [reloadTick, setReloadTick] = useState(0);
-  /** Outcome of the last finished request, tagged with the request it answers. */
+  /**
+   * Outcome of the last finished request, tagged with the request it answers. So an answer to an older request is
+   * ignored, and "loading" is worked out, not stored.
+   */
   const [result, setResult] = useState<{ key: string; data?: Loaded; error?: string } | null>(null);
   /** A failed button action (Delete all); cleared by the next load. */
   const [actionError, setActionError] = useState<string | null>(null);
@@ -295,6 +298,7 @@ export function AnalyticsPage() {
   const setFrom = (from: string) => { setQuick(null); setRange(r => ({ ...r, from })); };
   const setTo = (to: string) => { setQuick(null); setRange(r => ({ ...r, to })); };
 
+  /** The URL is revoked 10 s later: revoked right after click(), some browsers cancel the download. */
   const onExport = () => {
     if (!view || !data) {
       return;
@@ -314,6 +318,10 @@ export function AnalyticsPage() {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
+  /**
+   * Asked in the page, with the focus on Cancel: in the browser's confirm() OK is the default, so a habitual Enter
+   * would delete.
+   */
   const [askingDelete, setAskingDelete] = useState(false);
   const deleteAllRef = useRef<HTMLButtonElement>(null);
   const closeDeleteAsk = () => {

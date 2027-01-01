@@ -19,6 +19,11 @@ export interface ForegroundWindowReader {
   stop(): void;
 }
 
+/**
+ * One long-lived PowerShell loop that prints a JSON line per tick: one process, and no native module to package.
+ * `$procId`, because `$pid` is read-only in PowerShell. The traps (output encoding, CharSet, the parent id) are in
+ * docs/dev/pitfalls.md.
+ */
 const psScript = (intervalSec: number, parentPid: number) => `
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'SilentlyContinue'
@@ -114,6 +119,10 @@ export function createForegroundWindowReader(intervalSec = 5): ForegroundWindowR
         }
       }
     });
+    /**
+     * One end can send both 'error' and 'exit': only the first for the current child counts. stop() clears `proc`
+     * first, so its own kill does not count.
+     */
     const onEnd = () => {
       if (proc !== child) {
         return;

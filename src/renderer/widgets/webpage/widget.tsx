@@ -96,6 +96,7 @@ interface WebviewProps extends WidgetReactComponentProps<Settings> {
   startsMuted: boolean;
 }
 
+/** The new tab can be out of view when there are many, so a short notice tells it. */
 const tabAddedNoticeMs = 2000;
 
 function createExposedApi(ref: { current: Electron.WebviewTag | null }, url: string, showTab: () => void): WebpageExposedApi {
@@ -135,12 +136,17 @@ function Webview({
 
   const {updateActionBar, setContextMenuFactory, exposeApi, setDynamicTitle, revealWidget} = widgetApi;
   const webviewRef = useRef<Electron.WebviewTag>(null);
+  /** The title and navigation events repeat: one `page_visit` for each URL. */
   const lastLoggedUrlRef = useRef<string>('');
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [webviewIsReady, setWebviewIsReady] = useState(false);
   const [autoReloadStopped, setAutoReloadStopped] = useState(false);
   const [pageCss] = useState(createPageCss);
+  /**
+   * The webview keeps this through reloads and navigation, so it is set when it changes and when the webview is first
+   * ready.
+   */
   const [audioMuted, setAudioMutedState] = useState(startsMuted);
   const [findOpen, setFindOpen] = useState(false);
   const [blockedWindow, setBlockedWindow] = useState<WebpageWindowBlockedEventDetail | null>(null);
@@ -148,6 +154,7 @@ function Webview({
   const [guestId, setGuestId] = useState<number | null>(null);
   const { question, entries: permissionEntries } = useWebpagePermissions(guestId);
   const blockedNoticeRef = useRef<HTMLDivElement>(null);
+  /** Waits again after a permission question covered the notice. */
   const blockedArmed = useArmedNotice(blockedNoticeRef, question ? null : blockedWindow);
   const { sitePermissions } = widgetApi;
   const sitePermissionItems = useMemo(() => createSitePermissionMenu(permissionEntries, (site, kind, decision) => {
@@ -196,6 +203,7 @@ function Webview({
     return () => { actions.delete(paneId); };
   }, [paneActions, paneId, toggleMute, webviewIsReady]);
 
+  /** Selects the text when the bar is open already, as browsers do. */
   const openFind = useCallback(() => {
     setFindOpen(true);
     findInputRef.current?.focus();
@@ -297,6 +305,7 @@ function Webview({
   }, [setContextMenuFactory, webviewIsReady, widgetApi, url, autoReload, autoReloadStopped, translated, toggleTranslate, canOpenTempTab, onOpenTempTab, tabIdx,
     onReopenTab, onToggleUnread, onOpenAgain, hideUnread, sitePermissionItems])
 
+  /** An effect event, so the effect that adds the listeners does not depend on `widgetApi`. */
   const logPageVisit = useEffectEvent((text: string, detail: string) => {
     widgetApi.logActivity('page_visit', { text, detail });
   });
@@ -318,6 +327,7 @@ function Webview({
       onTabInfo?.({loading: false});
     }
 
+    /** Turns the event of Electron into the `contextmenu` event the menu of the widget waits for. */
     const handleContextMenu = (e: ElectronContextMenuEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -325,6 +335,10 @@ function Webview({
       evt.contextData = e.params;
       webviewEl.dispatchEvent(evt);
     }
+    /**
+     * With the address, which users often want to see. Cleared on unmount, or a restarted webview would show the old
+     * title for a moment.
+     */
     const publishTitle = () => {
       const curUrl = webviewEl.getURL ? webviewEl.getURL() : '';
       const curTitle = webviewEl.getTitle ? webviewEl.getTitle() : '';
@@ -400,6 +414,7 @@ function Webview({
     injectGuestScripts(webviewEl);
     translation.pageReady();
   });
+  /** Back and forward can only be asked for, so the action bar is made again. A notice is about the page that was left. */
   const handlePageMoved = useEffectEvent((e: Event) => {
     refreshActions();
     if (e.type === 'did-navigate') {
@@ -436,6 +451,7 @@ function Webview({
       }
     },
     onFind: openFind,
+    /** Keeps the first notice: a later request must not change the address under the click of the user. */
     onWindowBlocked: detail => {
       if (Date.now() >= blockedQuietUntilRef.current) {
         setBlockedWindow(prev => prev ?? detail);
@@ -593,6 +609,7 @@ interface TabInfo {
   dynamicTitle: string | null;
   favicon: string | null;
   loading: boolean;
+  /** True for a muted tab as well: it goes on playing without sound, so `muted` is looked at first. */
   audible: boolean;
   muted: boolean;
   /** The permission the page waits for. */
@@ -600,6 +617,7 @@ interface TabInfo {
   sitePermissionItems: MenuItems;
 }
 
+/** The tab menu reloads and mutes hidden tabs too, so each page that is ready gives its own functions. */
 interface PaneActions {
   reload: () => void;
   toggleMute: () => void;
@@ -680,6 +698,11 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   const {
     state: tempTabs, open: openTemp, replace: replaceTemp, close: closeTemp, reopen: reopenTemp, select: selectTemp, setHideUnread: setTempHideUnread
   } = useTempTabs(widgetId, isPreview);
+  /**
+   * Temporary tabs that were made fixed, by URL. They keep the pane key and the start address of the temporary tab, so
+   * the `<webview>` and the place the user reads stay. Dropped when the webviews are made again and when the tab leaves
+   * the settings: the first address of the temporary tab would open instead of the fixed one.
+   */
   const [madeFixed, setMadeFixed] = useState<Record<string, TempTab>>({});
   const tabs = useMemo((): Tab[] => {
     const dups = getTabDups(entries);
@@ -712,6 +735,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     setRequireRestart(n => n + 1);
   }, [])
   const {dataStorage} = widgetApi;
+  /** Only a whole number: 1.5 is equal to no tab, so all tabs were hidden. */
   const { value: savedFixed, setValue: selectFixed } = useStoredValue<number>({
     dataStorage,
     storageKey: activeTabDataKey,
@@ -720,14 +744,23 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     parse: v => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : 0),
     replaceUnread: true,
   });
+  /** Cut to the tabs there are, not reset: after a tab in the middle is removed the choice still makes sense. */
   const activeFixed = Math.min(savedFixed, Math.max(fixedCount - 1, 0));
   const activeTempIdx = tabs.findIndex(({ temp }) => temp !== null && temp.id === tempTabs.activeId);
   const active = activeTempIdx === -1 ? activeFixed : activeTempIdx;
   const activeKey = tabKeys[active];
+  /**
+   * By pane id. By tab key, an address written another way (with a `/` at the end) would lose its title, because the
+   * page does not load again. An id is never used twice, so what is left of a removed tab does no harm.
+   */
   const [tabInfos, setTabInfos] = useState<Record<number, Partial<TabInfo>>>({});
   const chat = useAiChat(widgetId);
   const isAiShown = chat.workingGuests.includes(tabInfos[paneIds[active]]?.guestId ?? -1);
 
+  /**
+   * While a temporary tab is shown, other widgets (Web Query) get the API of the last fixed tab, and `openUrl` shows
+   * that tab: the address of a temporary tab has no place for the search words.
+   */
   const tabApis = useMemo(() => {
     const createApi = (isShown: boolean, isExposed: boolean) => ({
       ...widgetApi,
@@ -774,6 +807,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     }
     selectTemp(tabs[idx]?.temp?.id ?? null);
   }, [fixedCount, selectFixed, selectTemp, tabs]);
+  /** An empty tab has no site, so it does not take this from another empty tab. */
   const hidesUnread = useCallback((url: string, dup: number) => (
     url !== blankUrl && tabs.some((tab, i) => tab.entry.hideUnread && tab.dup === dup && originOf(pageUrlOf(i)) === originOf(url))
   ), [tabs, pageUrlOf]);
@@ -783,6 +817,10 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   }, [openTemp, tabs, hidesUnread]);
 
   const shownPane = useRef<HTMLDivElement>(null);
+  /**
+   * The empty tab that had the focus: the pane has lost it when its page comes, which then gets it. Used once, or the
+   * page would take the focus from the AI panel when the AI is done.
+   */
   const focusedEmptyKey = useRef<string | null>(null);
   const isEmptyTab = useCallback((idx: number) => !!tabs[idx]?.temp && pageUrlOf(idx) === blankUrl, [tabs, pageUrlOf]);
   const isEmptyShown = isEmptyTab(active);
@@ -818,6 +856,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
       askFocus();
     }
   });
+  /** Only an empty tab takes the focus, for the paste. */
   const selectTabByUser = useCallback((idx: number) => {
     selectTab(idx);
     if (isEmptyTab(idx)) {
@@ -846,6 +885,10 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   }, [openTempTab, active, getNewTabUrl]);
   const openAgain = useCallback((idx: number) => { openTempTab(idx, pageUrlOf(idx), true); }, [openTempTab, pageUrlOf]);
   const openOnlyTabAgain = useCallback(() => openAgain(0), [openAgain]);
+  /**
+   * Goes back to the tab that opened it, or to the one on the left. The AI passes `selectTab`, which leaves the focus
+   * alone: the user may be typing in the panel.
+   */
   const closeTab = useCallback((idx: number, select = selectTabByUser) => {
     const { temp } = tabs[idx];
     if (temp) {
@@ -864,6 +907,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     const guestId = guestIdOf(idx);
     return guestId !== null && chat.workingGuests.includes(guestId);
   };
+  /** The new tab has the login session of the tab the AI works in, and the user stays where they are. */
   const serveAi = useEffectEvent(() => {
     const { tabRequests, tabsToClose } = takeAiTabRequests(widgetId);
     tabsToClose.map(tabOfGuest).filter(idx => idx !== -1).forEach(idx => closeTab(idx, selectTab));
@@ -892,6 +936,11 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     });
   }, [ai, tabs, tabInfos, paneIds]);
 
+  /**
+   * The user stays in the shown tab, or they would lose their place. Its number is saved again all the same: a high
+   * number saved when there were more tabs would make the new tab the active one. The settings and the temporary tab
+   * must change in one render: between two, the pane would go and be made again.
+   */
   const fixPage = useCallback((idx: number, url: string) => {
     const { temp, dup, entry } = tabs[idx];
     updateSettings(prev => ({ ...withAddedTab(createSettingsState(prev), url, dup, entry.hideUnread) }));
@@ -907,12 +956,17 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     }
   }, [updateSettings, tabs, active, activeFixed, fixedCount, selectFixed, closeTemp, selectTemp]);
   const addTab = useCallback((url: string) => fixPage(active, url), [fixPage, active]);
+  /** Moves the number of the active tab along, or another page would be shown. */
   const moveTab = useCallback((from: number, to: number) => {
     updateSettings(prev => ({ ...withMovedTab(createSettingsState(prev), from, to) }));
     selectFixed(moveItemInList([...Array(fixedCount).keys()], from, to).indexOf(activeFixed));
   }, [updateSettings, selectFixed, fixedCount, activeFixed]);
 
   const paneActions = useRef(new Map<number, PaneActions>());
+  /**
+   * `titleMode`: what the tab shows when the name is saved. Custom Name on a tab without a name and Rename on an Icon
+   * Only tab both ask for a name, and the mode of the tab does not tell them apart.
+   */
   const [renaming, setRenaming] = useState<{ key: string; titleMode: 'custom' | 'icon' } | null>(null);
   const changeTab = useCallback((idx: number, change: Parameters<typeof withTabChanged>[2]) => {
     updateSettings(prev => ({ ...withTabChanged(createSettingsState(prev), idx, change) }));
@@ -922,6 +976,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
     (idx: number) => [dupSuffix(tabs[idx].dup), originOf(pageUrlOf(idx)), pageUnread[paneIds[idx]]?.account ?? ''].join(' '),
     [tabs, pageUrlOf, pageUnread, paneIds]
   );
+  /** For all tabs of the same site and login: with one off, the others would go on telling the same number. */
   const toggleUnread = useCallback((idx: number) => {
     const hideUnread = !tabs[idx].entry.hideUnread;
     const same = tabs.map((_tab, i) => i).filter(i => unreadSourceOf(i) === unreadSourceOf(idx));
@@ -939,6 +994,7 @@ export function WidgetComp(props: WidgetReactComponentProps<Settings>) {
   }), setUnread);
 
   const canReopenTab = tempTabs.closed.length > 0 && canOpenTempTab;
+  /** `pageUrlOf` does not tell if the page can be fixed: for a page that is not on the web it gives the start address. */
   const menuOf = useCallback((idx: number): MenuItems => {
     const { entry, key, temp, startUrl } = tabs[idx];
     const info = tabInfos[paneIds[idx]];

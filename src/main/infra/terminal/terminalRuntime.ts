@@ -13,7 +13,10 @@ import { ipcPtyDataChannel, ipcPtyExitChannel, ipcPtyTitleChannel, ShellOption }
 
 type Deps = {
   platform: NodeJS.Platform;
-  /** What the shells inherit: the result of `prepareProgramEnv`. */
+  /**
+   * What the shells inherit: the result of `prepareProgramEnv`. The live environment, not a copy: on Windows the PATH
+   * key may be named Path, and a copy minds the case.
+   */
   env: NodeJS.ProcessEnv;
   homeDir: string;
   exists: (path: string) => boolean;
@@ -26,11 +29,18 @@ type Deps = {
 
 export interface TerminalRuntime {
   terminalHost: TerminalHost;
-  /** The shells a tab can run, the default first. Looked for once, when first asked. */
+  /**
+   * The shells a tab can run, the default first. Looked for once, when first asked. The PATH of `env` has the folders
+   * of the user, so a PowerShell 7 there is found.
+   */
   shells: () => ShellOption[];
 }
 
 const batchMs = 16;
+/**
+ * Lines a re-attached view gets (the view itself keeps 5000). About 1.5 MB for a terminal of 120 columns (an estimate);
+ * main runs the parser on all output (about 6 us for a chunk of a TUI, measured).
+ */
 const mirrorScrollback = 1000;
 
 /**
@@ -57,6 +67,7 @@ export function createTerminalRuntime({
         return undefined;
       }
     },
+    /** Each installed distribution has a subkey under Lxss. */
     hasWslDistro: () => /\\Lxss\\\{/.test(queryRegistry(['HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Lxss']) ?? ''),
   });
 

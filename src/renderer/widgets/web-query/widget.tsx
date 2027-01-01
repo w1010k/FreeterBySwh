@@ -17,6 +17,7 @@ const queryPlaceholder = 'QUERY';
 const historyKey = 'history';
 const maxHistory = 15;
 
+/** The value goes in as a function: as a string, `$$` or `$&` in a query would be read as a replacement pattern. */
 const replaceQueryPlaceholder = (strWithQuery: string, queryVal: string) => strWithQuery.replaceAll(queryPlaceholder, () => queryVal);
 
 type WidgetApi = WidgetReactComponentProps<Settings>['widgetApi'];
@@ -138,6 +139,10 @@ const joinHistory = (newer: string[], older: string[]) => [...new Set([...newer,
 
 function WidgetComp({env, settings, widgetApi}: WidgetReactComponentProps<Settings>) {
   const { dataStorage, setContextMenuFactory } = widgetApi;
+  /**
+   * Cleared before the first read ended, so the stored list goes too. An empty list is not enough to tell: after
+   * another search the cleared history would come back.
+   */
   const wasCleared = useRef(false);
   const { value: history, setValue: setHistory, getValue: getHistory } = useStoredValue<string[]>({
     dataStorage,

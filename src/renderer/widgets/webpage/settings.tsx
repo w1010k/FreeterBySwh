@@ -41,6 +41,10 @@ function isSettingsSessionPersist(val: unknown): val is SettingsSessionPersist {
   return false;
 }
 
+/**
+ * `page`: the title of the open page. `custom`: the name the user gave. `icon`: only the favicon, with the name in the
+ * tooltip. The name stays saved in `page`, for when the user comes back to it.
+ */
 export const tabTitleModes = ['page', 'custom', 'icon'] as const;
 export type TabTitleMode = typeof tabTitleModes[number];
 function sanitizeTabTitleMode(val: unknown): TabTitleMode | undefined {
@@ -52,13 +56,22 @@ export interface TabSettings {
   name: string;
   /** What the tab shows. Tabs saved before this setting have none: see `getTabTitleMode`. */
   titleMode?: TabTitleMode;
-  /** The login session of this tab (`getTabDups`), saved when its place does not tell it. Dropped when the user edits the URL. */
+  /**
+   * The login session of this tab (`getTabDups`), saved when its place does not tell it. Dropped when the user edits
+   * the URL. Or the new page would stay in a session that is not its own.
+   */
   dup?: number;
-  /** The unread messages of this tab show nowhere: not on the tab, the workflow tab or the taskbar icon. */
+  /**
+   * The unread messages of this tab show nowhere: not on the tab, the workflow tab or the taskbar icon. For a site
+   * whose title nearly always shows "(9+)" (D98). Dropped with the URL: it may be another site.
+   */
   hideUnread?: boolean;
 }
 
-/** The saved mode. Without one, a tab with a name shows the name and any other tab shows the page title. */
+/**
+ * The saved mode. Without one, a tab with a name shows the name and any other tab shows the page title. So the tabs
+ * saved before this setting need no conversion.
+ */
 export function getTabTitleMode({ name, titleMode }: Pick<TabSettings, 'name' | 'titleMode'>): TabTitleMode {
   return titleMode ?? (name.trim() !== '' ? 'custom' : 'page');
 }
@@ -67,7 +80,12 @@ function sanitizeDup(val: unknown): number | undefined {
   return typeof val === 'number' && Number.isInteger(val) && val > 0 ? val : undefined;
 }
 
-/** The number of each tab's login session: the saved one, else its place among the tabs with the same URL (0 for a URL with one tab). */
+/**
+ * The number of each tab's login session: the saved one, else its place among the tabs with the same URL (0 for a URL
+ * with one tab). The number is saved when a tab is dragged or a page is added from a tab of another session, so the
+ * login goes with the tab. Move Up and Move Down in the settings do not save it: two tabs with the same URL that change
+ * places leave their sessions behind.
+ */
 export function getTabDups(tabs: readonly Pick<TabSettings, 'url' | 'dup'>[]): number[] {
   const urls = tabs.map(tab => tab.url.trim());
   const saved = tabs.map(({ dup }, i) => (
@@ -86,6 +104,7 @@ export function getTabDups(tabs: readonly Pick<TabSettings, 'url' | 'dup'>[]): n
   });
 }
 
+/** A string is a tab saved before tabs were objects: a URL, or 'url | name'. */
 function sanitizeTabSetting(val: unknown): TabSettings | null {
   if (typeof val === 'string') {
     const sep = val.indexOf('|');
@@ -174,11 +193,19 @@ export interface Settings {
 const minAutoReloadSecs = 10;
 const maxAutoReloadSecs = 24 * 60 * 60;
 
+/**
+ * 0 is off. Data edited by hand could reload without a pause: with 0.01 s, or with a value over the limit of
+ * `setInterval` (about 24.8 days), which becomes 0.
+ */
 function sanitizeAutoReload(val: unknown): number {
   return typeof val === 'number' && Number.isFinite(val) && val >= minAutoReloadSecs && val <= maxAutoReloadSecs ? val : 0;
 }
 
 export const createSettingsState: CreateSettingsState<Settings> = (settings) => {
+  /**
+   * Settings saved before `urlName` can have 'url | name' in `url`. Later ones are not split, so a URL with a `|` stays
+   * whole.
+   */
   const legacyUrl = typeof settings.urlName !== 'string' && typeof settings.url === 'string'
     ? sanitizeTabSetting(settings.url)
     : null;
@@ -206,6 +233,11 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
   };
 }
 
+/**
+ * One for all text inputs of the editor: when the user goes to another input, the blur writes what waits. A URL written
+ * at each key would load the page again each time. Dropped when the editor closes, or it would write into the settings
+ * of the next Webpage widget.
+ */
 const debounceUpdate3s = debounce((fn: () => void) => fn(), 3000);
 
 type DebouncedTextField = 'url' | 'urlName' | 'injectedJS' | 'userAgent';
@@ -236,6 +268,10 @@ type EditedTab = TabSettings & { titleMode: TabTitleMode };
 
 export const tabTitleModeLabels: Record<TabTitleMode, string> = { page: 'Page Title', custom: 'Custom Name', icon: 'Icon Only' };
 
+/**
+ * For one tab. All tabs are changed with a button: on Windows an arrow key changes a closed `<select>`, so a select
+ * would change all tabs at once.
+ */
 function TabTitleModeSelect({ label, value, onChange }: { label: string; value: TabTitleMode; onChange: (mode: TabTitleMode) => void }) {
   return <select
     aria-label={label}
@@ -260,6 +296,10 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
   const [url, setUrl] = useState(settings.url);
   const [urlName, setUrlName] = useState(settings.urlName);
   const [urlTitleMode, setUrlTitleMode] = useState(() => getTabTitleMode({ name: settings.urlName, titleMode: settings.urlTitleMode }));
+  /**
+   * The title mode is worked out once, when the editor opens: worked out from the name being typed, it would turn the
+   * input off when the name is emptied.
+   */
   const [tabs, setTabs] = useState<EditedTab[]>(() => settings.tabs.map(tab => ({ ...tab, titleMode: getTabTitleMode(tab) })));
   const updateTabs = useCallback((newTabs: EditedTab[], shouldDebounce: boolean) => {
     setTabs(newTabs);
@@ -276,6 +316,7 @@ export function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactC
   }, [settings, updateSettings])
   const updTab = (i: number, patch: Partial<TabSettings>, shouldDebounce: boolean) =>
     updateTabs(tabs.map((tab, _i) => i !== _i ? tab : { ...tab, ...patch }), shouldDebounce);
+  /** Writes the text that waits too: written alone 3 seconds later, it would bring the old mode back. */
   const updateTitleModes = (newUrlTitleMode: TabTitleMode, newTabs = tabs) => {
     setUrlTitleMode(newUrlTitleMode);
     setTabs(newTabs);

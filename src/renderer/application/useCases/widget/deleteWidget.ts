@@ -38,6 +38,10 @@ function omitKeys<T>(rec: Record<EntityId, T>, keys: ReadonlyArray<EntityId>): R
   return next;
 }
 
+/**
+ * The state is read again after the dialog, so that what changed meanwhile (the title of a Timer that ended) is not put
+ * back.
+ */
 export function createDeleteWidgetUseCase({
   appStore,
   dialog,

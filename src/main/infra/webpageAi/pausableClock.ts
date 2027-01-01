@@ -15,7 +15,7 @@ interface Timer {
 
 /**
  * Replaces the clock and the timers of this thread with ones that can be stopped. The SDK gives every step a few seconds, and the
- * user may need minutes to answer a question about it.
+ * user may need minutes to answer a question about it. Call it before the SDK is loaded.
  */
 export function installPausableClock() {
   const realSetTimeout = globalThis.setTimeout;

@@ -92,7 +92,10 @@ function BlockView({ block }: { block: Block }) {
   }
 }
 
-/** What the AI says. It never becomes HTML: a page may have told the AI what to write. */
+/**
+ * What the AI says. It never becomes HTML: a page may have told the AI what to write. Links and pictures stay text too:
+ * the address of a picture can carry something out.
+ */
 export function AiText({ text }: { text: string }) {
   return parseAiText(text).map((block, i) => <BlockView key={i} block={block}/>);
 }

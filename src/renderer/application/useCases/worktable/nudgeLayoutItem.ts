@@ -35,7 +35,15 @@ function nudgedLayout(state: AppState, workflowId: EntityId, widgetId: EntityId,
   if (nudge.w || nudge.h) {
     const widget = entityStateActions.widgets.getOne(state, widgetId);
     const typeMinSize = (widget && entityStateActions.widgetTypes.getOne(state, widget.type)?.minSize) || { w: 1, h: 1 };
+    /**
+     * A widget can be stored smaller than its type's minimum (#121 halved the grid). The minimum itself would make
+     * Narrower or Shorter grow it.
+     */
     const minSize = { w: Math.min(typeMinSize.w, item.rect.w), h: Math.min(typeMinSize.h, item.rect.h) };
+    /**
+     * At the right edge the width changes on the left side, as the left handle does: the widget can still grow, and
+     * Narrower undoes it.
+     */
     const atRightEdge = item.rect.x + item.rect.w >= widgetLayoutVisibleCols;
     const delta = nudge.w && atRightEdge ? { left: nudge.w, bottom: nudge.h } : { right: nudge.w, bottom: nudge.h };
     layout = resizeLayoutItemByEdges(layout, item.id, delta, minSize);

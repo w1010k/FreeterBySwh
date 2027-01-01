@@ -16,7 +16,10 @@ type Deps = {
   webpageAi: Pick<WebpageAi, 'send' | 'stop' | 'answer' | 'tabOpened' | 'reload' | 'close'>;
 }
 
-/** An answer to a question of the gate comes only from the app's own page: `ipcMain` checks the sender of every call. */
+/**
+ * An answer to a question of the gate comes only from the app's own page: `ipcMain` checks the sender of every call.
+ * Only `true` allows.
+ */
 export function createWebpageAiControllers({ webpageAi }: Deps): [
   Controller<IpcWebpageAiSendArgs, IpcWebpageAiSendRes>,
   Controller<IpcWebpageAiStopArgs, IpcWebpageAiStopRes>,

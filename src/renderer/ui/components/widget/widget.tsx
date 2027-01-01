@@ -25,9 +25,19 @@ type HeaderTabNameInputProps = {
   onContextMenu: (event: ReactContextMenuEvent) => void;
 }
 
+/**
+ * Selects the text once: the header renders again when another tab's title changes, and a new selection would let the
+ * next letter delete the name. The keys are prevented, so that Esc does not also reach a screen that listens on the
+ * window. A blur of the window does not end it (the input stays the active element): a name can be copied from another
+ * app. Left as it was, it gives null, so that a wrong click does not put an old saved name on a tab.
+ */
 function HeaderTabNameInput({ value, onDone, onContextMenu }: HeaderTabNameInputProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const isDoneRef = useRef(false);
+  /**
+   * Left by a press elsewhere, it ends when the button is up (a drag sends `pointercancel` instead of `pointerup`):
+   * ending at the press would shrink the input, move the tab next to it, and lose the click.
+   */
   const isPointerDownRef = useRef(false);
   useEffect(() => {
     inputRef.current?.focus();
@@ -101,7 +111,12 @@ export function createWidgetComponent({
 
     const headerTabsRef = useRef<HTMLDivElement>(null);
     const [tabDrag, setTabDrag] = useState<{ from: number; over: number | null } | null>(null);
+    /** Favicons that did not load: an icon-only tab shows its name then. */
     const [brokenTabIcons, setBrokenTabIcons] = useState<readonly string[]>([]);
+    /**
+     * A favicon is tried again once, when its tab starts to load. Left off the broken ones during the whole load, a
+     * failure in another tab with the same icon would be missed.
+     */
     const [prevLoadingIcons, setPrevLoadingIcons] = useState<readonly string[]>([]);
     const loadingIcons = headerTabs?.tabs.flatMap(tab => (tab.loading && tab.icon ? [tab.icon] : [])) ?? [];
     if (loadingIcons.join('\n') !== prevLoadingIcons.join('\n')) {
@@ -118,6 +133,10 @@ export function createWidgetComponent({
       }
     }, [activeTabIdx, tabCount]);
     const renamedTabIdx = headerTabs?.tabs.findIndex(tab => tab.rename) ?? -1;
+    /**
+     * After the renaming the focus goes to the tab: with the input gone it would fall to the body. Not when the user
+     * pressed something else.
+     */
     const prevRenamedTabIdxRef = useRef(-1);
     useEffect(() => {
       const renamedTabEl = headerTabsRef.current?.children[prevRenamedTabIdxRef.current];
@@ -158,6 +177,10 @@ export function createWidgetComponent({
     }
 
     const tabs = (!editMode || headerTabs?.onMove) && headerTabs && headerTabs.tabs.length > 0 ? headerTabs : null;
+    /**
+     * With `onMove` the tabs stay in Edit Mode. Their drag events stop here, or the drag of the widget itself would
+     * start; the widget is dragged by the rest of its header or its body.
+     */
     const onMoveTab = editMode ? tabs?.onMove : undefined;
     const addTab = tabs ? tabs.onAdd : !editMode && headerTabs?.onAdd;
     const addTitle = headerTabs?.addTitle ?? 'Add';

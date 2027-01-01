@@ -15,8 +15,13 @@ import { TerminalMirror } from '@/application/terminal/terminalHost';
  */
 export function createHeadlessMirror(cols: number, rows: number, scrollback: number): TerminalMirror {
   const term = new Terminal({ cols, rows, scrollback, allowProposedApi: true });
+  /** Its type names the browser Terminal; the headless one has the same API. */
   const serializer = new SerializeAddon();
   term.loadAddon(serializer as unknown as Parameters<Terminal['loadAddon']>[0]);
+  /**
+   * The callback of a write also runs after the dispose (seen in a test): the view then gets an empty screen and does
+   * not wait.
+   */
   let disposed = false;
   return {
     write: data => term.write(data),

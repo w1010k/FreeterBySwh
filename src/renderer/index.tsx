@@ -7,6 +7,7 @@ import {createRoot} from 'react-dom/client';
 import { init } from './init';
 import { logError, logGlobalErrors } from '@/infra/errorLog/errorLog';
 
+/** The log lies next to freeter-data, the folder Open Data Folder opens, so the text says "one level up". */
 function showStartupError(err: unknown) {
   const container = document.getElementById('app') ?? document.body;
   const title = document.createElement('p');

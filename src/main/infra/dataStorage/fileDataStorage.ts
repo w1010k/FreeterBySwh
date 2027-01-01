@@ -18,6 +18,10 @@ interface StorageQueue {
 const storageQueues = new Map<string, StorageQueue>();
 const pathKey = (path: string) => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path);
 
+/**
+ * Looked up for each operation, so that instances and copies of one folder share the order, and an idle entry can leave
+ * the map.
+ */
 function getStorageQueue(dirPath: string): readonly [string, StorageQueue] {
   const key = pathKey(dirPath);
   let queue = storageQueues.get(key);
@@ -50,6 +54,10 @@ function runFileOperation<T>(dirPath: string, filePath: string, op: () => Promis
   return trackOperation([entry], queue.barrier.then(() => queue.inOrder(pathKey(filePath), op)));
 }
 
+/**
+ * For a whole folder (clear, keys, copy), after all earlier operations. The barriers of all folders are taken at once,
+ * before anything async, so two copies in opposite directions wait in the order of the calls instead of for each other.
+ */
 function runFolderOperation<T>(dirPaths: string[], op: () => Promise<T>): Promise<T> {
   const entries = [...new Set(dirPaths.map(pathKey))].map(getStorageQueue);
   const earlier = entries.flatMap(([, queue]) => [...queue.pending]);
@@ -61,6 +69,7 @@ function runFolderOperation<T>(dirPaths: string[], op: () => Promise<T>): Promis
   return trackOperation(entries, result);
 }
 
+/** A temp file left by a crash between the write and the rename is no key. */
 async function getAllKeys(normStorageDirPath: string) {
   try {
     const items = await readdir(normStorageDirPath);
@@ -79,6 +88,10 @@ async function getAllKeys(normStorageDirPath: string) {
     throw err;
   }
 }
+/**
+ * Waits for every deletion, also after one failed: otherwise the barrier would open, and a deletion that still runs
+ * could remove a later write.
+ */
 async function clearStorage(normStorageDirPath: string) {
   let items: string[];
   try {
@@ -106,6 +119,7 @@ async function clearStorage(normStorageDirPath: string) {
   return undefined;
 }
 
+/** `.` becomes `_` too, so a key never has the name of a temp file (tmpSuffix). */
 function storageKeyToFilePath(normStorageDirPath: string, key: string): string | undefined {
   if (!key) {
     return undefined;
@@ -113,6 +127,10 @@ function storageKeyToFilePath(normStorageDirPath: string, key: string): string |
   return join(normStorageDirPath, key.replace(/[^A-Za-z0-9_\-()\s]/g, '_'));
 }
 
+/**
+ * A folder that cannot be made is logged, not thrown: callers take the storage as best effort, but without the log
+ * every later failure would have no cause.
+ */
 export async function createFileDataStorage(dataType: 'string', storageDirPath: string): Promise<DataStorage> {
   const normStorageDirPath = resolve(storageDirPath);
   try {
@@ -130,6 +148,11 @@ export async function createFileDataStorage(dataType: 'string', storageDirPath: 
         await run(filePath, () => rm(filePath, { force: true }))
       }
     },
+    /**
+     * Only a missing file reads as undefined. Another error is thrown: a caller must not take a file that cannot be
+     * read for an empty one and write defaults over it. A short lock is retried, since a shared Note reads again after
+     * its own save and one failure would hide the text just written.
+     */
     getText: async (key) => {
       try {
         const filePath = storageKeyToFilePath(normStorageDirPath, key);
@@ -164,6 +187,7 @@ export async function createFileDataStorage(dataType: 'string', storageDirPath: 
   }
 }
 
+/** True when the source has no folder. Temp files are left out: they are not settled keys. */
 export async function copyFileDataStorage(fromStorageDirPath: string, toStorageDirPath: string): Promise<boolean> {
   const normFromStorageDirPath = resolve(fromStorageDirPath);
   const normToStorageDirPath = resolve(toStorageDirPath);

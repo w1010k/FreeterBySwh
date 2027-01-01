@@ -94,7 +94,7 @@
   위젯만 `role="alert"` 안내와 Retry 버튼으로 바꾼다. `resetKey`는 `widget.settings`라서 설정을 저장하면 다시 시도한다 [fork #92].
 - **`data-widget-type` 속성**: 루트 div에 위젯 타입를 노출한다. `widget.module.scss`가 이 속성으로 Webpage 헤더 이름만 텍스트 선택을 허용한다 [fork #12].
 - **미리보기**: 위젯 설정 화면 (`openWidgetSettings`)이 `env.isPreview = true`로 위젯을 그린다. 미리보기는 셸 없이 `WidgetComp`만 렌더한다. 공통 함수
-  (`updateActionBar` 등)는 no-op이고, 모듈 (`dataStorage` 등)은 실제로 동작한다. 원래 위젯과 같은 저장소를 쓰므로, 저장하는 위젯은 미리보기에서 쓰지 않아야 한다. `storedValue.ts`가 이를 맡고, Note는 읽기 전용이 된다. To-Do는 같은 store를 함께 쓰므로 미리보기에서도 저장한다 [fork #124]. 저장소 라우팅은 store에 저장된 위젯 엔티티의 설정을 읽으므로, 설정 화면에서 바꾼
+  (`updateActionBar` 등)는 no-op이고, 모듈 (`dataStorage` 등)은 실제로 동작한다. 원래 위젯과 같은 저장소를 쓰므로, 저장하는 위젯은 미리보기에서 쓰지 않아야 한다. `storedValue.ts`가 이를 맡고, Note는 읽기 전용이 된다 (저장하지 않으므로, 쓸 수 있으면 쓴 글이 사라진다). To-Do는 같은 store를 함께 쓰므로 미리보기에서도 저장한다 [fork #124]. 저장소 라우팅은 store에 저장된 위젯 엔티티의 설정을 읽으므로, 설정 화면에서 바꾼
   `sharedKeyId`는 저장 후에 반영된다.
 - **숨은 워크플로우의 위젯**: `src/renderer/ui/components/worktable/worktable.tsx`는 memSaver가 활성으로 유지하는 워크플로우를 모두 렌더하고, 현재 워크플로우가
   아닌 레이아웃은 `inert`와 CSS로 숨긴다. 그래서 다른 워크플로우의 위젯도 마운트된 채 타이머·폴링·webview가 계속 돈다. 기본 설정 (`workflowInactiveAfter = -1`)에서는 같은
@@ -130,7 +130,7 @@
 | `terminal`    | `execCmdLines(cmdLines, cwd?)`                                           | main `execCmdLinesInTerminal`이 OS별 기본 터미널을 분리 프로세스로 실행     | [upstream]                  |
 | `widgets`     | `getWidgetsInCurrentWorkflow(typeId)`                                    | 현재 프로젝트의 현재 워크플로우에 있는 해당 타입 위젯의 `{id, name, api}`   | [upstream]                  |
 | `icon`        | `getFileIcon(path, bypassCache?)`, `getFavicon(url, bypassCache?)`       | main `iconProvider` (`net.fetch`). 세션 동안 성공·실패 결과를 Map에 캐시, 동시 요청 공유 | [fork #21]                  |
-| `fs`          | `getHomeDir()` | main `fsProvider`. Terminal의 기본 작업 폴더. 전용 텍스트 읽기·쓰기·mtime API는 #96에서, File Explorer 전용 `readDir`와 `search`는 #120에서 제거 | [fork #31 #91 #120]     |
+| `fs`          | `getHomeDir()` | main `fsProvider`. Terminal의 기본 작업 폴더. 전용 텍스트 읽기·쓰기·mtime API는 #96에서, File Explorer 전용 `readDir`와 `search`는 #120에서 제거됨 | [fork #31 #91 #120]     |
 | `systemStats` | `getStats()`                                                             | main `systemStatsProvider` (`node:os`, `fs.statfsSync`, `app.getAppMetrics`). CPU%는 직전 호출과의 누적 시간 차이 | [fork #60 #98]              |
 | `translate` | `translateTexts(texts)` | main `translateProvider` (`net.fetch`로 Google `translate_a/t` POST). 입력 상한은 `src/common/base/translate.ts` | [fork #104] |
 | `pty` | `create`, `write`, `resize`, `kill`, `buffer`, `onData`, `onExit`, `onTitle`, `shells` | main `terminalHost` (node-pty). 앱 단위 provider 하나를 모든 위젯이 나눠 쓴다 | [fork #99 #100] |
@@ -322,7 +322,7 @@
 - **액션바 순서** (`createActionBarItems`의 반환 배열): `HOME`, `BACK`, `FORWARD`, `AUTO-RELOAD`(`autoReload > 0`일 때), `RELOAD`,
   `ZOOM-OUT`, `ZOOM-IN`, `FIND`, `TRANSLATE`, `CUSTOM-ACTION-<i>`(JS가 빈 항목 제외), `MUTE`, `COPY-URL`, `OPEN-IN-BROWSER`. webview가
   없거나 시작 URL이 비면 빈 배열이다. `FIND`, `TRANSLATE`, `MUTE`는 콜백 (`onFind`, `onToggleTranslate`, `onToggleMute`)이 주어질 때만 생긴다. 툴팁에 단축키를 붙이고 수정자 표기는
-  `process.getProcessInfo().isMac`으로 고른다 [fork #23 #24 #28 #29 #35 #36 #70].
+  `process.getProcessInfo().isMac`으로 고른다 (액션 바가 단축키 안내판이 된다) [fork #23 #24 #28 #29 #35 #36 #70].
 - **페이지 번역** [fork #104]: 액션바 `TRANSLATE`와 컨텍스트 메뉴 항목이 `toggleTranslate`를 부른다. 액션바 항목은 `pressed: translated`로 상태를 보이고
   이름은 고정한다 (`aria-pressed`와 바뀌는 이름이 겹치면 뜻이 거꾸로 읽힌다). 메뉴 항목은 이름을 Show original로 바꾼다. 켜면 `pageTranslation.ts`의 `createPageTranslation`이
   `translateCollectJs` → `widgetApi.translate.translateTexts` → `translateApplyJs(out)`를 묶음이 빌 때까지 (최대 `translateMaxRounds` 20번)
@@ -354,14 +354,14 @@
   판정을 거친다 [fork #90]. HTTP 인증 창은 페이지 이동과 proxy 인증에만 뜬다 [fork #71 #90]. 외부로 보내는 URL은 스킴이 `http`, `https`, `mailto`일 때만 넘긴다. 이 검사는 액션바와 우클릭 메뉴의
   "Open in web browser", "Open link in web browser" (`actions.ts`)에도 있다. 같은 프레임 이동으로 여는 앱 프로토콜은 main의 세션 권한 처리기가 같은 규칙으로 막는다 [fork #88] ([pitfalls.md](pitfalls.md)의 "게스트 URL의 스킴 검사"). 마우스 X1/X2 버튼은 커서 아래 webview를 대상으로 뒤로/앞으로 이동한다 [fork #4]. 모두 main 코드다.
 - **사이트 권한** [fork #128] (D99): 카메라, 마이크, 위치, 클립보드 읽기 요청은 main (`createSitePermissions`)이 붙잡고 `webpage-permissions`로 위젯에 알린다. `PermissionBar`가 묻고 `widgetApi.sitePermissions.answer`로 답한다. 숨은 탭의 질문은 그 탭을 볼 때 보이고, 그동안 탭에 `?` 배지 (`askingBadge`)가 붙는다. 배지는 안 읽음보다 먼저 보이고 안 읽음 합계에는 들지 않는다. 앱 안 팝업은 팝업에 붙은 대화상자가 묻는다. 고른 것은 페이지 메뉴와 탭 메뉴의 Site permissions에서 바꾼다. 오른쪽 클릭을 가로채는 페이지나 숨은 탭은 탭 메뉴로 바꾼다. 탭이 하나인 위젯은 헤더를 오른쪽 클릭한다.
-- **AI 패널** [fork #129] (D100, D101): 액션 바의 AI 버튼이 페이지 옆에 패널을 연다 (`aiSplit.tsx`, `aiPanel.tsx`). 대화는 `aiChat.ts`가 뷰 밖에 두고, main의 소식은 `webpage-ai-event`로 온다. AI는 메시지를 보낼 때 보이는 탭에서 일하고 (`workingGuests`), 그 탭은 덮개로 잠긴다. AI가 더 여는 탭은 `aiRequest`가 있는 임시 탭이다. main 쪽은 `infra/webpageAi/`다. 구조는 기능 지도의 "Webpage의 AI 패널"과 "Webpage의 AI 문지기 규칙"을 읽는다.
+- **AI 패널** [fork #129] (D100, D101): 액션 바의 AI 버튼이 페이지 옆에 패널을 연다 (`aiSplit.tsx`, `aiPanel.tsx`). 대화는 `aiChat.ts`가 뷰 밖에 두고, main의 소식은 `webpage-ai-event`로 온다. AI는 메시지를 보낼 때 보이는 탭에서 일하고 (`workingGuests`), 그 탭은 덮개로 잠긴다. AI가 더 여는 탭은 `aiRequest`가 있는 임시 탭이다. main 쪽은 `infra/webpageAi/`다. 흐름은 [webpage-ai.md](webpage-ai.md)를 읽는다.
 - **고정 탭과 임시 탭** [fork #125] (D97): 고정 탭은 설정에 있다. 임시 탭 (`tempTabs.ts`)은 설정에 없고 +, 링크 메뉴, 새 탭 링크 (`openLinksInTab`)로 열고 x로 닫는다. main이 새 탭 요청을 `webpage-new-tab`으로 알리면 위젯이 받거나, 받지 않으면 `widgetEventRelay.ts`가 기본 브라우저로 연다. 빈 임시 탭은 탭 자리가 포커스를 받고 (webview는 `inert`), Ctrl+V로 받은 주소를 그 자리의 새 임시 탭으로 연다 (`pastedAddress.ts`) [fork #129].
 - **탭 추가와 이동** [fork #125]: 액션 바의 ADD-TAB이 보던 페이지를 마지막 고정 탭으로 더하고 (임시 탭이면 그 탭을 고정하고), 편집 모드에서는 탭을 끌어 순서를 바꾼다. 둘 다 `widgetApi.updateSettings`로 위젯이 자기 설정을 바꾼다.
 - **탭 메뉴** [fork #126]: 탭을 오른쪽 클릭하면 `menuOf`가 만든 메뉴가 나온다. 고정 탭은 Reload, Mute, Unread badge, Rename…, Show, 임시 탭은 Reload, Mute, Unread badge, Keep as a fixed tab, Close이고, 둘 다 Reopen closed temporary tab이 있고, 정한 권한이 있는 탭에는 Site permissions가 있다 [fork #128]. 고정 탭 삭제는 없다 (D97). 보이지 않는 탭의 새로고침과 음소거는 `Webview`가 `paneActions`에 올린 함수로 한다. 이름과 제목 방식은 `withTabChanged`로 설정에 쓴다.
 - **안 읽음 표시** [fork #126]: `unread.ts`가 페이지 제목의 표시를 읽어, 이름이 제목을 가리는 탭 (`icon`, 이름이 있는 `custom`)의 `badge`로 넘긴다.
 - **안 읽음 합계** [fork #127] (D98): 페이지마다 `usePageUnread`가 제목을 따라가고 (줄어든 값은 잠시 기다린다), `usePublishedUnread`가 모든 탭의 것을 앱에 알린다. 같은 세션, 같은 origin은 한 번만 센다. 탭 메뉴의 Unread badge (탭이 하나면 페이지 메뉴)로 끄면 같은 사이트의 탭이 함께 탭 배지와 합계에서 빠진다 (`hideUnread`).
 - **탭 제목** [fork #125]: 탭마다 `titleMode` (첫 탭은 `urlTitleMode`)로 페이지 제목 (`page`), 사용자 이름 (`custom`), favicon만 (`icon`) 가운데 하나를 고른다. 값이 없으면 `getTabTitleMode`가 이름 유무로 정한다. `icon`은 헤더 탭의 `iconOnly`로 넘기고, 아이콘이 없으면 셸이 이름을 보인다.
-- **멀티탭** [fork #67 #69]: `url`과 `tabs`를 합친 항목마다 `Webview`를 마운트하고 (하나여도 같은 구조 [fork #125]), 비활성 탭은 `visibility: hidden` + `inert`로 숨겨
+- **멀티탭** [fork #67 #69]: `url`과 `tabs`를 합친 항목마다 `Webview`를 마운트하고 (하나여도 같은 구조다. 따로 그리면 탭을 더할 때 webview가 새로 만들어져 보던 페이지를 잃는다 [fork #125]), 비활성 탭은 `visibility: hidden` + `inert`로 숨겨
   살려 둔다. 활성 탭만 실제 API를 받고 비활성 탭은 `updateActionBar`·`setContextMenuFactory`·`exposeApi`가 no-op인 API를 받는다. 동적 타이틀은 모든 탭에서
   no-op으로 막고 부모가 활성 탭 것을 단독 발행한다. 탭 라벨은 사용자 이름 (`page` 방식이면 건너뛴다) → 페이지 제목 → 호스트명 순이다. 탭 정보 (제목, 파비콘, 로딩, 오디오)는 `onTabInfo`로 부모의 `tabInfos`
   (pane id 기준)에 모인다. 탭 패널의 React key도 pane id다 (`updatePanes`). 그래서 가운데 탭을 지워도 뒤쪽 탭의 webview가 다시 로드되지 않는다. 마지막 활성 탭은 `activeTab` 키에
@@ -369,9 +369,9 @@
 - **탭 순서** [fork #93]: 설정의 Tabs 행에 있는 Move Up/Move Down 버튼 (`moveTab`)이 `tabs` 안에서 이웃과 자리를 바꾼다. 맨 위 `url`은 항상 첫 탭이다. 탭
   패널은 탭 순서가 아니라 탭이 처음 나타난 순서 (`panes`)로 DOM에 그린다. webview를 DOM에서 옮기면 다시 로드되기 때문이다
   ([pitfalls.md](pitfalls.md)의 "webview 요소의 DOM 이동"). `activeTab`은 위치 번호라서 순서를 바꾸면 같은 번호의 다른 탭이 활성이 될 수 있다.
-- **기타 동작**: 페이지 제목과 URL을 이은 동적 타이틀 [fork #11], 로드 실패 오버레이 (메인 프레임이고 code ≠ -3일 때만) [fork #38], 자동 새로고침은 webview에 포커스가
-  있으면 멈추고 blur부터 다시 센다 [fork #53], 음소거는 세션 한정 [fork #35], 커스텀 액션은 활성 탭에서 `executeJavaScript` [fork #70], 이동 시
-  `page_visit` 기록 [fork #63], `exposeApi`로 `{ openUrl, getUrl }` 공개 [upstream].
+- **기타 동작**: 페이지 제목과 URL을 이은 동적 타이틀 [fork #11], 로드 실패 오버레이 (메인 프레임이고 code ≠ -3일 때만. Retry는 `reload()`가 아니라 실패한 URL을 연다. 첫 로드가 실패하면 새로고침할 페이지가 없다) [fork #38], 자동 새로고침은 webview에 포커스가
+  있으면 멈추고 (쓰던 글이 지워지지 않게) blur부터 다시 센다 [fork #53], 음소거는 세션 한정 [fork #35], 커스텀 액션은 활성 탭에서 `executeJavaScript` [fork #70], 이동 시
+  `page_visit` 기록 [fork #63], `exposeApi`로 `{ openUrl, getUrl }` 공개 [upstream]. webview의 `tabIndex`는 Tab 키로 액션 바까지 가게 한다.
 - **Actions 설정** [fork #115]: 공통 `ActionsSetting` (`widgets/actionsSetting.tsx`, Terminal과 공유 [fork #116])이 기본 버튼과 커스텀 액션을 한 목록으로 그린다. 숨김과 순서는 `actionBar`에 항목 `id`로 저장하고, 설정 목록과
   액션 바가 같은 `arrangeActions`를 쓴다. 순서 목록에 없는 항목은 뒤에 기본 순서대로 붙는다. 커스텀 액션의 항목 `id`는 `CUSTOM-ACTION-<id>`다 (행 번호가 아님).
   `createActionBarItems`에 버튼을 추가하면 `builtinActionsBeforeCustom`/`builtinActionsAfterCustom`에도 추가한다 (테스트가 검사한다).
@@ -379,7 +379,7 @@
   `<select>`는 화살표 키마다 `change`를 보낸다). 프리셋 스타일은 `<style>` 대신 CSSOM으로 바꾼다 (페이지 CSP의 `style-src`).
 - **컨텍스트 메뉴** (`contextMenu.ts`): 새로고침, 강제 새로고침, 자동 새로고침 토글, 줌 배율 하위 메뉴, 시작 페이지·뒤로·앞으로, 브라우저로 열기, 다른 이름으로 저장, 주소 복사, 인쇄,
   개발자 도구. 링크·이미지·편집 가능 영역 위에서는 해당 항목 (링크 열기·저장·주소 복사, 이미지 저장·주소 복사, 실행 취소·잘라내기·붙여넣기 등)이 추가된다 [upstream]. "Copy image"는
-  `<webview>`에 `copyImageAt`이 없어서 `clipboard.copyImageAt(getWebContentsId(), x, y)`로 main의 `WebContents`가 복사한다 [fork #107].
+  `<webview>`에 `copyImageAt`이 없어서 `clipboard.copyImageAt(getWebContentsId(), x, y)`로 main의 `WebContents`가 복사한다 (보이는 그대로라서 `blob:`과 `data:` 이미지도 되고 다시 받지 않는다) [fork #107].
 - **main 쪽 연관 기능**: 다운로드 폴더 지정 [fork #41], HTTP Basic/Digest 인증 창 [fork #71], Chrome 형식 User-Agent [fork #7].
   상세는 [features-core.md](features-core.md)와 [overview.md](overview.md).
 - **주의점**:
@@ -399,13 +399,14 @@
 - **저장 데이터**: 키 `note`. 저장은 800ms 디바운스, blur 시 즉시 flush, `beforeunload`·언마운트 시 flush [fork #39 #40].
 - **공유 키** [fork #8]: 설정 "Shared Data" 드롭다운에서 키를 고르거나 "+ Create new key…"로 만든다. "Delete key"는 위 `sharedDataKey.delete`
   동작을 따른다. 같은 키를 쓰는 Note들은 브로드캐스트 경로로 동기화된다.
-- **remount 장치**: 바깥 `WidgetComp`가 `<NoteInner key={sharedKeyId ?? '__self__'}>`로 키가 바뀔 때 다시 마운트해 새 데이터를 읽는다 [fork #8].
+- **remount 장치**: 바깥 `WidgetComp`가 `<NoteInner key={sharedKeyId ?? '__self__'}>`로 키가 바뀔 때 다시 마운트해 새 데이터를 읽는다 (`widgetApi`의 참조가 그대로라 다른 방법으로는 다시 읽지 않는다) [fork #8].
 - **하단 카운트**: 단어 수·글자 수를 250ms 디바운스한 로컬 state로 표시한다. 한자·가나는 글자당 1단어로 센다 [fork #50 #72].
 - **주의점**:
   - textarea가 uncontrolled다. 첫 값은 ref 콜백 `attachTextArea`가 마운트 때 넣는다. 외부 변경은 `textAreaRef.current.value`나 마크다운 편집기의 `setContent()`로 직접 넣는다
     (CHANGES #8, #39).
   - 편집 중 도착한 공유 변경은 버리지 않고 보류했다가 blur 때 반영한다. 포커스만 있고 입력이 없으면 바로 반영한다 (`hasOwnEdits`). 마크다운 모드의 포커스 대상은 편집기 요소 (`editor.e`)다 (CHANGES #39).
-  - 읽기와 쓰기 규칙은 `createStoredValue` (`src/renderer/widgets/storedValue.ts`)가 맡는다. 요청 뒤의 사용자 편집·새 요청·언마운트가 이전 결과를 무효화한다. 다시 읽기가 실패하면 본문을 숨기고 저장을 막는다 [fork #124]. 새 내용을 적용하거나 언마운트할 때 글자 수 디바운스도 취소한다.
+  - 읽기와 쓰기 규칙은 `createStoredValue` (`src/renderer/widgets/storedValue.ts`)가 맡는다. 요청 뒤의 사용자 편집·새 요청·언마운트가 이전 결과를 무효화한다. 다시 읽기가 실패하면 본문을 숨기고 저장을 막는다 (옛 글을 고칠 수 있으면 다음 저장이 다른 위젯의 새 글을 덮는다) [fork #124]. 새 내용을 적용하거나 언마운트할 때 글자 수 디바운스도 취소한다.
+  - 한계: 포커스를 옮긴 뒤 앞 노트의 저장과 다시 읽기가 끝나기 전에 입력하면, 옛 글에 이어 쓴 내용이 저장된다.
   - 글자 수를 `setDynamicTitle`로 내보내면 키 입력마다 앱 store에 쓰게 된다. 그래서 위젯 내부 state로 표시한다 (CHANGES #50).
   - 마크다운 편집기 (tiny-markdown-editor)의 실행 취소는 스냅샷마다 문서 전체를 담는다. 문서 길이에 맞춰 단계 수를 줄이고 (`undoStepsFor`) 스택도 자른다. 공개되지 않은
     필드를 쓰므로 라이브러리를 올릴 때 확인한다.
@@ -426,9 +427,9 @@
   `useTodoListState`. 같은 스코프의 형제 위젯이 즉시 같은 상태를 본다. 디스크 저장은 스코프당 하나인 500ms 디바운스 saver (`getOrCreateTodoListSaver`)가 한다.
   saver는 호출마다 호출한 위젯의 writer를 받아, 마지막으로 저장을 예약한 위젯을 거쳐 쓴다. 첫
   마운트만 디스크에서 읽고, 읽기 완료 시 store가 이미 채워졌으면 디스크 값을 버린다.
-- **remount 장치**: `<ToDoInner key={scope}>`로 스코프가 바뀌면 편집 상태까지 리셋한다.
+- **remount 장치**: `<ToDoInner key={scope}>`로 스코프가 바뀌면 편집 상태까지 리셋하고, 첫 로딩이 새 저장소에서 읽는다.
 - **기타**: 항목 텍스트 줄바꿈 표시 [fork #18], 하단 `완료 / 전체` 카운트 [fork #50], 완료 시 `todo_done` 기록 [fork #63], 종료·언마운트
-  flush [fork #40].
+  flush (saver가 스코프에 하나라 어느 형제가 해도 된다) [fork #40].
 - **주의점**:
   - store가 모듈 스코프라 테스트 간 상태가 샌다. 스펙의 `beforeEach`에서 `resetTodoListStore()`를 부른다 (CHANGES #26).
   - 동기화 범위는 단일 renderer다. 창이 여럿이면 창끼리 동기화되지 않는다 (CHANGES #26).
@@ -476,7 +477,7 @@
 
 - **역할**: 지정한 URL들을 기본 브라우저로 한 번에 연다 [upstream].
 - **설정**: `urls: List<string>`.
-- **동작**: URL마다 `shell.openExternalUrl`, URL마다 `page_visit` 기록 (text = 호스트) [fork #72].
+- **동작**: URL마다 `shell.openExternalUrl`, URL마다 `page_visit` 기록 (text = 호스트; 외부 브라우저로 여는 것도 타임라인에서는 페이지 방문이다) [fork #72].
 - **아이콘과 제목**: 첫 URL의 파비콘 (`icon.getFavicon`: `/favicon.ico` 시도 후 HTML `<link rel>` 파싱) [fork #21], 동적 타이틀은 첫 URL 호스트와
   `(+N)` [fork #22].
 
@@ -498,17 +499,17 @@
 - **색**: xterm은 앱 CSS 변수를 쓰지 않고 자기 색으로 그린다. 설정 `theme` (`dark` 기본, `light`, `app`; 잘못된 값은 `dark`)이 팔레트를 고르고, `app`이면
   `requiresState: ['uiTheme']`로 받은 앱 테마의 `kind` (light·dark)를 따른다 [fork #110]. `dark`가 기본인 이유: 이 설정 전의 위젯은 늘 어두웠다. `theme.ts`의 light·dark 팔레트를
   `term.options.theme`에 넣고, 테마가 바뀌면 바로 바꾼다. `minimumContrastRatio: 4.5`로 프로그램이 정한 배경 위의 글자도 읽힌다. 팔레트의 글자색도 기본 배경 대비 4.5:1 이상이다 (`tests/renderer/widgets/terminal/theme.spec.ts`) [fork #103].
-- **역할**: 위젯 안의 셸 [fork #100]. xterm.js로 그리고 (화면이 열린 다음 프레임에 `@xterm/addon-webgl`; 실패하거나 WebGL 컨텍스트를 잃으면 DOM 렌더러. 뷰가 닫힐 때 `WEBGL_lose_context`로 컨텍스트를 돌려준다: 애드온은 돌려주지 않고, Chromium은 몇 개만 두고 가장 오래된 것을 잃게 한다) main의 node-pty 셸과 `pty` 모듈로 주고받는다. 키 입력은 `pty.write`가 응답 없는 `send`로 보낸다.
+- **역할**: 위젯 안의 셸 [fork #100]. xterm.js로 그리고 (화면이 열린 다음 프레임에 `@xterm/addon-webgl`: 바쁜 TUI를 DOM 렌더러보다 훨씬 빨리 그린다; 실패하거나 WebGL 컨텍스트를 잃으면 DOM 렌더러. 뷰가 닫힐 때 `WEBGL_lose_context`로 컨텍스트를 돌려준다: 애드온은 돌려주지 않고, Chromium은 몇 개만 두고 가장 오래된 것을 잃게 한다) main의 node-pty 셸과 `pty` 모듈로 주고받는다. 키 입력은 `pty.write`가 응답 없는 `send`로 보낸다.
 - **설정**: `shell` (빈 값은 플랫폼 기본: Windows는 PowerShell 7이 있으면 pwsh, 없으면 Windows PowerShell), `cwd` (빈 값은 사용자 홈, main `terminalHost`의 `defaultCwd`), `startCommand` (셸 시작 뒤 입력), `fontSize` (기본 13, 6~48, `clampFontSize`), `theme` (아래 **색**), `customActions: {id, name, input}[]`, `actionBar: {hidden, order}` [fork #116]. `fontSize`, `theme`, 액션은 바로 적용되고, 나머지는 Restart Shell 뒤 적용된다.
 - **탭**: 헤더 탭으로 셸을 여러 개 연다 (+로 추가, x로 닫기; 마지막 탭에는 x가 없다). 모듈 수준 `tabsByWidget`이 위젯별 탭 (세션 키: 첫 탭은 위젯 id, 나머지는 `<위젯 id>#<n>`)과 선택한 탭을 가져, 다시 마운트해도 탭이 그대로다. 화면은 선택한 탭만 그리고 (`LiveTerminal`을 세션 키로 다시 마운트), 다른 탭의 셸은 main에서 계속 돈다. 탭 이름은 셸이 정한 제목 (main의 화면 사본이 받는 OSC 제목, `pty.onTitle`; 보이지 않는 탭도 바뀐다), 없으면 `Shell <n>`. 탭 x는 보조 기술에서 숨긴 마우스용이고, 탭 자체가 Delete로 닫힌다 (탭 목록에는 탭만 둔다). 위젯 삭제는 모든 탭의 셸을 끝낸다. 탭 목록은 앱을 다시 시작하면 하나로 돌아간다.
 - **셸 선택**: + 옆 ▾ 메뉴는 `pty.shells()` (main이 처음 필요할 때 한 번 찾은 목록: PowerShell 7, Windows PowerShell, 명령 프롬프트, Git Bash, 배포판이 있을 때의 WSL; 그 밖의 OS는 `$SHELL`과 `/etc/shells`를 이름마다 하나, 셸 아닌 항목 제외)를 보여 주고 (renderer는 모듈 수준 `shellsAsked`로 한 번만 묻는다), 고른 셸로 탭을 연다. 모듈 수준 `shellByKey`가 그 탭의 셸을 기억해 Restart Shell도 같은 셸로 시작한다. +와 메뉴 밖의 탭은 설정의 `shell`을 쓴다. Git Bash는 인자 없이 띄운다 (로그인 셸 아님) [fork #102].
 - **링크**: `@xterm/addon-web-links`. 출력의 URL은 Ctrl+클릭 (Mac은 Cmd+클릭)일 때만 `shell.openExternalUrl`로 연다. 그냥 클릭은 글 선택이다 (Windows Terminal과 같다) [fork #102]. 프로그램이 이스케이프 시퀀스로 붙인 OSC 8 링크 (Claude Code 등)는 xterm의 `linkHandler` 옵션이 맡는다. 일반 URL처럼 Ctrl+클릭 (Mac은 Cmd+클릭)에만 반응하고, 보이는 글과 주소가 다를 수 있어 `widgetApi.confirm` (Open Link, Cancel이 기본)으로 물은 뒤 `shell.openExternalUrl`로 연다. 확인 상자와 열기에는 `new URL(uri).href` (punycode 도메인, 방향·폭 없는 문자 퍼센트 인코딩)를 써서 주소를 다른 사이트처럼 위장하지 못하게 한다. 옵션이 없으면 xterm 기본 처리가 그냥 클릭에 `window.confirm` (창 전체를 멈추고 OK가 기본)을 띄운 뒤 `window.open`을 부르는데, 메인 창의 `setWindowOpenHandler`가 거부해 열리지 않는다. xterm은 http(s) 링크만 넘긴다 (`allowNonHttpProtocols` 기본 false).
 - **확대·축소**: Ctrl+= / Ctrl++ / Ctrl+- / Ctrl+휠 (휠 거리 `WHEEL_STEP` 100px마다 한 단계, 가로 휠 무시), Ctrl+0은 `fontSize`로 복귀. 한 단계는 지금 보이는 크기에서 움직인다. `^_`는 Ctrl+Shift+-로 셸에 간다. 위젯을 지우면 `zoomByWidget` 항목도 지운다. 위젯은 자기 설정을 바꾸지 못하므로 확대 정도는 모듈 수준 `zoomByWidget` (설정 크기와의 차이)에 앱 세션 동안만 둔다. 모든 탭에 적용되고, 다시 마운트해도 유지된다. 휠은 화면 상자의 capture 리스너가 xterm 스크롤과 페이지 확대보다 먼저 막는다. 크기가 바뀌면 `term.options.fontSize`를 바꾸고 `fit` 뒤 셸에 크기를 보낸다 [fork #102].
-- **수명**: 모듈 수준 `sessionByWidget` (세션 키 → 터미널 id) 때문에 셸은 언마운트 뒤에도 돈다. 다시 마운트하면 먼저 구독하고 `pty.buffer`로 main의 화면 사본 (headless xterm을 직렬화한 ANSI와 담은 마지막 출력 번호)을 그린 뒤, 기다리는 동안 온 출력 중 번호가 더 큰 것만 그린다. Ctrl+V는 붙여넣기, 선택이 있을 때의 Ctrl+C는 복사로 브라우저에 넘긴다 (`attachCustomKeyEventHandler`). 선택이 있을 때의 Ctrl+Shift+C도 복사한다. Ctrl+Tab과 (macOS 제외) Ctrl+1~9는 앱 메뉴에 넘긴다 [fork #123]. 위젯을 지우면 `onDeleted` (`forgetTerminalSession`)가 셸을 끝낸다.
+- **수명**: 모듈 수준 `sessionByWidget` (세션 키 → 터미널 id) 때문에 셸은 언마운트 뒤에도 돈다. 다시 마운트하면 먼저 구독하고 `pty.buffer`로 main의 화면 사본 (headless xterm을 직렬화한 ANSI와 담은 마지막 출력 번호)을 그린 뒤, 기다리는 동안 온 출력 중 번호가 더 큰 것만 그린다. Ctrl+V는 붙여넣기, 선택이 있을 때의 Ctrl+C는 복사로 브라우저에 넘긴다 (`attachCustomKeyEventHandler`). 선택이 있을 때의 Ctrl+Shift+C도 복사한다 (브라우저에는 이 키의 복사가 없어 직접 클립보드에 쓴다). Ctrl+Tab과 (macOS 제외) Ctrl+1~9는 앱 메뉴에 넘긴다 [fork #123]. 확대·축소 키를 그보다 먼저 확인한다: AZERTY 자판의 `-`는 숫자 6 키라서, 순서가 바뀌면 Ctrl+-가 6번째 워크플로우로 간다. 셸이 시작되는 동안 뷰가 사라지거나 위젯이 삭제되면 새 셸을 바로 끝내고, 그 사이 뷰 크기가 바뀌었을 수 있어 시작 직후 크기를 다시 보낸다. 아직 배치되지 않아 크기 맞춤이 실패하면 무시한다. 위젯을 지우면 `onDeleted` (`forgetTerminalSession`)가 셸을 끝낸다.
 - **액션 바** [fork #116]: 기본 순서는 `RUN-START` (Start Command가 있을 때만, 저장된 `actionBar`가 없으면 숨김), 커스텀 입력 버튼, `COPY-OUTPUT`, `READ-ONLY`, `OPEN-FOLDER`, `RESTART`다 (`actions.ts`의 `builtinActionsBeforeCustom`/`builtinActionsAfterCustom`, 테스트가 액션 바와 같은지 검사). 숨김과 순서는 Webpage와 같은 `actionBar` 설정과 공통 `ActionsSetting`이다.
-  - 입력 버튼은 보이는 탭의 셸에 `decodeInput` (이스케이프 `\r \n \t \e \\`, `\xHH`는 `00`~`7F`만)한 문자열을 `typeIntoShell`로 `pty.write`한다. 그때 실행 중인 프로그램이 받는다. 보낸 뒤 `term.focus()`로 키를 터미널에 돌린다. 버튼은 공통 `customActionBarItems`가 만든다.
+  - 입력 버튼은 보이는 탭의 셸에 `decodeInput` (이스케이프 `\r \n \t \e \\`, `\xHH`는 `00`~`7F`만)한 문자열을 `typeIntoShell`로 `pty.write`한다. 그때 실행 중인 프로그램이 받는다. 보낸 뒤 `term.focus()`로 키를 터미널에 돌린다. 버튼은 공통 `customActionBarItems`가 만든다 (공백 하나도 입력이므로 빈 입력만 버튼이 없다).
   - 규칙: 앱이 상태를 추측해서 셸에 입력하는 버튼은 만들지 않는다. 처음 있던 Start Claude Code·Start Codex 버튼은 출력으로 셸 프롬프트를 추측했고, 추측이 틀리면 실행 중인 Claude Code에 입력됐다 (2026-11-09에 지움). 입력은 사용자가 누른 버튼으로만 한다 (테스트 "types nothing into the shell by itself").
-  - `READ-ONLY`: 모듈 수준 `readOnlyWidgets`. 키 처리기가 키를 버리고, `term.textarea.readOnly`가 글자와 IME를, 화면 상자의 capture `paste` 리스너가 붙여넣기를 막는다. `typeIntoShell`도 검사한다. 모든 탭, 앱 세션 동안. 켜지면 입력 버튼은 `enabled: false`.
+  - `READ-ONLY`: 모듈 수준 `readOnlyWidgets`. 키 처리기가 키를 버리고, `term.textarea.readOnly`가 글자와 IME를, 화면 상자의 capture `paste` 리스너가 붙여넣기를 막는다. `typeIntoShell`도 검사한다. 모든 탭, 앱 세션 동안. 켜짐은 눌린 모양으로만 보이고 이름은 그대로다. 켜지면 입력 버튼은 `enabled: false`.
   - 함정: `term.onData`를 막으면 안 된다. xterm의 자동 응답 (커서 위치, 포커스 보고)도 `onData`로 나가서 TUI가 멈출 수 있다. `disableStdin` 옵션도 자동 응답까지 막는다.
   - `COPY-OUTPUT`: `bufferText`가 `term.buffer.active`를 글자로 바꾼다 (줄바꿈된 줄은 앞 줄에 합침). 빈 글자면 클립보드를 쓰지 않는다. `requiresApi`의 `clipboard`.
   - `OPEN-FOLDER`: `cwd`, 비어 있으면 `fs.getHomeDir()`을 `shell.openPath`로 연다. 실패 문자열은 `notice`로 화면 위에 5초 보여 준다 (터미널에 쓰지 않는다: TUI 화면이 깨진다). `requiresApi`의 `fs`.
@@ -525,12 +526,12 @@
   그린다 [fork #94].
 - **저장 데이터**: 키 `state` = `{ endMsecs, pausedLeft }`. 실행 중이면 절대 종료 시각을 저장해 재시작 후 남은 시간으로 이어간다. 꺼진 사이 만료되면 소리·알림 없이 대기
   상태로 복원한다 [fork #73].
-- **동작**: 일시정지/재개 [fork #54], 실행·일시정지 중 헤더에 `mm:ss` 동적 타이틀 [fork #54], 종료 시 사운드와 `new Notification` [fork #72].
+- **동작**: 일시정지/재개 [fork #54], 실행·일시정지 중 헤더에 `mm:ss` 동적 타이틀 (위젯이 작거나 뒤쪽 워크플로우에 있어도 보이게) [fork #54], 종료 시 사운드와 `new Notification` [fork #72].
 - **주의점**: `useAudioFile`이 돌려주는 객체는 `useMemo`로 고정된다. Timer의 1초 interval은 이 객체를 deps로 쓰므로, 고정되지 않으면 렌더마다 interval이 다시 시작된다.
 - **주의점**: 앱이 켜진 채 위젯이 언마운트되면 (기본 Memory Saver에서 프로젝트 전환) 종료를 `backgroundEnd.ts`의 모듈 수준 timeout에 맡긴다. 종료 시각에 소리·알림을
-  내고 대기 상태를 저장한다. 다시 마운트되면 저장된 상태를 읽은 뒤 되찾고, 위젯을 지우면 (`onDeleted`) 취소한다. 종료는 1초 interval 외에 종료 시각의 단발 timeout으로도 잡는다. 숨은 창에서
+  내고 대기 상태를 저장한다. 다시 마운트되면 저장된 상태를 읽은 뒤 되찾고 (먼저 취소하면, 읽기 전에 다시 언마운트될 때 맡은 곳이 없어 알람이 사라진다), 위젯을 지우면 (`onDeleted`) 취소한다. 맡길 때는 렌더된 값이 아니라 `getTimer`의 최신 값을 읽는다 (복원한 값이 렌더되기 전에 언마운트될 수 있다). 되찾은 종료가 이미 지났으면 대기 상태를 저장하는데, `onLoad`가 쓰기보다 먼저라 그사이 새로 시작한 타이머가 마지막에 저장된다. 종료는 1초 interval 외에 종료 시각의 단발 timeout으로도 잡는다. 숨은 창에서
   반복 타이머가 늦춰져도 제때 울리게 하기 위해서다. 지연은 setTimeout 상한 (2^31-1ms)으로 자르고, 일찍 깨면 다시 건다.
-- **미리보기**: 설정 화면의 Timer는 남은 시간만 보여 준다. 소리·알림을 내지 않고, 상태를 저장하지 않고, 종료를 맡기지도 않는다 (같은 위젯 id의 실제 위젯이 맡는다).
+- **미리보기**: 설정 화면의 Timer는 남은 시간만 보여 준다. 소리·알림을 내지 않고, 상태를 저장하지 않고, 종료를 맡기지도 않는다 (같은 위젯 id의 실제 위젯이 맡는다. 그러지 않으면 알람이 두 번 울리고, 멈춘 타이머가 원래 시각에 울린다).
 - **설정 검증**: `mins`는 0 초과 하루 이하, `endSoundVol`은 0~100으로 자른다. 범위 밖의 볼륨은 Audio에서 예외를 던져 위젯과 설정 화면을 내린다.
 
 #### Pomodoro (`pomodoro`)

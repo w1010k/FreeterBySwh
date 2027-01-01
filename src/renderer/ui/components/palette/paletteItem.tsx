@@ -25,6 +25,7 @@ function dropMouseFocus(el: HTMLElement) {
   }
 }
 
+/** The help is an `aria-description`, so that an item has one Tab stop. */
 const PaletteItemComponent = (props: PaletteItemProps) => {
   const { id, icon, name, moreInfo, onDragStart, onDragEnd, onClick, onContextMenu } = props;
 

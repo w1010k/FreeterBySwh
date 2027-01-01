@@ -104,8 +104,14 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
   } | null>(null);
 
 
+  /**
+   * The store's list, not this render's: a sibling may change it before this widget renders again, and an edit made
+   * from an old list would undo that. Call it only from handlers mounted while `toDoList` exists, or from effects that
+   * stop when it is undefined.
+   */
   const getToDoList = useCallback(() => getTodoListState(scope) as ToDoListState, [scope]);
 
+  /** A shorter debounce than for text: a check or a move is done at once, so spreading it matters more than joining keys. */
   const saveData = getOrCreateTodoListSaver(scope);
 
   useEffect(() => {
@@ -158,6 +164,7 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     };
   }, [saveData])
 
+  /** The menus read the list when they are used, so they are registered once, not at each change of the list. */
   const hasToDoList = toDoList !== undefined;
   useEffect(() => {
     if (hasToDoList) {
@@ -165,6 +172,10 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     }
   }, [getToDoList, hasToDoList, setToDoListAndSave, updateActionBar]);
 
+  /**
+   * Delete Completed Items saves after a dialog: if the widget went away meanwhile, it would write to a stale storage.
+   * Only a real unmount counts, not an effect that runs again for a setting.
+   */
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -208,6 +219,10 @@ function ToDoInner({widgetApi, settings, env}: WidgetReactComponentProps<Setting
     }
   }, [getToDoList, setToDoListAndSave])
 
+  /**
+   * The Enter that ends a Korean composition is ignored: after it, the last syllable would land in the emptied input
+   * and become an item of its own.
+   */
   const addItemInputKeyDownHandler = useCallback((e: React.KeyboardEvent<HTMLInputElement>, isTop: boolean) => {
     if (e.nativeEvent.isComposing) {
       return;

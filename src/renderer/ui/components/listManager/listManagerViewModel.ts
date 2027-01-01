@@ -29,6 +29,7 @@ export function createListManagerViewModelHook<T extends ListItem>({ useAppState
     const [drag, setDrag] = useState<{ id: EntityId; overId: EntityId | null } | null>(null);
     const [addedTrigger, setAddedTrigger] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
+    /** A second OK while saving is ignored: it would return at once and turn the editing back on. */
     const isSavingRef = useRef(false);
 
     const itemList = useMemo(() => mapIdListToEntityList(items || {}, ids || []), [ids, items]);

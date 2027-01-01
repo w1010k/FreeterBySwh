@@ -221,6 +221,7 @@ function createStore() {
     resolve(true);
   });
 
+  /** Sends the writes and does not wait for them. Before the unload, and before a backup. */
   const flushAppData = () => {
     appStore.flush();
     widgetStorageFlushers.forEach(flush => flush());
@@ -362,6 +363,7 @@ async function createUseCases(store: ReturnType<typeof createStore>) {
   const ptyProvider = createPtyProvider();
 
   const telemetryStorage = withJson(createDataStorage({ kind: 'telemetry' }));
+  /** Made before the widget API, which logs activity through it, and shared with startTelemetry. */
   const telemetryCollector = createTelemetryCollector({
     now: () => Date.now(),
     getConfig: () => deps.appStore.get().ui.appConfig.telemetry,

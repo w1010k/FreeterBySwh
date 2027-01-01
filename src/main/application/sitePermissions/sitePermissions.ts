@@ -54,7 +54,9 @@ interface PageState {
   onAnswer: (questionId: number, answer: SitePermissionAnswer) => void;
 }
 
+/** Per site: counted for the whole page, an iframe could take all places and the page itself could not ask. */
 const maxPendingPerSite = 20;
+/** After "Not now" the site is refused without a question for this long, so a page cannot keep the bar open. */
 const quietMs = 3000;
 const nothing: WebpagePermissions = { question: null, entries: [] };
 
@@ -62,7 +64,8 @@ const isSameSite = (a: PermissionSite, b: PermissionSite) => a.origin === b.orig
 
 /**
  * Holds the permission requests of web pages until the user answers. One question per page is open at a time; the answer
- * is remembered for the site, and settles every request it covers, in any tab.
+ * is remembered for the site, and settles every request it covers, in any tab. Kinds that are decided are left out of
+ * the question, and one blocked kind refuses the whole request.
  */
 export function createSitePermissions({ decisions, publish, askInPopup, now }: Deps) {
   const pages = new Map<number, PageState>();

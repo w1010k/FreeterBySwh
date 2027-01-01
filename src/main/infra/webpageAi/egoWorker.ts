@@ -48,6 +48,7 @@ const ego: BrowserPart = {
 Object.assign(globalThis, { ego });
 const sdk = import(/* webpackMode: "eager" */ '@ego-browser');
 
+/** By number: a script never touches the objects themselves. Emptied for each script. */
 const handles = new Map<number, EgoTaskSpace | EgoPage>();
 const isTask = (value: object): value is EgoTaskSpace => 'newPage' in value && 'finish' in value;
 const isPage = (value: object): value is EgoPage => 'snapshot' in value && 'click' in value;
@@ -92,6 +93,7 @@ const imageOf = async (path: string): Promise<string> => {
   return image.toString('base64');
 };
 
+/** A GET can do something by itself as well, so its address is checked too. */
 async function readOnlyFetch(page: Record<string, AnyFunction>, [address, options]: unknown[]): Promise<unknown> {
   const { method = 'GET' } = (options ?? {}) as { method?: unknown };
   if (!/^(GET|HEAD)$/i.test(String(method))) {
@@ -172,6 +174,7 @@ async function runCall({ handle, method, args }: ScriptCall): Promise<{ value: u
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Collects the status lines that the SDK adds after a script. */
 async function endRound(id: number, failed: boolean): Promise<void> {
   const { finalizeRoundStatus, flushSink } = await sdk;
   let text = '';

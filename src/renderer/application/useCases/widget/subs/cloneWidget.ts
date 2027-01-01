@@ -9,10 +9,17 @@ import { EntityId } from '@/base/entity';
 import { Widget } from '@/base/widget';
 import { ObjectManager } from '@common/base/objectManager';
 
-/** A copy failed or was cancelled. The user already knows, so `stopOnWidgetCloneError` ends the use case quietly. */
+/**
+ * A copy failed or was cancelled. The user already knows, so `stopOnWidgetCloneError` ends the use case quietly. Thrown
+ * only before the state changes.
+ */
 export class WidgetCloneError extends Error {}
 
-/** Clears the data of copies that no widget will use. Never rejects: what cannot be cleared stays on the disk. */
+/**
+ * Clears the data of copies that no widget will use. Never rejects: what cannot be cleared stays on the disk. Nothing
+ * cleans up widget data folders later: left alone, they would stay on the disk and in the backups. The empty folder
+ * stays.
+ */
 export async function clearWidgetCopies(widgetDataStorageManager: ObjectManager<DataStorageRenderer>, widgetIds: EntityId[]): Promise<void> {
   await Promise.allSettled(widgetIds.map(async id => (await widgetDataStorageManager.getObject(id)).clear()));
 }
@@ -22,6 +29,7 @@ type Deps = {
   idGenerator: IdGenerator;
   onCopyError?: (error: unknown) => void;
 }
+/** Without `exposedApi`: it holds live functions of the mounted original, and the copy gets its own when it mounts. */
 export function createCloneWidgetSubCase({
   widgetDataStorageManager,
   idGenerator,

@@ -16,6 +16,7 @@ const isDev = !isProd;
 
 module.exports = {
   mode: isProd ? 'production' : 'development',
+  /** A separate .map file: the page's CSP has no 'unsafe-eval', so an eval devtool does not run. */
   devtool: isProd ? undefined : 'source-map',
   entry: {
     analytics: path.join(__dirname, 'src', 'renderer', 'analyticsPage', 'index.tsx'),

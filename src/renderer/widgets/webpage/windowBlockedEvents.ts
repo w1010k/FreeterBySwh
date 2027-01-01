@@ -6,7 +6,7 @@
 import { IpcWebpageWindowBlockedReason, maxPopupsPerGuest } from '@common/ipc/channels';
 import { isAllowedExternalUrl, isOpenableAppLink } from '@common/helpers/isAllowedExternalUrl';
 
-/** Re-emitted by init.ts from main's `webpage-window-blocked`; the widget whose webview it names shows a notice. */
+/** Re-emitted by `widgetEventRelay` from main's `webpage-window-blocked`; the widget whose webview it names shows a notice. */
 export const WEBPAGE_WINDOW_BLOCKED_EVENT = 'freeter:webpage-window-blocked';
 
 export interface WebpageWindowBlockedEventDetail {
@@ -24,7 +24,8 @@ export interface BlockedWindowNotice {
 /**
  * The notice for a blocked request. This is the only check of what the button opens: the widget opens it with the
  * shell API, which takes any scheme (Link Opener's app links), so only web addresses and meeting or chat app links
- * get a button.
+ * get a button. An empty window gets none: it needs the page that opens it. The scheme is shown as it is, so the user
+ * sees what kind of app would open.
  */
 export function describeBlockedWindow({ url, reason }: Pick<WebpageWindowBlockedEventDetail, 'url' | 'reason'>): BlockedWindowNotice {
   let parsed: URL | null = null;

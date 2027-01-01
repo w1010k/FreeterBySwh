@@ -27,6 +27,10 @@ const zoomWheelInjectionJs = `
 
 export const NOTIFICATION_CLICK_MARKER =
   `__FREETER_WEBPAGE_NOTIFICATION_CLICK_${Array.from(crypto.getRandomValues(new Uint32Array(2)), n => n.toString(36)).join('')}__`;
+/**
+ * A named subclass, so `instanceof`, `permission`, `requestPermission` and `Notification.name` stay the same. The click
+ * handlers of the page run too.
+ */
 const notificationClickInjectionJs = `
 (function() {
   if (window.__freeterWebpageNotificationHooked || typeof window.Notification !== 'function') { return; }

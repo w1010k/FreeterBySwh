@@ -4,6 +4,11 @@
  */
 
 
+/**
+ * Every image path is in this file, and components import from here only: TypeScript does not check the import path of
+ * a file that is not TS (https://github.com/microsoft/TypeScript/issues/40450). Once it does, import the images where
+ * they are used.
+ */
 import add14Svg from './add-14.svg';
 import arrDown14Svg from './arr-down-14.svg';
 import arrUp14Svg from './arr-up-14.svg';

@@ -29,10 +29,15 @@ interface ListManagerProps<T extends ListItem> {
   renderSettings: (props: ItemSettingsProps<T['settings']>) => ReactNode;
 }
 
+/**
+ * The search input stays while it holds a query, also over an empty list, so that the filter can be cleared. Only tabs
+ * go in the tablist. A drag with a filter on orders by the items that are shown.
+ */
 function ItemList({ list, itemLabel, title }: { list: ListManagerViewModel<ListItem>['list']; itemLabel: string; title: string }) {
   const { itemList, currentId } = list;
   const [search, setSearch] = useState('');
   const query = search.trim().toLowerCase();
+  /** The item being edited stays when it does not match: a just added or copied one would be edited unseen. */
   const visibleList = query === ''
     ? itemList
     : itemList.filter(item => item.id === currentId || item.settings.name.toLowerCase().includes(query));

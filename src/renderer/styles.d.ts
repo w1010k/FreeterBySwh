@@ -9,6 +9,7 @@ declare module '*.css' {
 }
 
 
+/** A package subpath, which the '*.css' declaration does not cover. */
 declare module '@xterm/xterm/css/xterm.css';
 
 declare module '*.scss' {

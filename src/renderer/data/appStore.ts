@@ -7,6 +7,7 @@ import { AppState, PersistentAppState, initAppStateWidgets, mergeAppStateWithPer
 import { StateStorage } from '@common/data/stateStorage';
 import { createStore } from '@common/data/store';
 
+/** The state is prepared with initAppStateWidgets because the initial one has empty settings for its widgets. */
 export function createAppStore(
   deps: {
     stateStorage: StateStorage<AppState, PersistentAppState>;

@@ -10,6 +10,10 @@ import { DataStorage as DataStorageCommon, DataStorageJson } from '@common/appli
  * overwrites it. So `getJson` first copies it to the key `<key>-corrupt`, for repair by hand.
  */
 export function withJson<T extends DataStorageCommon>(dataStorage: T): T & DataStorageJson {
+  /**
+   * No time in the key: a copy would be added each time the widget mounts until the next save. Not awaited: on a full
+   * disk a write of the retry wrapper never ends, and the widget would hang in its read.
+   */
   const backUpDamagedText = async (key: string, text: string) => {
     if (text.trim() !== '') {
       await dataStorage.setText(`${key}-corrupt`, text);

@@ -11,6 +11,10 @@ import { useWindowSize } from '@/ui/hooks/useWindowSize';
 import { CSSProperties, DragEvent, MouseEvent, useCallback, useLayoutEffect, useMemo } from 'react';
 import { shelfWidgetDefaultH, shelfWidgetDefaultW } from '@/application/useCases/shelf/setShelfItemSize';
 
+/**
+ * The popup box starts this far above the lower edge of the tab: it covers the tab's border, and the pointer goes from
+ * the tab to the box without leaving the item.
+ */
 const shelfPopupOverlapPx = 4;
 
 /**

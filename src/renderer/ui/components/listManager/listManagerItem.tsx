@@ -18,14 +18,20 @@ interface ListManagerItemProps {
   /** What an item is called in the buttons, e.g. 'Project'. */
   itemLabel: string;
   list: ListManagerViewModel<ListItem>['list'];
+  /** Off while searching: a move could step over a hidden item and change nothing that is seen. */
   canMoveUp: boolean;
   canMoveDown: boolean;
 }
 
+/** The tab holds the name only, with the buttons next to it: ARIA takes the content of a tab as presentational. */
 export function ListManagerItem({ item: { id, settings: { name } }, itemLabel, list, canMoveUp, canMoveDown }: ListManagerItemProps) {
   const isCurrent = list.currentId === id;
   const hasDeletionMark = list.deleteIds[id];
 
+  /**
+   * The keyboard focus stays on the pressed button, the same DOM node after the move. Where the end of the list
+   * disables it, the focus goes to the tab of the item.
+   */
   const moveKeepingFocus = (offset: -1 | 1) => {
     const pressed = document.activeElement;
     list.onMove(id, offset);

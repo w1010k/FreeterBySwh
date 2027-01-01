@@ -26,6 +26,10 @@ export function createBackUpAppDataUseCase({ appDataBackup, dialogProvider, shel
       return;
     }
     const rel = relative(appDataDir, filePaths[0]);
+    /**
+     * Inside the data folder a backup would copy into itself, or lie among the real data. Only a first part of exactly
+     * `..` is outside: a folder named `..backup` is inside.
+     */
     const isOutside = rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel);
     if (!isOutside) {
       await dialogProvider.showMessageBox(win, { type: 'warning', message: 'Choose a folder outside the AceDeck data folder.' });

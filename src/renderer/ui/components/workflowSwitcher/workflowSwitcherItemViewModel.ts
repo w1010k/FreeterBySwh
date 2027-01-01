@@ -13,6 +13,10 @@ export type ItemActionBarItemsFactory = (id: EntityId) => ActionBarItems;
 export interface WorkflowSwitcherItemProps {
   id: string;
   name: string;
+  /**
+   * Drawn in the empty place on the right (the action bar's in Edit Mode), so that it does not change the width of the
+   * tab as it comes and goes.
+   */
   unread?: UnreadBadge;
   isEditMode: boolean;
   isCurrent: boolean;

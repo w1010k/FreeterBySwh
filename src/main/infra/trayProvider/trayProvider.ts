@@ -27,11 +27,13 @@ export function createTrayProvider(trayIcon: string): TrayProvider {
   tray.setToolTip(toolTip);
 
   let shownUnread: Parameters<TrayProvider['setUnread']>[0] = null;
+  /** Without unread it gives the original file again, so the icon is the same to the pixel as at the start. */
   const showUnread = () => {
     tray.setImage(shownUnread ? createUnreadIcon(trayIcon, shownUnread.urgent) : trayIcon);
     tray.setToolTip(shownUnread ? `${toolTip} - ${shownUnread.label}` : toolTip);
   };
   if (process.platform === 'win32') {
+    /** The icon size follows the display scale, which changes with the displays. */
     const redraw = () => {
       if (shownUnread) {
         showUnread();

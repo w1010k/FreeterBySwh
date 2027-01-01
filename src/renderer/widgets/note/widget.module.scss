@@ -13,6 +13,7 @@
   bottom: 18px;
 }
 
+/** Digits of one width, so that the counts do not jump while typing. The text leaves 18px below for this bar. */
 .note-count {
   position: absolute;
   left: 0;

@@ -6,6 +6,11 @@
 import { spawn } from 'node:child_process';
 import { ChildProcessProvider } from '@/application/interfaces/childProcessProvider';
 
+/**
+ * A missing program or folder comes as an `error` event, which without a listener is an uncaught exception and a crash
+ * dialog. Node throws EINVAL at once for a .cmd or .bat file started without a shell (after the fix of CVE-2024-27980):
+ * uncaught, it would reject the IPC handler.
+ */
 export function createChildProcessProvider(): ChildProcessProvider {
   return {
     spawnDetached: (cmd, args, opts = {}) => {

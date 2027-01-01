@@ -184,6 +184,10 @@ export const createSettingsState: CreateSettingsState<Settings> = (settings) => 
 function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponentProps<Settings>) {
   const {updateSettings} = settingsApi;
 
+  /**
+   * To Webpages, each entry's placeholder (the user's, or else the engine's) moves to `descr`, so that the query boxes
+   * still say what they are for.
+   */
   function updMode(newModeId: string) {
     const val = Number.parseInt(newModeId);
     const mode = isSettingsMode(val) ? val : SettingsMode.Browser;
@@ -206,6 +210,7 @@ function SettingsEditorComp({settings, settingsApi}: SettingsEditorReactComponen
     });
   }
 
+  /** To Custom, `descr` and `url` are filled from the engine left behind; the user's placeholder goes first. */
   function updEntryEngine(id: string, newEngineId: string) {
     const entry = settings.entries.find(e => e.id === id);
     if (!entry) {

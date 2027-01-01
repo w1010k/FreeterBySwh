@@ -22,6 +22,10 @@ export function createAppMenuProvider(): AppMenuProvider {
         })
         : null
     ),
+    /**
+     * Off where the app draws its own title bar: with auto-hide on, Alt would bring the OS menu bar back. The app hides
+     * its own menu bar itself.
+     */
     setAutoHide: (autoHide, windowTarget) => {
       const isVisible = !autoHide;
       const _win = windowTarget as unknown as Electron.BrowserWindow;

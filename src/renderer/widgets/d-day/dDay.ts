@@ -11,7 +11,10 @@ export interface DDayResult {
   isToday: boolean;
 }
 
-/** Parse a `YYYY-MM-DD` string to a local-midnight Date, or null if invalid. */
+/**
+ * Parse a `YYYY-MM-DD` string to a local-midnight Date, or null if invalid. An overflowing date (2026-02-31) is
+ * invalid, not March 3.
+ */
 export function parseLocalDate(dateStr: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr);
   if (!m) {

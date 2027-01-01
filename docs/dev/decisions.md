@@ -4,7 +4,7 @@
 
 - 출처 표시: `[upstream]` upstream v2.8.0-beta에 있던 것, `[fork #N]` `docs/CHANGES.md` 섹션 N, `[fork]` 대응 섹션이 없는 포크 결정.
 - 이유가 코드 주석, 커밋 메시지, CHANGES 어디에도 없으면 "(기록 없음)"으로 적는다. "버린 대안"은 기록이 있을 때만 적는다.
-- 상태: `유효`, `대체됨: Dn`, `일부 대체: Dn`.
+- 상태: `유효`, `대체됨: Dn`, `일부 대체: Dn`, `폐기`.
 
 ### upstream 구조
 
@@ -12,7 +12,7 @@
 
 - 상태: 유효
 - 출처: `[upstream]`
-- 예외: 전달만 하는 use case는 만들지 않는다 (D94)
+- 예외: 전달만 하는 use case와 포트는 만들지 않는다 (D94, D102). 관리자 화면의 초안 파일은 use case 여러 개를 객체 하나로 돌려준다 (D96)
 - 결정: 코드를 `src/main`, `src/renderer`, `src/common` 세 surface로 나누고, 각 surface를 `base`/`application`/`infra`/`data`(+
   renderer `ui`)로 나눈다. use case는 `create<Name>UseCase(deps)` 팩토리이고 조립은 `src/main/index.ts`, `src/renderer/init.ts`에서 한다.
 - 이유: (기록 없음)
@@ -22,7 +22,7 @@
 
 - 상태: 유효
 - 출처: `[upstream]`
-- 결정: UI 컴포넌트를 `createXComponent({deps})` 팩토리로 만들고 view-model hook을 주입한다.
+- 결정: UI 컴포넌트를 `create<Name>Component({deps})` 팩토리로 만들고 view-model hook을 주입한다.
 - 이유: (upstream 기록 없음) `CLAUDE.md`는 "DI-friendly and testable"이라고 적지만, 이 문장은 포크가 쓴 해석이다.
 - 근거: `CLAUDE.md`, `src/renderer/ui/components/widget/widgetViewModel.ts`
 
@@ -169,7 +169,7 @@
 
 - 상태: 유효
 - 출처: `[fork #89]`
-- 결정: CD에서 macOS job을 빼고, `electron-builder.config.js`의 `mac`, `dmg` 설정과 `resources/darwin/`을 지운다. 소스의 macOS 분기
+- 결정: CD에서 macOS job을 빼고, `electron-builder.config.js`의 `mac`, `dmg` 설정과 `resources/darwin/`을 지운다 (제거됨). 소스의 macOS 분기
   (`process.platform === 'darwin'` 등)는 그대로 둔다.
 - 이유: 포크 사용자는 Windows만 쓴다. CD 작업은 직렬이라 macOS job 시간만큼 릴리스가 늦어졌다. 소스 분기는 짧은 조건문이라 지워도 얻는 것이 적고, upstream 병합 때
   충돌만 늘린다.
@@ -366,7 +366,8 @@
 - 출처: `[fork #127]`
 - 결정: 페이지 제목에서 읽은 안 읽음을 세션 파티션, origin, Gmail 계정이 같은 것끼리 한 번만 센다 (큰 수). 멘션이나 DM이 있으면 숫자를 그대로 두고 배지를 빨간색으로 한다. 페이지마다 줄어든 값은 2초 뒤에 알린다. 탭 메뉴에서 끌 수 있고 기본은 켜짐이다. 끄면 그 위젯에서 같은 사이트와 로그인인 탭이 함께 꺼진다. 트레이 아이콘에는 점만 그리고 숫자는 툴팁에 둔다.
 - 이유: 사용자는 Notion 탭 4개를 한 로그인으로 쓴다. 그대로 더하면 네 배가 된다. 숫자만 보이면 멘션을 놓치고, `!`만 보이면 양을 모른다. 거의 늘 `(9+)`인 사이트가 있어 (30일 기록) 끌 수 있어야 한다.
-- 버린 대안: 탭의 수를 그대로 더하기, 사이트별 연동 (로그인과 API가 필요하다), 끄는 설정 화면 (사용자는 그 자리에서 끝내는 것을 좋아한다), main에서 숫자 그리기 (canvas가 없다), 트레이 아이콘에 숫자 그리기 (16~24px에서 두 자리부터 읽기 어렵다).
+- 버린 대안: 탭의 수를 그대로 더하기, 사이트별 연동 (로그인과 API가 필요하다), 끄는 설정 화면 (사용자는 그 자리에서 끝내는 것을 좋아한다), main에서 숫자 그리기 (canvas가 없다), 트레이 아이콘에 숫자 그리기 (16~24px에서 두 자리부터 읽기 어렵다. 읽힐 만큼 키우면 앱 아이콘이 가려진다).
+- 범위: 트레이의 안 읽음 표시는 Windows에만 둔다. macOS는 창을 닫아도 Dock 아이콘에 숫자가 남고 메뉴 막대 아이콘은 단색이 관례다. Linux는 데스크톱마다 트레이의 크기와 툴팁 지원이 달라서, 확인하지 않고 바꾸지 않는다.
 - 한계: 한 origin에 받은함이 여럿인 앱 (같은 주소의 다른 워크스페이스 등)은 큰 수 하나만 센다. 다른 위젯에 있는 같은 사이트는 그 위젯에서 따로 끈다. 떠 있는 위젯만 센다. Memory Saver가 내린 워크플로우와 이번 실행에서 열지 않은 프로젝트는 빠진다.
 - 근거: CHANGES #127, `src/renderer/base/unread.ts`, `src/renderer/widgets/webpage/unread.ts`
 
@@ -380,7 +381,7 @@
   화면 캡처 (`display-capture`)는 `getDisplayMedia`로는 안 됐지만, `chromeMediaSource` 제약을 쓰는 `getUserMedia` 요청은 승인하고 있었다.
 - 숨은 탭: 답을 기다리는 탭에 `?` 배지를 붙인다. 페이지가 계속 기다리는데 탭을 열기 전에는 알 수 없기 때문이다. 안 읽음 (D98)과 뜻이 달라 합계에 넣지 않고, 빨간색도 쓰지 않는다.
 - 버린 대안: OS 대화상자로 모두 묻기 (작업을 막는다. 위젯을 덮는 앱 안 팝업에서만 쓴다), 알림도 묻기 (탭이 많은 위젯이 한꺼번에 묻는다), 권한 설정 화면 (결정은 오른쪽 클릭 메뉴에서 바꾼다), 임시 세션의 결정 저장 (흔적을 남긴다), 로컬 네트워크 접근도 묻기 (사내 도구와 데스크톱 앱 연동이 묻기로 바뀐다. 필요해지면 옮긴다).
-- 한계: 결정을 차단으로 바꿔도 이미 켜진 카메라는 페이지를 새로고침해야 꺼진다. 제거된 iframe의 질문은 다음 요청, 이동, 답이 올 때까지 남는다.
+- 한계: 결정을 차단으로 바꿔도 이미 켜진 카메라는 페이지를 새로고침해야 꺼진다. 제거된 iframe의 질문은 다음 요청, 이동, 답이 올 때까지 남는다 (알리는 이벤트가 없다). 그때 답해도 저장하지 않는다.
 - 근거: CHANGES #128, `src/main/application/sitePermissions/sitePermissions.ts`, `src/main/infra/permissions/permissionPolicy.ts`
 
 #### D100. Webpage의 AI는 ego lite의 방식을 옮기고, 사용자의 Claude Code를 쓴다
@@ -476,6 +477,27 @@
 - 버린 대안: 쓰이지 않는 조각만 삭제 (저장소마다 네 벌인 구조가 남는다). 앱 저장소에도 삭제와 비우기를 허용 (부르는 곳이 없고 한 번의 오류로 모든 상태를 잃는다).
 - 근거: `src/main/controllers/dataStorage.ts`, `src/renderer/infra/dataStorage/dataStorage.ts`
 
+#### D102. use case와 포트는 필요할 때만 만든다
+
+- 상태: 유효 (D1의 예외)
+- 출처: `[fork]`
+- 결정: use case와 포트는 판단이나 조합이 있거나, 실제 것으로는 시험할 수 없을 때 (OS, 네트워크, 시간) 만든다. 전달만 하는 것은 만들지 않는다. main에서 `electron`은 `src/main/infra`와
+  `src/main/index.ts`만 부른다 (ESLint가 본다).
+- 이유: 코드를 읽고 고치는 쪽이 AI 세션이다. 전달만 하는 층은 읽을 파일만 늘린다. electron을 한쪽에 모으면 나머지는 Electron 없이 단위 시험이 돈다.
+- 버린 대안: 층을 걷어내는 재작성 (직접 호출과 4단계 호출의 시간이 같았고, 전달만 하는 use case는 222줄뿐이다. 그 코드를 고칠 때 함께 정리한다). 층의 방향 검사 (어긴 파일이 셋 있지만 그
+  때문에 잃은 것을 찾지 못했다).
+- 근거: `src/main/eslint.config.mjs`
+
+#### D103. 사실은 고칠 때 여는 곳 한곳에만 적는다
+
+- 상태: 유효
+- 출처: `[fork]`
+- 결정: 선언 하나의 제약은 그 docstring에, 여러 파일에 걸친 흐름과 외부 사실과 함정은 `docs/dev/`에, 까닭과 버린 대안은 이 문서에 적는다. 코드가 말하는 것은 적지 않는다. 모든 모듈과 함수를 하나씩 설명하던 문서 (기능
+  지도)는 사실을 옮긴 뒤 지웠다. 문서가 부르는 경로, 이름, 결정 번호는 `yarn check:docs`가 CI에서도 확인한다.
+- 이유: 읽는 쪽은 AI 세션이다. 파일을 열면 그 자리에서 제약이 보여야 한다. 지도는 코드와 떨어져 있어 고칠 때 열지 않았고, 이름의 목록은 검사했지만 설명이 맞는지는 아무도 보지 않아 코드와 어긋난 곳이 있었다.
+- 버린 대안: 지도를 남기고 줄이기 (같은 사실이 두 곳에 남는다), 코드에서 지도를 만들어 내기 (이름의 목록은 검색으로 얻는다).
+- 근거: `CLAUDE.md` "Docs: one place for each fact", `scripts/check-docs.js`
+
 #### D95. 위젯이 저장하는 값의 규칙은 storedValue 하나에
 
 - 상태: 유효
@@ -524,6 +546,7 @@
 - 출처: `[fork #9]`
 - 결정: To-Do는 설정 없이 같은 프로젝트 (셸프는 `app`)의 모든 위젯이 하나의 저장소를 공유한다. 라우팅은 `locateWidgetData`가 정하고, `getWidgetApi`의 `dataStorage`가 호출마다 그 결과를 따른다.
 - 이유: Note의 세밀한 제어와 To-Do의 단순함을 각각 살리도록 독립 설계했다. 공유 인프라는 재사용한다.
+- 한계: 2026-04-18(#9) 전에 위젯마다 저장한 To-Do 목록(`widgets/<위젯 id>/todo`)은 옮기지 않아 화면에 나오지 않는다. 파일은 지우지 않고 남는다. 사용자가 2027-01-01에 고치지 않기로 정했다. 지금 쓰는 데이터에는 해당하는 위젯이 없고, 옮기려면 한 프로젝트의 여러 목록을 합치는 방법을 새로 정해야 하기 때문이다.
 - 근거: CHANGES #9, `src/renderer/base/widgetDataLocation.ts`, `src/renderer/application/useCases/widget/getWidgetApi.ts`
 
 #### D33. IPC broadcast 기반 라이브 동기화
@@ -692,7 +715,7 @@
 - 결정: Timer·Stopwatch·Pomodoro는 실행 상태를 위젯 dataStorage (`state` 키)에 절대 타임스탬프로 저장한다. 앱이 꺼진 사이 만료된 페이즈는 재생하지 않고 대기 상태로
   복원한다.
 - 이유: remount와 재시작에서 타이머가 리셋됐다. 놓친 전환 재생은 한계로 남긴다 (`ponytail:` 주석).
-- 근거: CHANGES #73, `src/renderer/widgets/pomodoro/widget.tsx`
+- 근거: CHANGES #73, `src/renderer/widgets/timer/widget.tsx`
 
 #### D46. Calculator의 reducer 구현
 
@@ -871,7 +894,7 @@
 
 - 상태: 유효
 - 출처: `[fork #120]`
-- 결정: File Explorer의 구현, 등록, AI 동작과 이 위젯만 쓰던 fs API (`readDir`, `search`)를 WidgetApi부터 IPC 채널과 main use case까지 제거한다. `getHomeDir`와
+- 결정: File Explorer의 구현, 등록, AI 동작과 이 위젯만 쓰던 fs API (`readDir`, `search`, 모두 제거됨)를 WidgetApi부터 IPC 채널과 main use case까지 제거한다. `getHomeDir`와
   `getImageDataUrl`은 다른 기능이 쓰므로 유지한다. 기존 배치와 설정은 D63과 같이 보존하고 `Unknown widget type`으로 표시한다.
 - 이유: 사용자 요청으로 기능을 제거한다 (2026-12-18). 쓰는 곳이 없는 IPC 채널을 남기지 않는다. 채널은 앱 내부 전용이라 두 단계 제거가 필요 없다.
 - 근거: CHANGES #120, `src/renderer/widgets/index.ts`, `src/main/controllers/fs.ts`
@@ -883,7 +906,7 @@
 - 결정: 외부 에이전트용 통로 (제어 서버, `acedeck`·`freeter` CLI, MCP 서버, AI 작업, 확인 상자, "AI Actions: Always Allow" 설정)를 모두 제거한다. D70~D73, D77은 폐기한다. Terminal 위젯, Web Query의 AI 검색 엔진, 사용 기록 내보내기의 프롬프트 예시는 이 통로를 쓰지 않으므로 유지한다.
 - 이유: 사용자가 실제로 쓰지 않는다 (2026-12-23). 모든 버튼 위젯과 Note, To-Do List가 이 통로만을 위한 함수를 노출하고 있어 유지 비용이 있었다. 통로가 없으면 밖에서 앱을 조작할 길도 없다.
 - 버린 대안: 설정으로 끄기 (코드와 검사 대상이 그대로 남음).
-- 받아들인 것: 저장된 앱 설정의 `aiAlwaysAllow` 값과 데이터 폴더의 `ai` 폴더는 지우지 않는다. 읽는 코드가 없어 영향이 없다. CLI나 MCP를 등록해 둔 에이전트 설정은 사용자가 지운다.
+- 받아들인 것: 저장된 앱 설정의 aiAlwaysAllow 값과 데이터 폴더의 `ai` 폴더는 지우지 않는다. 읽는 코드가 없어 영향이 없다. CLI나 MCP를 등록해 둔 에이전트 설정은 사용자가 지운다.
 - 근거: CHANGES #122
 
 #### D69. 저장 실패 전파와 제한 재시도
@@ -978,7 +1001,7 @@
 
 - 상태: 유효
 - 출처: `[fork #106]`
-- 결정: 설치본 main이 GitHub `releases/latest`를 시작 10초 뒤와 하루마다 확인하고, 새 버전이면 OS 알림을 버전마다 한 번 띄운다. 알림을 누르면 릴리스 페이지가 열린다. 설치는 사용자가 한다.
+- 결정: 설치본 main이 GitHub `releases/latest`를 시작 10초 뒤와 하루마다 확인하고 (앱은 며칠씩 켜져 있을 때가 많다), 새 버전이면 OS 알림을 버전마다 한 번 띄운다 (건너뛴 사용자에게 매일 다시 묻지 않는다). 알림을 누르면 릴리스 페이지가 열린다. 설치는 사용자가 한다.
 - 이유: 팀원이 새 기능과 수정 (예: swh.29의 AI 제어 수정)을 알 방법이 없었다. 알림 하나는 의존성 없이 작게 만들 수 있다.
 - 버린 대안: `electron-updater` 자동 업데이트 (릴리스가 MSI·zip이고 `latest.yml`과 NSIS 설치 파일이 필요하다. 배포 형식을 바꾸는 일이라 범위 밖), 앱 안 배너 (renderer 배선이 필요하고, 알림으로 충분하다고 판단), 확인 끄기 설정 (요청이 없었다).
 - 한계: 알림을 놓치면 다음 새 버전까지 다시 알리지 않는다. GitHub 미인증 요청은 IP당 시간당 60회 제한이 있다 (하루 한 번이라 문제없음).
@@ -988,7 +1011,7 @@
 
 - 상태: 유효
 - 출처: `[fork #104]`
-- 결정: Webpage 번역은 페이지에 넣은 스크립트가 글자 노드를 모으고 (`nodeValue`만 바꾼다), 번역 요청은 main이 Google 무료 엔드포인트 (`translate_a/t?client=gtx`)로 보낸다. 대상 언어는 한국어 고정이다. 켠 사이트와 다른 origin의 페이지가 열리면 번역을 끈다.
+- 결정: Webpage 번역은 페이지에 넣은 스크립트가 글자 노드를 모으고 (`nodeValue`만 바꾼다), 번역 요청은 main이 Google 무료 엔드포인트 (`translate_a/t?client=gtx`)로 보낸다. 대상 언어는 한국어 고정이다. 켠 사이트와 다른 origin의 페이지가 열리면 번역을 끈다 (나중에 연 사내 페이지나 로그인한 페이지의 글자가 묻지 않고 나가지 않게).
 - 이유: 대표 요구는 "크롬처럼 보이는 글자가 그 자리에서 바뀌고, 생성형 AI 없이, 빠르게"였다 (2026-11-12). 크롬 번역 기능은 Chromium이 아닌 크롬 제품 코드라 Electron에 없다. main에서 요청하면 페이지의 CSP와 CORS가 상관없다. 측정한 응답은 150문장에 약 200ms였다.
 - 버린 대안: Google 번역 웹사이트 위젯 (`element.js`) 주입 (사용자에게 처음 제안한 방식. CSP가 외부 스크립트를 막는 사이트에서 실패하고, 작업 환경에서 실제 webview로 검증할 수 없었다), isolated world 실행 (`executeJavaScriptInIsolatedWorld`. 스크립트가 만든 `<script>` 태그는 페이지 쪽에서 실행되어 여전히 막힐 것으로 추정), 유료 Cloud Translation API (키와 비용), LLM 번역 (사용자가 원하지 않음, 느림), 번역 주소로 다시 열기 (로그인 페이지 불가).
 - 한계: 비공식 엔드포인트라 Google이 바꾸거나 막으면 번역이 실패한다 (페이지는 원문으로 돌아간다). 번역할 글자가 Google로 간다. iframe, shadow DOM, `title`·`placeholder`·`alt` 속성은 번역하지 않는다. 한 run은 20묶음 (글자 노드 약 10000개)까지다. 바꾼 노드는 페이지가 떼어도 restore용으로 붙잡는다. 글자 변화 신호마다 문서 전체를 다시 훑는다 (계속 바뀌는 큰 페이지에서 느려지면 mutation record의 하위 트리만 훑는다).

@@ -26,6 +26,10 @@ export function withWriteRetry<T extends DataStorage>(
   onError: WriteFailureHandler = (error, key) => console.error(`Could not save "${key}"; retaining pending data.`, error)
 ) {
   const pending = new Map<string, PendingWrite>();
+  /**
+   * Calls the storage at once: the flush of an unmounting widget must reach IPC before the read of the one that mounts
+   * next, and a delay of one microtask turns that order around.
+   */
   const attempt = (key: string, entry: PendingWrite): Promise<boolean> => {
     if (entry.inFlight || pending.get(key) !== entry) {
       return entry.attempt ?? Promise.resolve(false);
@@ -85,6 +89,10 @@ export function withWriteRetry<T extends DataStorage>(
   };
   return {
     ...storage,
+    /**
+     * Gives the text that still waits to be written, also one that came during the read: a widget that mounts again at
+     * once must not miss what the last one wrote after its first read.
+     */
     getText: async (key: string) => {
       const text = pending.get(key)?.text ?? await storage.getText(key);
       return pending.get(key)?.text ?? text;
@@ -120,6 +128,11 @@ export function withWriteRetry<T extends DataStorage>(
         attempt(key, entry);
       }
     },
+    /**
+     * For a copy, which must not take old data from the disk without a word: waits for one try of each key and gives
+     * false when one failed or was replaced. Another key can start to wait meanwhile, so `pending` is checked at the
+     * end too. The normal retries go on.
+     */
     flushWritesOnce: async (): Promise<boolean> => {
       const results = await Promise.all([...pending].map(async ([key, entry]) => {
         entry.failures = 0;

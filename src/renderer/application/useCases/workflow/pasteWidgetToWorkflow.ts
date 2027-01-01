@@ -15,6 +15,7 @@ type Deps = {
   appStore: AppStore;
   cloneWidgetToWidgetLayoutSubCase: CloneWidgetToWidgetLayoutSubCase;
 }
+/** The state is read again after the copy: the workflow may have been deleted meanwhile, and then nothing is pasted. */
 export function createPasteWidgetToWorkflowUseCase({
   appStore,
   cloneWidgetToWidgetLayoutSubCase,

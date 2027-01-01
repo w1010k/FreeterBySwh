@@ -7,6 +7,10 @@
   flex: 1;
 }
 
+/**
+ * No Delete button here: a gap as wide as one (14px + 2 × 6px) lines the arrows up with the rows of the user. On the
+ * row, because the action bar sets its own margin and padding.
+ */
 .builtin-row {
   padding-inline-end: 26px;
 }
@@ -15,6 +19,7 @@
   color: var(--freeter-textSecondary);
 }
 
+/** Two classes outweigh the settings panel (select: display: block, width: 100%). */
 .preset-row .preset-select {
   display: inline-block;
   width: auto;

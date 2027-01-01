@@ -21,12 +21,14 @@ import { webContents } from 'electron';
 import { randomBytes } from 'node:crypto';
 
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+/** What is held within this time is asked about with one card. */
 const batchMs = 120;
 /** A page that hangs answers nothing. */
 const answerTimeoutMs = 2000;
 const leaveCheckMs = 50;
 const settleMaxMs = 1500;
 const maxShownData = 2000;
+/** Then it is left to the user: a list that never stands still would ask without end. */
 const maxAsksForOneAction = 3;
 /** When to look whether Enter added a line. */
 const lineLooksMs = [0, 30, 60, 90];
@@ -222,7 +224,9 @@ function originOf(url: string): string {
 }
 
 const noSurroundings: Surroundings = { text: '', isItem: false, file: '' };
-/** Times that a page counts on by itself. */
+/**
+ * Times that a page counts on by itself. Not a length, such as "30 minutes".
+ */
 const passingTime = /방금( 전)?|\d+ ?(초|분|시간) ?전(?![가-힣])|남은 시간[\s:]*(\d+ ?(시간|분|초) ?)+|(\d+ ?(시간|분|초) ?)+남음|just now|\d+ ?(s|m|h|secs?|mins?|hrs?|seconds?|minutes?|hours?) ago\b/gi;
 const printOfText = (text: string) => text.replace(passingTime, '');
 const itemPrintOf = ({ text, isItem }: Surroundings) => (isItem ? printOfText(text) : '');
@@ -375,6 +379,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       outcome: () => callFacts(page, world, 'outcome')
     };
   };
+  /** For what CSS draws (`::before`, `::after`) CDP gives a `CSSPseudoElement`. The element it belongs to is read instead. */
   const elementOfNode = async (page: AiPage, world: World, backendNodeId: number): Promise<ElementRef> => {
     const { object } = await send(page, 'DOM.resolveNode', { backendNodeId, executionContextId: world.contextId }, world.sessionId);
     if (object.className !== 'CSSPseudoElement') {
@@ -388,7 +393,10 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     }
     return { world, objectId: result.objectId };
   };
-  /** The world inside an <iframe> of another site, whose page is out of reach from the page around it. Null for anything else. */
+  /**
+   * The world inside an <iframe> of another site, whose page is out of reach from the page around it. Null for anything
+   * else. The card fields of a payment are often in such a frame.
+   */
   const worldInside = async (page: AiPage, { world: { sessionId }, objectId }: ElementRef): Promise<World | null> => {
     const { node: { frameId } } = await send(page, 'DOM.describeNode', { objectId }, sessionId);
     if (!frameId) {
@@ -886,6 +894,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     await trySend(page, 'Debugger.resume', {}, sessionId);
   };
 
+  /** Frames of other sites and workers come standing still (`autoAttach`), get the hook, and go on. */
   const onAttached = (page: AiPage, state: PageState, { sessionId, targetInfo: { type, url }, waitingForDebugger: isNew }: AttachedTarget): boolean => {
     const attachInside = () => trySend(page, 'Target.setAutoAttach', autoAttach, sessionId);
     const go = () => trySend(page, 'Runtime.runIfWaitingForDebugger', {}, sessionId);
@@ -1089,7 +1098,10 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     }
     return visit.requestId === id ? visit : null;
   };
-  /** The document of the AI, while the user has not touched it and it is new. */
+  /**
+   * The document of the AI, while the user has not touched it and it is new. When the user allowed the way to it, where
+   * it goes on to by itself is not asked about again.
+   */
   const openedBy = ({ opened, usedAt }: PageState): PageState['opened'] => (
     opened && usedAt < opened.action.startedAt && Date.now() - opened.action.startedAt < effectLastsMs ? opened : null
   );

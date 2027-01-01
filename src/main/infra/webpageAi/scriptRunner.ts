@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 
+/** Without the time the user takes to answer a question. */
 const scriptTimeoutMs = 90_000;
 const checkMs = 50;
 const workerGone = 'The browser part ended. Run the script again.';
@@ -120,6 +121,10 @@ export async function createScriptRunner({ files, bridge, gate, focusKeeper }: D
     fail(workerGone);
   });
 
+  /**
+   * The folder has the names of page elements that the SDK wrote down. It is removed at once, because the app may be
+   * quitting and cannot wait, and once more after the worker ended.
+   */
   const closeWorker = async (): Promise<void> => {
     const ended = worker.terminate();
     try {
@@ -149,6 +154,7 @@ export async function createScriptRunner({ files, bridge, gate, focusKeeper }: D
     },
     /** False: it cannot run anything any more, or the user closed its pages. A new one is needed. */
     isUsable: (): boolean => bridge.pages().length > 0 && !isWorkerGone && sandbox.isAlive(),
+    /** Ends when all that left the page is judged, so the AI hears of a refusal. */
     run: async (code: string): Promise<RunResult> => {
       images = [];
       post({ type: 'startRound' });

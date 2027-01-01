@@ -17,6 +17,10 @@ export function sanitizeActionBarLayout(val: unknown): ActionBarLayout {
   return { hidden: sanitizeIdList(hidden), order: sanitizeIdList(order) };
 }
 
+/**
+ * Items the saved order does not name (a button from an update, a new custom action) keep their default places among
+ * themselves, after the named ones.
+ */
 export function arrangeActions<T extends { id: string }>(items: readonly T[], layout: ActionBarLayout): T[] {
   const rank = new Map(layout.order.map((id, i) => [id, i]));
   const rankOf = (id: string) => rank.get(id) ?? Number.MAX_SAFE_INTEGER;

@@ -3,6 +3,10 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+/**
+ * The background comes from widget.tsx (the terminal theme), so that the padding has its color. So does the red of
+ * .error, which lies on it.
+ */
 .terminal {
   display: flex;
   flex-direction: column;

@@ -218,7 +218,10 @@ const withoutSpaces = (text: string) => text.replace(/\s/g, '');
 
 type IsSecret = (sessionId: string | undefined, frameId: string, backendNodeId: number) => Promise<boolean>;
 
-/** The filled fields whose value the AI must not see. One that cannot be read counts as one. */
+/**
+ * The filled fields whose value the AI must not see. One that cannot be read counts as one. The accessibility tree
+ * gives the number in a card field as it is.
+ */
 async function findSecrets(frames: readonly FrameNodes[], isSecret: IsSecret): Promise<ReadonlySet<AxNode>> {
   const secrets = new Set<AxNode>();
   await Promise.all(frames.flatMap(({ id, sessionId, nodes }) => nodes.filter(node => hasValue(roleOf(node), node)).map(async node => {

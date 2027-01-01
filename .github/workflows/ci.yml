@@ -34,5 +34,8 @@ jobs:
       - name: Run Linter
         run: yarn run lint
 
+      - name: Check Docs
+        run: yarn run check:docs
+
       - name: Run Type-checking for Tests
         run: yarn run test:typecheck

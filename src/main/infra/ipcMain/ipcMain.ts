@@ -15,6 +15,7 @@ function getBrowserWindowFromEventSender(sender: WebContents): BrowserWindow | n
   return ElectronBrowserWindow.fromWebContents(sender as unknown as ElectonWebContents) as unknown as (BrowserWindow | null)
 }
 
+/** The frame is null when it is gone, and the validator refuses it then. */
 const electronEventToAppEvent: (event: ElectronIpcMainEvent | ElectronIpcMainInvokeEvent) => IpcMainEvent =
   event => ({
     sender: event.sender,

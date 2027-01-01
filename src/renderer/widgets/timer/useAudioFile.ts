@@ -28,6 +28,10 @@ export function useAudioFile(file: string, volume: number) {
     };
   }, [file, volume]);
 
+  /**
+   * A failure (no output device, a decoding error) must not surface as an unhandled rejection: the timer itself has
+   * ended.
+   */
   const play = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) {

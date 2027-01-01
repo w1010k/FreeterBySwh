@@ -12,6 +12,7 @@ import { ReactNode, useEffect, useState } from 'react';
 
 const pollMsec = 2000;
 
+/** The DOM lib of TypeScript has no Battery Status API. */
 interface BatteryManager extends EventTarget {
   level: number;
   charging: boolean;
@@ -74,6 +75,7 @@ function WidgetComp({widgetApi}: WidgetReactComponentProps<Settings>) {
 
   useEffect(() => {
     let cancelled = false;
+    /** An IPC error keeps the last reading. */
     const poll = async () => {
       try {
         const s = await systemStats.getStats();

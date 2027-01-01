@@ -10,8 +10,10 @@ interface Deps {
   translateProvider: TranslateProvider;
 }
 
+/** The language the users of this fork read. Another one needs a widget setting (D78). */
 const targetLang = 'ko';
 
+/** Checks what came over IPC. The loop goes by index, because `every()` skips the holes of a sparse array. */
 export function createTranslateTextsUseCase({ translateProvider }: Deps) {
   return async function translateTextsUseCase(texts: unknown): Promise<string[]> {
     if (!Array.isArray(texts)) {

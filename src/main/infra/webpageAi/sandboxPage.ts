@@ -17,7 +17,11 @@ export type ToSandbox =
   | { type: 'answer'; id: number; value?: unknown; error?: string }
   | { type: 'kill' };
 
-/** The worker that runs one script. It has nothing but `console` and functions that send a message to main. */
+/**
+ * The worker that runs one script. It has nothing but `console` and functions that send a message to main.
+ * `console.log` of a promise prints its value when it is there, in order: without that the AI saw only `{}` for a page
+ * address it forgot to await, in 31 of 90 scripts. Other values are printed as they are at that moment.
+ */
 const workerSource = String.raw`(() => {
   const post = self.postMessage.bind(self);
   const waiting = new Map();
@@ -125,7 +129,10 @@ const workerSource = String.raw`(() => {
   };
 })();`;
 
-/** The page that holds the worker. `sandbox` comes from its preload. */
+/**
+ * The page that holds the worker. `sandbox` comes from its preload. The preload (`aiSandbox.ts`) opens only these
+ * messages, and no API of the app. Each script gets a new worker, so an endless loop can be ended.
+ */
 export const sandboxPage = `<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:">
 <script>

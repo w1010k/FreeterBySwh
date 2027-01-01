@@ -14,7 +14,9 @@ export interface PageCss {
 
 /**
  * Keeps one piece of user CSS in a page. Electron inserts CSS asynchronously and returns the key to remove it only then,
- * so changes run one after another: each one knows the key of the CSS it replaces, and none is left behind.
+ * so changes run one after another: each one knows the key of the CSS it replaces, and none is left behind. A new page
+ * drops what waits for the page before it, which may never answer. The old CSS is removed before the new one is sent:
+ * the keys start at 1 again in each process of the page, so later the old key could be that of the new CSS.
  */
 export function createPageCss(): PageCss {
   let inserted: { key: string; css: string } | null = null;

@@ -11,8 +11,13 @@ import { tmpSuffix } from '@/infra/utils/atomicFile';
 /** Written into every backup folder; a folder without it is not offered for restore. */
 export const backupMarkerFile = 'freeter-backup.json';
 const backupKind = 'AceDeck backup';
+/**
+ * Also the kinds written under the earlier names: Freeter-SWH (up to 2.8.0-swh.32) and Acedeck, as it was spelled in
+ * 2.8.0-swh.33. The content is the same. D86.
+ */
 const readableBackupKinds: readonly string[] = [backupKind, 'Freeter-SWH backup', 'Acedeck backup'];
 
+/** Not `telemetry`: it is tens of MB and belongs to this PC. */
 export const backedUpEntries = ['app', 'shared', 'widgets', 'window'] as const;
 
 async function exists(path: string): Promise<boolean> {
@@ -70,6 +75,11 @@ async function copyLive(from: string, to: string): Promise<void> {
 
 export function createAppDataBackup(): AppDataBackup {
   return {
+    /**
+     * Made without `recursive`, so that a folder that exists is an error and no older backup gets mixed in. The marker
+     * comes last: a backup that broke off (a full disk) has none and cannot be restored. What it left is deleted, as it
+     * could be taken for real data.
+     */
     async write(appDataDir, targetDir, info) {
       await mkdir(targetDir);
       try {
@@ -98,6 +108,10 @@ export function createAppDataBackup(): AppDataBackup {
       }
     },
 
+    /**
+     * No restore is better than half of one: on an error everything goes back, and each step back is tried even if
+     * another fails.
+     */
     async apply(appDataDir, backupDir, asideDir) {
       await mkdir(asideDir, { recursive: true });
       const movedAside: string[] = [];
@@ -134,6 +148,10 @@ export function createAppDataBackup(): AppDataBackup {
       await writeFile(pendingFile, JSON.stringify({ backupDir }));
     },
 
+    /**
+     * The request is taken once, so that a failed restore does not run at every start. When the file cannot be removed
+     * (locked) it throws and nothing is restored: the restore would run again at each start.
+     */
     async takePending(pendingFile) {
       let text: string;
       try {

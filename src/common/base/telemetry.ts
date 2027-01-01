@@ -18,6 +18,10 @@
 /** Bump on any breaking change to TelemetryEvent / DailyRollup shapes. */
 export const telemetrySchemaVersion = 1;
 
+/**
+ * The meanings are in `telemetryEventTypeLabels`. Old `file_open` records may also come from the removed File Explorer
+ * widget.
+ */
 export type TelemetryEventType =
   | 'app_focus'
   | 'app_blur'

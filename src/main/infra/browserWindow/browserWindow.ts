@@ -34,6 +34,7 @@ import { hasAppTitleBar } from '@/infra/browserWindow/appTitleBar';
 const minWidth = 1200;
 const minHeight = 600;
 
+/** The app name, so that a repo run shows "(dev)". */
 const winTitle = () => app.getName();
 
 const defaultWinParams = {
@@ -50,8 +51,10 @@ export function needsOriginalUserAgent(url: string): boolean {
   return reUrlsRequiringOriginalUA.some(re => re.test(url));
 }
 
+/** The webview of a Webpage widget that a page belongs to: itself, or for a popup the one that opened it. */
 const guestIdOf = new WeakMap<Electron.WebContents, number>();
 let appPage: Electron.WebContents | null = null;
+/** A longer URL (a data: URL) is reported without the URL, and the notice has no button then. */
 const maxReportedUrl = 32768;
 
 /**
@@ -66,10 +69,16 @@ export function reportBlockedRequest(source: Electron.WebContents, url: string, 
   appPage.send(ipcWebpageWindowBlockedChannel, guestId, url.length > maxReportedUrl ? '' : url, reason);
 }
 
+/** The permission handler tells the app page from web pages by this. */
 export function isAppPage(source: Electron.WebContents): boolean {
   return source === appPage;
 }
 
+/**
+ * The origin of the page, or the whole URL when it has none (about:blank, data:). A popup has no address bar and
+ * carries the icon of the app, so a page must not choose the title: it could pass a fake login form off as a dialog of
+ * the app. An empty popup shows what its opener writes into it, so it takes the origin of the opener.
+ */
 function popupTitle(url: string): string {
   try {
     const {origin} = new URL(url);
@@ -204,6 +213,12 @@ export function createRendererWindow(
     }
   })
 
+  /**
+   * For a webview and every popup under it, which share `popups` and report to the webview `guestId`. A new tab that
+   * the widget can open goes to the renderer, which alone knows the setting of the widget. New windows of a page the AI
+   * works in belong to the AI, whatever the setting: in the default browser it could not follow them, and a popup stays
+   * hidden until the AI is done. D18, D60, D81.
+   */
   const attachWindowOpenHandler = (opener: Electron.WebContents, popups: {open: number}, guestId: number) => {
     opener.setWindowOpenHandler(({url, disposition, features}) => {
       const decision = decideWindowOpen({url, disposition, features, openPopups: popups.open, maxPopups: maxPopupsPerGuest});
@@ -305,6 +320,7 @@ export function createRendererWindow(
           win.webContents.send(ipcZoomWebpageChannel, wc.id, action.direction);
           break;
         default: {
+          /** A new kind without a case fails the type check instead of swallowing the key. */
           const unhandled: never = action;
           throw new Error(`Unhandled guest key action: ${JSON.stringify(unhandled)}`);
         }
@@ -316,6 +332,11 @@ export function createRendererWindow(
     attachWindowOpenHandler(wc, {open: 0}, wc.id);
   })
 
+  /**
+   * By the cursor, not the focus: a side button does not move the focus, which often stays in a webview clicked before
+   * (D19). The webview of an empty tab is inert, so elementFromPoint gives its parent. While the page reloads or the
+   * window closes the script fails; the navigation is then left out.
+   */
   const navigateWebviewUnderCursor = async (dir: 'back' | 'forward') => {
     const cursor = screen.getCursorScreenPoint();
     const bounds = win.getContentBounds();
@@ -353,6 +374,10 @@ export function createRendererWindow(
   });
 
   if (process.platform === 'win32') {
+    /**
+     * Many mouse drivers on Windows do not turn the side buttons into WM_APPCOMMAND, which `app-command` needs. The
+     * button number is the high word of wParam.
+     */
     const WM_XBUTTONUP = 0x020C;
     const XBUTTON1 = 1;
     const XBUTTON2 = 2;

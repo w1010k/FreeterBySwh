@@ -17,6 +17,7 @@ export const releaseRepo = 'w1010k/FreeterBySwh';
 const latestReleaseUrl = `https://api.github.com/repos/${releaseRepo}/releases/latest`;
 const requestTimeoutMs = 15000;
 
+/** releases/latest skips drafts and pre-releases, so a release still being built is not announced. */
 export function createReleaseProvider(fetchFn: ReleaseFetchFn): ReleaseProvider {
   return {
     async getLatestTag() {

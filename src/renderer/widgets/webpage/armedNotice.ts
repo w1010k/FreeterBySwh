@@ -5,6 +5,7 @@
 
 import { RefObject, useEffect, useState } from 'react';
 
+/** No event tells that an element came into view, so it is looked at while there is a notice. */
 const checkMs = 100;
 const armChecks = 5;
 

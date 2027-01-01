@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+/** For inputs that hold only strings, such as a select: undefined is the empty string. */
 const addUndForValToStr = <T>(fnConv: (val: T) => string) => (val: T | undefined) => val === undefined ? '' : fnConv(val);
 const addUndForStrToVal = <T>(fnConv: (val: string) => T) => (val: string) => val === '' ? undefined : fnConv(val);
 

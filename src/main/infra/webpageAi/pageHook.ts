@@ -24,13 +24,19 @@ export const answerHookExpression = (control: string, id: number, ok: boolean) =
 export const armHookExpression = (control: string) => command(control, 'arm');
 /** Closes the channel of a captured call, so the call sends nothing. */
 export const dropHookExpression = (control: string, id: number) => command(control, 'drop', id);
-/** Puts everything back as it was. What was not judged yet may go: nothing of the AI waits any more by then. */
+/**
+ * Puts everything back as it was. What was not judged yet may go: nothing of the AI waits any more by then. Has to come
+ * before the debugger is detached, or what is held never leaves.
+ */
 export const removeHookExpression = (control: string) => command(control, 'remove');
 
 /**
  * Runs in the world of a page or worker, before its scripts or while they run already. It wraps the ways out that `webRequest`
  * does not see, tells the gate through the function named `tell`, and sends only when the gate says so through the function
- * named `control`. `capturedCondition` calls it for the engine's own functions.
+ * named `control`. `capturedCondition` calls it for the engine's own functions. The page never sees `tell`: it is
+ * deleted first. A socket closes only after what is held was judged, and is cut off with the engine's own `close`,
+ * because the wrapped one would wait for that. `WebTransport` and `WebSocketStream` cannot be held, so the page does
+ * not have them meanwhile.
  */
 export const pageHook = (tell: string, control: string) => String.raw`(() => {
   if (globalThis['${control}']) {

@@ -3,6 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+/** The radius inside the 1px border of the layout item (4px). */
 .widget {
   position: absolute;
   left: 0;
@@ -38,6 +39,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/**
+ * The title can be selected: it holds the page title or the URL, which users copy. Other widgets keep the user-select:
+ * none of the body.
+ */
 .widget[data-widget-type="webpage"] .widget-header-name {
   user-select: text;
   cursor: text;
@@ -50,6 +55,7 @@
   height: 26px;
   display: flex;
 }
+/** No room for a scrollbar in 26px: the wheel handler in widget.tsx scrolls. */
 .widget-header-tabs {
   min-width: 0;
   height: 26px;
@@ -82,6 +88,7 @@
   opacity: 1;
   background: var(--freeter-workflowSwitcherDropAreaBackground);
 }
+/** Shrinking would cut the icon. */
 .widget-header-tab-icon-only {
   flex: 0 0 auto;
 }
@@ -125,6 +132,7 @@
 @keyframes widget-header-tab-spin {
   to { transform: rotate(360deg); }
 }
+/** A tab that is not shown is dimmed, but not with a badge: that is the tab where unread matters most. */
 .widget-header-tab:hover,
 .widget-header-tab:has(> .widget-header-tab-badge) {
   opacity: 1;
@@ -188,6 +196,7 @@
 .widget-header-action-bar {
   opacity: 0;
   pointer-events: none;
+  /** Above the resize handles of the layout item. */
   z-index:1;
   position: absolute;
   top: 0;
@@ -197,6 +206,10 @@
   border-left: 1px solid var(--freeter-widgetHeaderBorder);
 }
 
+/**
+ * The + stays at the right end with the action bar left of it: after a long title, the + would move when the action bar
+ * appears.
+ */
 .widget-header-with-add {
   .widget-header-name,
   .widget-header-action-bar {
@@ -209,6 +222,7 @@
     padding: 0 7px;
   }
 }
+/** One flex row of the tab list, +, ▾ and the action bar. The list shrinks first (it scrolls), so the buttons stay whole. */
 .widget-header-with-tabs .widget-header-tabs-bar {
   display: contents;
 }
@@ -218,6 +232,10 @@
     position: static;
     flex: 0 0 auto;
     margin-left: auto;
+    /**
+     * A Webpage has many buttons: in a narrow widget they would push the tabs out. The bar opens with the pointer or
+     * the focus on it.
+     */
     max-width: 50%;
     display: flex;
     justify-content: flex-end;
@@ -227,9 +245,11 @@
     }
   }
 }
+/** Out of the focus order too: a focused button that is not seen must not work. The layout stays. */
 .dont-show-action-bar .widget-header-action-bar {
   visibility: hidden;
 }
+/** In a narrow widget the action bar takes half of the header and cuts the input. */
 .widget-header:has(.widget-header-tab-input) .widget-header-action-bar {
   display: none;
 }

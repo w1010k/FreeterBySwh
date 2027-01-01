@@ -17,6 +17,10 @@ import { createStoredValue, StoredValue } from '@/widgets/storedValue';
 const keyNote = 'note';
 const noteWidgetType = 'note';
 
+/**
+ * Each of these counts as a word, as in word processors: Chinese and Japanese are written without spaces. Korean is
+ * spaced, so it is not here.
+ */
 const cjkCharRe = /[぀-ヿ㐀-䶿一-鿿豈-﫿]/g;
 
 export function computeCounts(text: string) {
@@ -38,7 +42,8 @@ export function undoStepsFor(length: number): number {
 
 /**
  * Applies `undoStepsFor` to a TinyMDE editor. It sets the private `maxHistory` and also trims the stack: the editor drops only
- * one old snapshot per edit, so after a large paste the copies would otherwise stay for many edits.
+ * one old snapshot per edit, so after a large paste the copies would otherwise stay for many edits. Check both field
+ * names when the library is upgraded.
  */
 function limitUndoHistory(editor: Editor, length: number) {
   const internals = editor as unknown as { maxHistory: number; undoStack?: unknown[] };
@@ -59,6 +64,7 @@ function setEditorText(editor: Editor, text: string) {
   }
 }
 
+/** Setting the value moves the caret to an end, so it is put back. */
 function setTextAreaText(textArea: HTMLTextAreaElement, text: string) {
   const { selectionStart, selectionEnd } = textArea;
   textArea.value = text;
@@ -67,7 +73,10 @@ function setTextAreaText(textArea: HTMLTextAreaElement, text: string) {
   }
 }
 
-/** Turns off every way to change the text. TinyMDE's inline style wins over the attribute, and its click handler toggles task checkboxes regardless. */
+/**
+ * Turns off every way to change the text. TinyMDE's inline style wins over the attribute, and its click handler toggles
+ * task checkboxes regardless. Making the element inert instead would also stop the wheel in a long note.
+ */
 function makeReadOnly(editorEl: HTMLElement) {
   editorEl.setAttribute('contenteditable', 'false');
   editorEl.style.removeProperty('-webkit-user-modify');
@@ -80,7 +89,17 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
   const loadedNote = useRef('');
   const pendingReload = useRef(false);
+  /**
+   * A focus without typing does not hold back a remote change: typing one letter would then save old text over what was
+   * just written in the other note. The Markdown editor sends no `change` while a Korean syllable is composed, so the
+   * DOM `input` sets this too; and a new text would break the composition.
+   */
   const hasOwnEdits = useRef(false);
+  /**
+   * True only while a loaded text goes into the editor: `setContent` sends a `change`, and as an edit it would save the
+   * text that was only read, over a newer one of another note. Comparing the texts does not work: the editor gives `\n`
+   * back for `\r\n`.
+   */
   const isShowingLoadedNote = useRef(false);
   const editorRef = useRef<Editor | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -133,6 +152,10 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
     setLoadFailed(true);
   });
 
+  /**
+   * Saved 800 ms after the last key: with the earlier 3 s, notes of the same key looked out of step. The writer is
+   * taken when the storage is chosen, so a late save goes to the old key's storage.
+   */
   const storedNote = useRef<StoredValue<string> | null>(null);
   const updNote = useCallback((note: string) => {
     loadedNote.current = note;
@@ -181,6 +204,7 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
 
   useEffect(() => () => updateCounts.cancel(), [updateCounts])
 
+  /** Runs again after Markdown is turned off: the textarea has a `key` that makes a new element then. */
   const attachTextArea = useCallback((el: HTMLTextAreaElement | null) => {
     textAreaRef.current = el;
     if (el) {

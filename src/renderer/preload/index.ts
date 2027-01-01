@@ -9,8 +9,10 @@ import { contextBridge, ipcRenderer as electronIpcRenderer } from 'electron';
 
 type IpcRendererListener = (...args: unknown[]) => void;
 type ElectronIpcRendererListener = (event: Electron.IpcRendererEvent, ...args: unknown[]) => void;
+/** `removeListener` finds the wrapped function here: it must be the very one that `on` registered. */
 const wrapperByListener = new WeakMap<IpcRendererListener, ElectronIpcRendererListener>();
 
+/** Listeners do not get the Electron event, through which they could reach `ipcRenderer`. */
 const mainApi: MainApi = {
   electronIpcRenderer: {
     invoke: electronIpcRenderer.invoke,

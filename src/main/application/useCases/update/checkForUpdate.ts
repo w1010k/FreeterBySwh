@@ -7,6 +7,7 @@ import { ReleaseProvider } from '@/application/interfaces/releaseProvider';
 import { ShellProvider } from '@/application/interfaces/shellProvider';
 import { DataStorage } from '@common/application/interfaces/dataStorage';
 
+/** A version without the suffix (upstream, 2.8.0) counts as fork release 0. */
 const versionPattern = /^v?(\d+)\.(\d+)\.(\d+)(?:-swh\.(\d+))?$/;
 
 function parseVersion(v: string): number[] | null {
@@ -42,6 +43,11 @@ interface Deps {
   releasePageUrl: (tag: string) => string;
 }
 
+/**
+ * Never rejects: it runs from a timer, and the next check tries again (offline, blocked, rate limited, repository
+ * error). The tag comes from the network, so only one that looks like a version is shown or put in a URL
+ * (isNewerVersion). The version is recorded only when the notification was shown. D79.
+ */
 export function createCheckForUpdateUseCase({ releaseProvider, appDataStorage, shellProvider, currentVersion, notify, releasePageUrl }: Deps) {
   return async function checkForUpdateUseCase(): Promise<void> {
     try {

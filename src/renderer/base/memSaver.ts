@@ -10,7 +10,7 @@ interface MemSaverConfig {
   /**
    * -1 - Project Switch
    *  0 - Project/Workflow Switch
-   *  X - X secs after Project/Workflow Switch
+   *  X - X minutes after Project/Workflow Switch
    */
   workflowInactiveAfter: number;
   activateWorkflowsOnProjectSwitch: boolean;
@@ -101,6 +101,7 @@ export function sanitizeActivateWorkflowsOnProjectSwitch(val: unknown): boolean 
   return val;
 }
 
+/** Drops the undefined keys: merged, they would hide the value of the level above. */
 export function sanitizePartialMemSaverConfig(memSaverConfig: Partial<MemSaverConfig>): Partial<MemSaverConfig> {
   const sanRes = { ...memSaverConfig };
   if (sanRes.activateWorkflowsOnProjectSwitch === undefined) {

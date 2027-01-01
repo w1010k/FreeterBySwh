@@ -10,6 +10,7 @@ import { EntityId } from '@/base/entity';
 import { MemSaverConfigApp, MemSaverConfigPrj, MemSaverConfigWfl, calcMemSaverConfig } from '@/base/memSaver';
 import { MemSaverState } from '@/base/state/ui';
 
+/** -1 (only on a project switch) leaves it active. */
 export function scheduleWorkflowDeactivationSubCase(
   workflowId: EntityId,
   memSaverState: MemSaverState,

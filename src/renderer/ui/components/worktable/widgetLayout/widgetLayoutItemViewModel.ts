@@ -85,6 +85,11 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
 
   const [maximized, setMaximized] = useState(false);
   const [resizing, setResizing] = useState<ResizingState | null>(null);
+  /**
+   * Where a maximized tile sits, so that it covers the visible area. Read once at each change: the Worktable does not
+   * scroll while a tile is maximized (`overflow: hidden`). Read in a layout effect, before the paint, so that the tile
+   * does not flash at its old place.
+   */
   const [scrollTop, setScrollTop] = useState(0);
   const isResizing = !!resizing;
 
@@ -124,10 +129,19 @@ export function useWidgetLayoutItemViewModel(props: WidgetLayoutItemProps) {
 
   const resizingRef = useRef<ResizingState | null>(null);
   const lastDeltaUnitsRef = useRef<{ x: number, y: number }>({x: 0, y: 0});
+  /**
+   * The drag's window listeners are attached once, on mousedown, and read the latest values from refs: values from a
+   * closure would mean attaching them again on each mousemove.
+   */
   const latestRef = useRef({colWidth, rowHeight, resizingMinSize, onResize, onResizeEnd});
   useEffect(() => {
     latestRef.current = {colWidth, rowHeight, resizingMinSize, onResize, onResizeEnd};
   });
+  /**
+   * Ends the drag when the component goes away during it: removes the listeners and commits the last preview. With the
+   * listeners gone but `resizingItem` left in the state, every action bar and the shelf widgets in Edit Mode would stay
+   * hidden until the next resize.
+   */
   const detachResizeRef = useRef<(() => void) | null>(null);
   useEffect(() => () => detachResizeRef.current?.(), []);
 

@@ -93,6 +93,7 @@ export function createTerminalHost({ spawnPty, defaultShell, defaultCwd, env, em
       if (!isSize(o.cols) || !isSize(o.rows)) {
         return { ok: false, message: 'Invalid terminal size' };
       }
+      /** Made before the shell: nothing here could end a shell that started without a mirror. */
       let mirror: TerminalMirror;
       let pty: PtyProcess;
       try {
@@ -117,6 +118,7 @@ export function createTerminalHost({ spawnPty, defaultShell, defaultCwd, env, em
         if (s.timer !== undefined) {
           return;
         }
+        /** A monotonic clock: with the wall clock, setting it back would hold the output until it caught up. */
         const since = performance.now() - s.lastSentAt;
         if (since >= batchMs) {
           flush(id, s);

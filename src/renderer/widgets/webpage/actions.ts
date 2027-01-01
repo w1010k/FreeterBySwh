@@ -33,6 +33,7 @@ export const labelOpenLinkInBrowser = 'Open link in web browser';
 export const labelOpenLinkInTempTab = 'Open link in temporary tab';
 export const labelAddTempTab = 'Open this page in a temporary tab';
 export const labelNewTab = 'New Tab';
+/** The only place that tells it: the empty tab itself shows no help (D97). */
 export const hintNewTab = (isMac: boolean) => `${isMac ? 'Cmd' : 'Ctrl'}+V in an empty tab opens the copied address`;
 export const labelReloadTab = 'Reload';
 export const labelMuteTab = 'Mute tab';
@@ -106,6 +107,7 @@ export function canGoHome(elWebview: Electron.WebviewTag, url: string) {
   return enabled;
 }
 
+/** A failed load is shown by `did-fail-load`, so the rejection is dropped. */
 export function goHome(elWebview: Electron.WebviewTag, homeUrl: string) {
   const safeUrl = sanitizeUrl(homeUrl);
   if (safeUrl) {
@@ -117,7 +119,9 @@ export function zoomPage(elWebview: Electron.WebviewTag, zoomFactor: number) {
   elWebview.setZoomFactor(zoomFactor);
 }
 
+/** Close to Chrome's steps. The zoom menu in `createContextMenuFactory` lists the same values. */
 export const zoomLevels = [0.25, 0.33, 0.5, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5] as const;
+/** The factor of a step just set can come back with a rounding error. */
 const ZOOM_EPS = 0.001;
 
 export function zoomStepIn(elWebview: Electron.WebviewTag) {
@@ -202,6 +206,10 @@ function normalizeUrl(url: string): string {
   return safeUrl ? new URL(safeUrl).toString() : '';
 }
 
+/**
+ * The settings can have the address without `https://` or the last `/`. A second tab with the same URL gets its own
+ * login session, so a page that is a tab cannot be added again.
+ */
 export function isTabUrl(tabUrls: readonly string[], url: string): boolean {
   return tabUrls.some(tabUrl => normalizeUrl(tabUrl) === normalizeUrl(url));
 }

@@ -33,6 +33,11 @@ interface AskingFrame {
   isGone: () => boolean;
 }
 
+/**
+ * What a request needs of its frame, read at once. Null when the frame is gone. Electron does not tell which frame
+ * asks: it is found by its address, and a request is refused when frames with that address have different origins
+ * (srcdoc, sandbox). The camera and the microphone come with `securityOrigin`, which is exact.
+ */
 function askingFrame(frame: WebFrameMain): AskingFrame | null {
   return readFrame(() => ({
     origin: frame.origin,

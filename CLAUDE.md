@@ -2,35 +2,27 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Feature map (`docs/기능 지도.md`) and comments
+## Docs: one place for each fact
 
-`docs/기능 지도.md` says what each module, function and class does in the app's features. It holds the role, intent,
-constraints and outside facts that code comments used to hold.
+Before you change code, open `docs/dev/README.md` (which doc to read for which task) and read the relevant part. Write a
+fact in one place only; when unsure, in the file that a change to it must open.
 
-- Before you read or change code, read the section of `docs/기능 지도.md` for that feature (and the `### \`path\``
-  section of each file you touch).
-- Do not write new comments. Exceptions: JSDoc (`/** */`) on declarations, license headers, and comments a tool reads
-  (`eslint-disable-next-line`, `@ts-expect-error`, `// @ts-check`, build or codegen directives). Put any other
-  explanation in `docs/기능 지도.md`.
-- When you change code, update `docs/기능 지도.md` in the same commit and run `yarn check:feature-map`. It must pass:
-  every module under `src` and every top-level function and class must have an entry, and every path and backticked
-  name in the map must exist in the code.
+- A constraint on one declaration: one or two lines in its docstring, with the decision number if there is one (D101).
+- Why a decision was made, and the rejected alternatives: `docs/dev/decisions.md`.
+- A flow across files, an outside fact, a trap: the feature's doc in `docs/dev/`.
+- What the user sees change: `docs/CHANGES.md` (see "Change log maintenance").
 
-## Developer docs (`docs/dev/`)
+When a task changes code, fix the docs it makes wrong in the same task, and run `yarn check:docs`: the paths, code names
+and decision numbers in this file, `docs/dev/` and docstrings must exist. When a doc and the code disagree, the code wins.
 
-Detailed docs written for Claude. Before changing code, open `docs/dev/README.md` (an index of which doc to read for
-which task) and read the relevant doc.
+## Do not harm
 
-- `overview.md`: whole-app structure, fork history, IPC, state and storage, build, tests, security boundaries.
-- `features-core.md`: code map of renderer app features (projects, workflows, layout, palette, shelf, menus, settings,
-  Memory Saver, Analytics).
-- `features-widgets.md`: widget system and per-widget code map.
-- `pitfalls.md`: traps to check before editing, grouped by topic.
-- `decisions.md`: design decisions with reasons, rejected alternatives, and status.
-- `procedures.md`: verification order, adding a widget, release, upstream merge.
-
-Maintenance: when a task changes code, update the affected `docs/dev/` file in the same task (the mapping table is in
-`docs/dev/README.md`). When a `docs/dev/` file disagrees with the code, the code wins: fix the `docs/dev/` file.
+- Never touch the installed app or its data. Repo runs use their own folder (`freeter-swh-dev`).
+- Never stop the app by process name: the installed app has the same name. Stop only the process you started, by its id.
+- Never use a real account in a test.
+- This repository is public: no PC paths, accounts or personal names in code, docs, tests or commit messages.
+- Whether something irreversible may happen is decided in one gate that every path passes (the AI panel:
+  `src/main/infra/webpageAi/gate.ts`). Do not add a path around it.
 
 ## Commands
 
@@ -48,6 +40,7 @@ Package manager: **Yarn 1 (Classic)** — do not use npm.
 - `yarn test:coverage` — coverage via v8 provider.
 - `yarn test:typecheck` — tsc --noEmit for all three surfaces in parallel; `:main`/`:renderer`/`:common` run one.
 - `yarn lint` — ESLint across src + tests per surface; `yarn lint:<surface>[:fix]` to target one.
+- `yarn check:docs` — what the docs name exists.
 
 ## Architecture
 
@@ -74,16 +67,18 @@ Each surface is organized as:
 - `application/interfaces/` — ports (DataStorage, BrowserWindow, AppStore, Registry, …).
 - `application/useCases/<feature>/<action>.ts` — each file exports `create<Name>UseCase(deps)` returning a function. Use
   cases are composed via constructor-style DI in `init.ts` (renderer) and `index.ts` (main). Sub-use-cases live under
-  `useCases/<feature>/subs/`. Exceptions: the edits of a manager draft share one file that returns an object of use cases
-  (`docs/dev/decisions.md` D96), and the data storage IPC has no use cases (D94).
+  `useCases/<feature>/subs/`.
 - `infra/` — adapters implementing the interfaces (Electron providers, file storage, IPC glue).
 - `data/` — store wiring (renderer: `appStore.ts`, `appStateStorage.ts`; main: `windowStore.ts`).
 - `ui/` (renderer only) — React components + hooks + view-model hooks. Components are factories
-  (`createXComponent({deps})`) so presentation stays DI-friendly and testable.
+  (`create<Name>Component({deps})`) so presentation stays DI-friendly and testable.
 
 The renderer `init.ts` is the composition root: it builds the store, instantiates providers and every use case, then
-passes them into `createUI` which wires view-model hooks into component factories. When adding a feature, follow this
-pattern — add a use case, thread it through `init.ts`, inject it into the view-model hook.
+passes them into `createUI`, which wires view-model hooks into component factories.
+
+Add a use case or a port only when it is needed: it decides or combines something, or the real thing cannot run in a test
+(OS, network, time). Do not add one that only passes a call on (D94, D102). In main, only `infra/` and `index.ts` import
+`electron` (ESLint checks it).
 
 ### Main ↔ renderer IPC
 
@@ -99,7 +94,7 @@ pattern — add a use case, thread it through `init.ts`, inject it into the view
   - `prepareState` hook (renderer uses `initAppStateWidgets` to hydrate widget settings from the registry).
   - `mergeState` hook (`mergeAppStateWithPersistentAppState`) to combine disk state with defaults — persistent state is
     a *subset* of runtime state.
-  - Auto-save via `stateStorage.saveState` on every `set`.
+  - Auto-save via `stateStorage.saveState` on every `set` that changes the state.
 - Entity collections/lists live in `src/renderer/base/state/entities.ts` with typed actions in `base/state/actions/`.
 - The product is named **AceDeck** (formerly Freeter-SWH, forked from Freeter). Internal identifiers keep the old name
   on purpose (`freeter-swh` data folder, `--freeter-*` CSS variables, `freeter:` IPC prefix, `appId`): see
@@ -131,26 +126,23 @@ Widgets are the user-visible units placed into workflows.
 - Renderer tests use `@testing-library/react` + `jest-dom` (setup in `tests/renderer/setupTests.ts`).
 - The generic fixture factory `makeFixture` lives in `tests/utils/` (aliased as `@utils/*`); domain fixtures live in
   `tests/<surface>/**/fixtures/` (e.g. `tests/renderer/base/fixtures/widget.ts`). Prefer these over ad-hoc object literals.
-- Put specs under `tests/<surface>/`, mostly mirroring the source path (`src/renderer/x/y.ts` → `tests/renderer/x/y.spec.ts`);
+- Put specs under `tests/<surface>/`, mostly mirroring the source path (`src/renderer/<path>.ts` → `tests/renderer/<path>.spec.ts`);
   UI component specs sit one folder up (`tests/renderer/ui/components/palette.spec.tsx`). Surface-specific helpers go
   there too.
 
 ## Verification
 
-- When fixing a bug, verify the fix is safe across ALL call sites (grep for usages).
-- For UI library upgrades (e.g., Ant Design v6), confirm compatibility before claiming done.
+A change that touches the screen, focus, a webview or storage is done only when the tests in the real app pass too
+(`docs/dev/procedures.md`). Run tests that send keys only on a separate Windows desktop: on the user's desktop they take
+the focus. A test deletes the folder it made, and no other.
 
-## Style notes enforced by ESLint
+Run heavy work (the full test suite, a build, the tests in the real app) one at a time, through the machine's shared lock
+if it has one, and leave cores free. A timeout while the CPU is full is neither a failure nor a pass.
 
-Single quotes, `max-len: 160`, `eqeqeq`, `curly`, `consistent-return`, `no-var`, `arrow-body-style: as-needed`, unused
-args must start with `_`. Run `yarn lint:<surface>:fix` before committing.
+## Style
 
-## Code Style
-
-- Primary language: TypeScript (use strict typing, avoid `any`).
-- Maintain CHANGES.md discipline: append a concise entry for every user-visible change (see "Change log maintenance"
-  below).
-- Keep scope minimal — implement only what's asked, don't expand features unilaterally.
+TypeScript with strict types, no `any`. ESLint enforces the rest (single quotes, `max-len: 160`, unused args start with
+`_`): run `yarn lint:<surface>:fix`. Mark a `catch` left empty on purpose with `// eslint-disable-next-line no-empty`.
 
 ## Change log maintenance
 
@@ -163,14 +155,13 @@ shows first; its "Highlights" list groups the main features and is not a per-ent
 
 ### `docs/CHANGES.md` — full entry
 
-Append a new numbered section. Follow the existing style:
+Append a new numbered section:
 
 - Header: `## N. <짧은 제목> *(YYYY-MM-DD)*` — continue the running number from the last entry. Date is the
   first-introduction date (commit that brought the feature in); follow-up tweaks don't update it.
-- Lead with user-visible behavior (what changed, when it kicks in), then architecture, then "까다로웠던 포인트" (non-obvious
-  pitfalls worth remembering), then `**수정 파일**` list (신규 / 수정 / 테스트 분리).
-- Write in Korean, matching the surrounding narrative tone. Tables are fine where they clarify. Explain *why*, not just
-  *what*.
+- Write only what the user sees: what changed, when it kicks in, and why. No architecture and no list of changed files:
+  those, and the traps, go to `docs/dev/`. Older entries still hold both: do not rewrite them for this.
+- Write in Korean, matching the surrounding narrative tone. Tables are fine where they clarify.
 - Skip this only for pure bug fixes, refactors with no behavior change, or trivial cleanups. When in doubt, add an
   entry — it's easier to skim later than to reconstruct.
 
@@ -182,8 +173,7 @@ rather than creating a new one.
 Append a single numbered line that matches the CHANGES.md section number 1:1. Keep it to one sentence that lands the
 user-visible value, ending with ` *(YYYY-MM-DD)*` to mirror the CHANGES.md date. If you merged into an existing
 CHANGES.md entry (follow-up tweak), also update that entry's line in README.ko.md instead of adding a new one (don't bump
-the date). If the change is purely internal (like a refactor that still got a CHANGES.md entry for tracking), mark it "
-(내부 리팩토링)" so readers can skim past.
+the date).
 
 ### `README.md` — English "Highlights"
 

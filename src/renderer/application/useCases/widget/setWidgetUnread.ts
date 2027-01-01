@@ -11,6 +11,7 @@ type Deps = {
   appStore: AppStore;
 }
 
+/** Writes nothing for the same content: each write runs every selector. */
 export function createSetWidgetUnreadUseCase({ appStore }: Deps) {
   return function setWidgetUnreadUseCase(widgetId: EntityId, sources: readonly UnreadSource[]): void {
     const state = appStore.get();

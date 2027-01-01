@@ -20,6 +20,10 @@ type Deps = {
   cloneWorkflowSubCase: CloneWorkflowSubCase;
   deactivateWorkflowUseCase: DeactivateWorkflowUseCase;
 }
+/**
+ * The state is read again after the copy. When the project was switched meanwhile, the copy goes into the project it
+ * was pasted in and is not activated.
+ */
 export function createPasteWorkflowUseCase({
   appStore,
   cloneWorkflowSubCase,

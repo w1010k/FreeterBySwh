@@ -9,6 +9,7 @@ interface Deps {
   clipboardProvider: ClipboardProvider;
 }
 
+/** The arguments come from the renderer over IPC, so their types are checked here. */
 export function createCopyImageAtIntoClipboardUseCase({ clipboardProvider }: Deps) {
   return async function copyImageAtIntoClipboardUseCase(webContentsId: unknown, x: unknown, y: unknown) {
     if (!Number.isInteger(webContentsId) || !Number.isFinite(x) || !Number.isFinite(y)) {

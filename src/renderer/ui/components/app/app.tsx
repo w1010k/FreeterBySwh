@@ -20,6 +20,10 @@ import './globals.scss';
  */
 function ModalLayer({isTop, children}: React.PropsWithChildren<{isTop: boolean}>) {
   const ref = useRef<HTMLDivElement>(null);
+  /**
+   * Read in the first render, before this layer makes the screens below inert. Not a menu name of the title bar: with
+   * the focus back there, the next Enter would open the menu again.
+   */
   const [opener] = useState(() => document.activeElement);
   useEffect(() => {
     const el = ref.current;

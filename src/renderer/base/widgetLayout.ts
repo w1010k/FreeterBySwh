@@ -54,6 +54,10 @@ function _getCollisions<T extends WidgetLayoutItem[]>(items: T, item: WidgetLayo
   return items.filter(itemI => _itemsCollide(itemI, item)) as T;
 }
 
+/**
+ * By y, then x, descending. `sort` changes the array, so it sorts a copy (`slice` measured as the fastest copy:
+ * https://jsben.ch/lO6C5).
+ */
 function _sortItems<T extends WidgetLayoutItem[]>(items: T): T {
   return items.slice().sort((a, b) => {
     if (a.rect.y > b.rect.y || (a.rect.y === b.rect.y && a.rect.x > b.rect.x)) {

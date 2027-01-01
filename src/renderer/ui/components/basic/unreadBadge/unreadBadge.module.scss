@@ -23,6 +23,7 @@
   height: 8px;
   padding: 0;
 }
+/** The same red as the taskbar icon (src/renderer/infra/browserWindowProvider/unreadIcon.ts), whatever the theme. */
 .is-urgent {
   background: #D13438;
   color: #FFFFFF;

@@ -8,6 +8,10 @@ import { canCopyFullText, copyFullText, labelCopyFullText } from './actions';
 import { WidgetApi } from '@/widgets/appModules';
 import { copyFullTextSvg } from './icons';
 
+/**
+ * Takes a function, not the textarea: turning Markdown on or off makes a new element, and the effect that calls this
+ * does not run again. A held element would copy the old text.
+ */
 export function createActionBarItems(getTextArea: () => HTMLTextAreaElement | null, widgetApi: WidgetApi): ActionBarItems {
   return (!getTextArea()) ? [] : [
     {

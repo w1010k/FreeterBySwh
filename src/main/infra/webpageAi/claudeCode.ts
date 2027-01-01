@@ -21,7 +21,10 @@ interface Places {
   exists?: (path: string) => boolean;
 }
 
-/** The Claude Code program: on the PATH, in the folder of its own installer, or in the npm package behind `claude.cmd`. */
+/**
+ * The Claude Code program: on the PATH, in the folder of its own installer, or in the npm package behind `claude.cmd`.
+ * The `claude.cmd` of npm does not run without a shell, so the program in its package is used.
+ */
 export function findClaude({ platform, env, homeDir, exists = existsSync }: Places): string | null {
   const isWindows = platform === 'win32';
   const file = isWindows ? 'claude.exe' : 'claude';
@@ -33,7 +36,10 @@ export function findClaude({ platform, env, homeDir, exists = existsSync }: Plac
   return candidates.find(exists) ?? null;
 }
 
-/** What Claude Code leaves in the environment of the programs it starts. The user's own settings (`CLAUDE_CODE_USE_BEDROCK`) stay. */
+/**
+ * What Claude Code leaves in the environment of the programs it starts. The user's own settings
+ * (`CLAUDE_CODE_USE_BEDROCK`) stay. With these it takes itself for one that runs inside another.
+ */
 const marks = /^(CLAUDECODE|CLAUDE_(PID|EFFORT)|CLAUDE_AGENT_SDK_VERSION|AI_AGENT|CLAUDE_CODE_(ENTRYPOINT|EXECPATH|SSE_PORT|TASK_LIST_ID|ENABLE_CFC|(SESSION|CHILD|MESSAGING|STARTER|STARTUP)_\w+))$/;
 
 /** The environment of the user without the marks of a Claude Code that this app may have been started from. */
@@ -64,6 +70,10 @@ async function answerRpc(tools: readonly AiTool[], { method, params = {} }: RpcM
   }
 }
 
+/**
+ * Turns off the built-in tools and the settings, MCP servers and slash commands of the user, so there is only our tool.
+ * Names no model, so it is the one the user has set.
+ */
 const args = (system: string) => [
   '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
   '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--mcp-config', JSON.stringify({ mcpServers: { [serverName]: { type: 'sdk', name: serverName } } }),
@@ -161,6 +171,7 @@ export function createClaudeCode({ workDir, ...places }: Deps): AiAgentProvider 
   const env = cleanEnv(places.env);
   const find = () => findClaude(places);
   return {
+    /** A sign-in that cannot be read counts as signed in: the conversation then shows the real error. */
     check: async () => {
       const program = find();
       if (!program) {

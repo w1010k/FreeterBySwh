@@ -70,6 +70,7 @@ interface Deps {
 const takeDownTimeoutMs = 2000;
 const tabGone = 'The tab is gone: the user closed it. Stop here.';
 
+/** Only a page in a `<webview>`: the id comes over IPC. */
 const guestOf = (id: unknown): WebContents | null => {
   const guest = typeof id === 'number' ? webContents.fromId(id) : undefined;
   return guest?.getType() === 'webview' ? guest : null;

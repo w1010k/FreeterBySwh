@@ -15,6 +15,10 @@
   flex-direction: row;
 }
 
+/**
+ * The border and the overlap of the tabs turn round: the open tab opens up, toward the worktable, and the list covers
+ * the top border. The opaque Add bar starts below it.
+ */
 .workflow-switcher-bar.is-bottom {
   border-bottom: none;
   border-top: 1px solid var(--freeter-workflowSwitcherBorder);
@@ -43,6 +47,11 @@
   }
 }
 
+/**
+ * No border along the worktable: each tab draws its own, and the open one leaves it out to join the worktable; the
+ * other sections keep it. The bar does not clip, since the palette opens over the worktable; the tab list scrolls by
+ * itself.
+ */
 .workflow-switcher-bar.is-vertical {
   flex-direction: column;
   height: auto;
@@ -104,6 +113,10 @@
     width: 100%;
     box-sizing: border-box;
     height: auto;
+    /**
+     * An empty name keeps the height of a line; a long one wraps. The right padding keeps the name clear of the action
+     * bar.
+     */
     min-height: 38px;
     min-width: 0;
     line-height: 1.4;
@@ -116,6 +129,7 @@
     word-break: keep-all;
   }
 
+  /** The select gives way first, before the Manage Projects button is cut off. */
   .workflow-switcher-bar-project-switcher-section .project-switcher {
     min-width: 0;
     flex: 1 1 auto;
@@ -170,8 +184,13 @@
   box-sizing: content-box;
   margin-bottom: -1px;
 
+  /** The sticky Add bar is opaque, so it takes the highlight over its own color. */
   &.is-drop-area {
     background-color: var(--freeter-workflowSwitcherDropAreaBackground);
+    /**
+     * Padding, not margin: the background of the sticky bar covers the gap, so no tab shows through. Alone in the list
+     * (no workflow yet) it keeps the gap it had before.
+     */
     .workflow-switcher-action-bar {
       background: linear-gradient(var(--freeter-workflowSwitcherDropAreaBackground), var(--freeter-workflowSwitcherDropAreaBackground)),
         var(--freeter-workflowSwitcherBackground);
@@ -181,6 +200,7 @@
   &:not(:hover)::-webkit-scrollbar {
     display: none;
   }
+  /** A tab scrolled in by the keyboard focus must not end up under the sticky Add bar. */
   scroll-padding-inline-end: 160px;
   scroll-padding-block-end: 40px;
 }
@@ -222,6 +242,10 @@
   margin-left: -1px;
 }
 
+/**
+ * Pushes the tabs to the right end. Not justify-content: flex-end, which would let overflowing tabs out on the left,
+ * out of reach; this margin becomes 0 then.
+ */
 .workflow-switcher-bar.is-shelf-left > .workflow-switcher::before {
   content: '';
   margin-left: auto;

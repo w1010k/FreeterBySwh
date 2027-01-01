@@ -27,6 +27,8 @@ function countedUnread(digits: string | undefined, plus: string | undefined, acc
  * The unread mark that web apps put in their page title, or undefined without one: a count in front ("(3) Chat"), Gmail's
  * count before the address ("Inbox (3) - a@b.c - Gmail"), "!" (Slack: a mention or a direct message), "*" or "•" (unread,
  * not counted). `prev`: what the page said before. An open mail does not tell the count of the inbox, so it stays.
+ * These are the formats seen in real titles. Gmail labels are known in Korean and English: in another language the mark
+ * goes away while a mail is open. A document named "(1) Summary" counts as one unread: the title does not tell.
  */
 export function parseUnread(pageTitle: string, prev?: PageUnread): PageUnread | undefined {
   const counted = /^\s*\((\d[\d,]*)(\+?)\)\s/.exec(pageTitle);
@@ -47,6 +49,7 @@ export function parseUnread(pageTitle: string, prev?: PageUnread): PageUnread | 
 }
 
 export const unreadDropDelayMs = 2000;
+/** A page that loads has no mark for a while. It ends, so a page that never stops loading does not keep an old number. */
 export const unreadDropDelayLoadingMs = 10000;
 
 const rank = (unread: PageUnread | undefined) => (unread ? 1 + unread.count * 4 + (unread.forYou ? 2 : 0) + (unread.more ? 1 : 0) : 0);
@@ -54,6 +57,7 @@ const rank = (unread: PageUnread | undefined) => (unread ? 1 + unread.count * 4 
 /**
  * Follows the title of one page. More unread shows at once. Less shows when it stays: a page can blink its title between
  * "(1) Chat" and other text, and a page that loads has no mark yet. The highest value seen in the wait is what is left.
+ * One for each page: for the sum, one blinking page would hold back the drop of another.
  */
 function createUnreadFollower(onChange: (unread: PageUnread | undefined) => void) {
   let shown: PageUnread | undefined;

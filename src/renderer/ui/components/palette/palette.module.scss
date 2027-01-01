@@ -47,6 +47,10 @@
   }
 }
 
+/**
+ * Floats over the content: in the flow, a side bar would push its tabs down, and a bottom bar would open it below the
+ * window. The border shows in forced colors (high contrast), which drop the shadow.
+ */
 .palette-section {
   position: absolute;
   top: 100%;
@@ -117,6 +121,7 @@ $sections: 'add', 'paste';
   }
 }
 
+/** Moved out of sight, because display: none or visibility: hidden stops a native drag. */
 .palette.hide-sections {
   .palette-section {
     transition: transform 0.01s;
@@ -148,6 +153,7 @@ $sections: 'add', 'paste';
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 14px;
+  /** More than the font size: overflow: hidden cuts the bottom of g, p and y at 14px. */
   line-height: 18px;
 }
 

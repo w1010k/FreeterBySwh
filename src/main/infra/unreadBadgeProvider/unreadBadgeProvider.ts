@@ -6,6 +6,11 @@
 import { UnreadBadge, UnreadBadgeProvider } from '@/application/interfaces/unreadBadgeProvider';
 import { app, BrowserWindow, nativeImage } from 'electron';
 
+/**
+ * Windows drops the overlay with the taskbar button when the window hides, so the last one is set again on `show`. Not
+ * checked on macOS and Linux. By the Electron docs: without a number macOS shows a dot and Linux nothing, Linux needs
+ * the right `.desktop` file name, and macOS the permission for notifications.
+ */
 export function createUnreadBadgeProvider(): UnreadBadgeProvider {
   const badges = new WeakMap<BrowserWindow, UnreadBadge | null>();
   const applyTo = (win: BrowserWindow) => {

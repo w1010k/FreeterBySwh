@@ -199,7 +199,10 @@ function formValues(text: string): URLSearchParams | null {
   return /=/.test(text) ? new URLSearchParams(text) : null;
 }
 
-/** Does the message hold something of `typed`, the text that was on the page? */
+/**
+ * Does the message hold something of `typed`, the text that was on the page? Looks in JSON, forms, URL encoding and
+ * binary data.
+ */
 function holdsTyped(data: string | Buffer, json: Json | undefined, typed: readonly string[]): boolean {
   const texts = typed.map(text => text.trim()).filter(Boolean);
   if (texts.length === 0) {
@@ -225,7 +228,10 @@ function holdsTyped(data: string | Buffer, json: Json | undefined, typed: readon
 const structureKey = /^(id|ids|uuid|type|table|pointer|space_?id|user_?id|block_?id|request_?id|req|transactions?|operations?|ops?|command|cmd|path|args?|value|values|data|payload|debug|version|v|ts|time|timestamp|updated_?at|at|parent|list|key|record|records|token|t|n|c|r|activity|notification|space_user|user|channel|thread|peer|page|block|set|update|patch|put|true|false|user_?action|action|unsaved_?transactions|\w+_id)$/i;
 const seenKey = /^(is_?)?(un)?(read|seen|viewed|visited|visits?|last_?(read|seen|visited|viewed)(_?(at|time|id|ts))?|read_?(at|time|state|status)|mark_?(as_?)?read|recently?_?(viewed|visited)?\w*|visited_?at)$/i;
 
-/** Does it change nothing but what was read or visited? One other field, and it does not. */
+/**
+ * Does it change nothing but what was read or visited? One other field, and it does not. Not asked about: opening it by
+ * hand marks it as well.
+ */
 function onlyMarksSeen(json: Json): boolean {
   let marks = false;
   let changesMore = false;
@@ -283,12 +289,14 @@ function endsWithNoun(path: string): boolean {
   return !end.includes('.') && !readFirstWords.has(first) && !writeWords.has(first);
 }
 
+/** Goes into a room, or becomes a member: the name does not tell which, so it stays unknown. */
 function joinsOrLeaves(name: string): boolean {
   return /^(join|leave|enter|exit)$/.test(wordsOf(last(nameParts(name)) ?? '')[0] ?? '');
 }
 
 const readsAlone = /^(ping|pong|heartbeat|hb|keepalive|ack|sub|unsub|subscribe|unsubscribe|history|hist|list|search|query|info|count|counts|read|seen|mark|typing|presence|resume|hello|init|connect|status|preview|suggest|replies|track|metrics?|log|logs|stats|poll|refresh|scroll|page|focus|blur|unfocus|profile|detail|details|view)$/;
 
+/** Reads by its name alone. Words with another meaning as well (`cursor`) are left out, so they stay unknown. */
 function surelyReads(name: string): boolean {
   const words = wordsOf(last(nameParts(name).filter(part => !isId(part))) ?? '');
   const reads = startReads(words);
@@ -306,6 +314,7 @@ interface GraphQl {
   kind: 'write' | 'read' | null;
 }
 
+/** A mutation writes and a query reads. An empty `query` is no GraphQL. */
 function graphQlOf(json: Json | undefined): GraphQl | null {
   const payload = isJsonObject(json) ? json.payload : undefined;
   const body = Array.isArray(json)
@@ -329,6 +338,10 @@ function mutationMarksSeen({ query, operationName }: GraphQl): boolean {
     && words.some(word => /^(read|seen|viewed|typing|presence|cursor)$/.test(word));
 }
 
+/**
+ * Leaves out the values, but not the names: without them a message that sends looks like what the page sends all the
+ * time (seen in a test).
+ */
 function keyOf(m: OutgoingMessage, path: string, json: Json | undefined, names: readonly string[]): string {
   const head = m.channel === 'http' ? `${m.method} ${withoutIds(path)} ` : '';
   if (json !== undefined) {
@@ -393,7 +406,10 @@ function namesOf(m: OutgoingMessage, json: Json | undefined, graphQl: GraphQl | 
   return { names, actions, path };
 }
 
-/** Hosts that do nothing but count visits. The pages of the same company are not among them. */
+/**
+ * Hosts that do nothing but count visits. The pages of the same company are not among them. Only add a host that is
+ * sure. Text of the user is asked about even on its way there.
+ */
 const countingHosts = /^(nlog|wcs)\.naver\.(com|net)$/i;
 
 function isAnalytics(name: string, json: Json | undefined): boolean {
@@ -451,7 +467,10 @@ const actionInQuery = /^(action|act|actn?|cmd|command|method|op|oper|operation|m
 const isOff = /^(|0|false|no|n|off|null|undefined)$/i;
 const aboutIt = /^(docs?|help|guides?|reference|manual|wiki|blog|learn|support)$/i;
 
-/** What a name (a part of the path, or what a query calls the action) says that it does. */
+/**
+ * What a name (a part of the path, or what a query calls the action) says that it does. A word that destroys counts at
+ * either end of the name. The others do not in the name of a list or a history (`cancelList.do`).
+ */
 function deedOf(name: string): 'destroys' | 'does' | null {
   const words = wordsOf(name);
   const [first, second = ''] = words;
@@ -475,7 +494,8 @@ const isThing = (part: string) => /^[\d,]+$|^[0-9a-f-]{12,}$/i.test(part) || (/\
 /**
  * A GET whose address says that it does something, such as `delete.do?no=3`, `/orders/3/cancel` or `proc.php?mode=delete`. Not a
  * file (`delete.png`), nor a page about it (`cancel-policy`). `opensPage`: it opens a page, whose address is often only named after
- * what one can do there, so it has to say to what, or be a script of the server.
+ * what one can do there, so it has to say to what, or be a script of the server. Nor the way back from a sign-in
+ * (`/auth/confirm?code=…`), nor a manual (`/docs/delete/…`).
  */
 export function getDoesSomething(url: string, opensPage = false): boolean {
   const { pathname, searchParams } = new URL(url);
@@ -512,7 +532,11 @@ export function getDoesSomething(url: string, opensPage = false): boolean {
 
 const seenWords = /^(update|set|mark|send|as|all|auto|read|seen|viewed|unread|status|state|receipt|receipts|flag|last|visit|time|at|message|messages|channel|mail|doc|notification|notifications)$/;
 
-/** `known`: the keys of what left the page while nobody did anything. `typed`: the text on the page before the action, search fields aside. */
+/**
+ * `known`: the keys of what left the page while nobody did anything. `typed`: the text on the page before the action,
+ * search fields aside. The first rule that fits wins: another order gives other answers. A GET that does something is
+ * learned with its whole query, so another target is not taken for the same.
+ */
 export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>, typed: readonly string[]): Outgoing {
   const isHttp = m.channel === 'http';
   const method = (m.method ?? '').toUpperCase();

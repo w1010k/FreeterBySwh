@@ -9,17 +9,23 @@ import { translateMaxChars, translateMaxItems, translateMaxTextChars } from '@co
 /** Logged by the page (debounced) when its text changed after a translation. The widget then translates the new text. */
 export const TRANSLATE_MUTATION_MARKER = '__FREETER_WEBPAGE_TRANSLATE_MUTATED__';
 
+/**
+ * Code, what the user types, and what is marked as not to be translated. The text in `svg` and `math` is part of a
+ * drawing.
+ */
 const skipSelector = [
   'script', 'style', 'noscript', 'template', 'textarea', 'input', 'select', 'code', 'pre', 'kbd', 'samp', 'svg', 'math',
   '[contenteditable=""]', '[contenteditable="true"]', '[contenteditable="plaintext-only"]', '[translate="no"]', '.notranslate'
 ].join(',');
 
 const signalQuietMs = 500;
+/** So a page that never stops changing (a ticker, "is typing") is translated too. */
 const signalMaxWaitMs = 2000;
 
 /**
  * Run on dom-ready: keeps console.log as the page first had it. Many sites replace console.log with a no-op later in
  * production; the translation signal must still reach the widget. Ceiling: a page that replaces it before dom-ready.
+ * Needed while translation is off too: turning it on later is too late.
  */
 export const translateLogCaptureJs = `
 (function() {
@@ -30,6 +36,8 @@ export const translateLogCaptureJs = `
 /**
  * Returns the next batch of texts to translate (an empty array when nothing is left) and keeps it as `pending`.
  * The first call on a page also starts watching it, so text that a web app renders later is translated too.
+ * `window.__freeterTranslate` goes away with the page. Its `done` keeps the nodes the page removed: a web app can put
+ * them back (tab panels, virtual lists), and Show original must restore those too.
  */
 export const translateCollectJs = `
 (function(maxItems, maxChars, maxTextChars, skip, marker, quietMs, maxWaitMs) {

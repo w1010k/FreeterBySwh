@@ -49,7 +49,8 @@ interface EndSoundSettingsProps<S extends EndSoundFields> {
 
 /**
  * Timer's "End Sound" and "End Sound Volume" setting blocks, with the Test Sound
- * button next to the sound picker.
+ * button next to the sound picker. 0% is a right choice though falsy, so the volume is checked for NaN, not replaced
+ * with `|| fallback`.
  */
 export function EndSoundSettings<S extends EndSoundFields>({idPrefix, settings, updateSettings}: EndSoundSettingsProps<S>) {
   const endSound = useAudioFile(timerEndSoundFilesById[settings.endSound]?.path || '', settings.endSoundVol);

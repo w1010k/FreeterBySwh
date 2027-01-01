@@ -9,6 +9,7 @@
   left: 0;
   right: 0;
   height: var(--app-title-bar-height);
+  /** Keeps the title clear of the window buttons, which the OS draws here. */
   padding-right: 140px;
   display: flex;
   align-items: center;
@@ -16,6 +17,7 @@
   color: var(--freeter-componentColor);
   font-size: 13px;
   user-select: none;
+  /** The OS moves and maximizes the window. */
   -webkit-app-region: drag;
 }
 

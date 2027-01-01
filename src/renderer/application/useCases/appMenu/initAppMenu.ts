@@ -38,7 +38,10 @@ type Deps = {
   processProvider: ProcessProvider;
   shellProvider: ShellProvider;
   appDataBackupProvider: AppDataBackupProvider;
-  /** Writes the pending (debounced) app state and widget data now, so a backup holds the last changes. */
+  /**
+   * Writes the pending (debounced) app state and widget data now, so a backup holds the last changes. The writes are
+   * sent before the backup request but not awaited, so this is not guaranteed.
+   */
   flushAppData: () => void;
   toggleEditModeUseCase: ToggleEditModeUseCase;
   toggleMenuBarUseCase: ToggleMenuBarUseCase;

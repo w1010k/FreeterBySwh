@@ -6,8 +6,13 @@
 import { RefObject, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { translateApplyJs, translateCollectJs, translateLogCaptureJs, translateRestoreJs } from '@/widgets/webpage/translate';
 
+/**
+ * Limits a page that keeps adding text while it is translated. The rest of a page with more than 20 x
+ * `translateMaxItems` text nodes waits until its text changes again (D78).
+ */
 const translateMaxRounds = 20;
 
+/** A page without an origin (file:, data:, about:) goes by its whole URL, so two local files are not the same site. */
 function translateScope(url: string): string {
   try {
     const { origin } = new URL(url);
@@ -47,6 +52,7 @@ export function createPageTranslation({ getPage, translateTexts, onChange }: {
   let scope = '';
   let isRunning = false;
   let runAgain = false;
+  /** Also set when a request of the user joins a run in the background, so the user sees its status. */
   let showStatus = false;
 
   const update = (patch: Partial<PageTranslationState>) => {
@@ -57,6 +63,10 @@ export function createPageTranslation({ getPage, translateTexts, onChange }: {
     getPage()?.executeJavaScript(translateRestoreJs).catch(() => undefined);
   };
 
+  /**
+   * True when the translation service failed while translation is on. Rejects when a script fails, which is normal
+   * while the page moves on: dom-ready asks for a new run.
+   */
   const translateRounds = async (): Promise<boolean> => {
     for (let round = 0; round < translateMaxRounds && state.on; round++) {
       const page = getPage();
@@ -81,6 +91,10 @@ export function createPageTranslation({ getPage, translateTexts, onChange }: {
     return false;
   };
 
+  /**
+   * A script that fails in a page that is not loading (a crashed guest) is a failure. A detached webview throws here,
+   * and counts as moving on.
+   */
   const isPageLoading = () => {
     try {
       return getPage()?.isLoading() ?? false;

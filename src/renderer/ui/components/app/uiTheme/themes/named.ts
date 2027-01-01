@@ -10,9 +10,10 @@ import { lightTheme } from '@/ui/components/app/uiTheme/themes/light';
 type UiTheme = typeof darkTheme;
 
 /**
- * The colors of a named theme. Text colors are 4.5:1 or more and the control edge 3:1 or more on the backgrounds
- * they are drawn on (tests/renderer/ui/components/app/uiTheme/contrast.spec.ts). Where a theme's own color fell short,
- * it was moved toward the text color just enough.
+ * The colors of a named theme, from the palette the theme published (Solarized: Ethan Schoonover, One Dark: Atom).
+ * Text colors are 4.5:1 or more and the control edge 3:1 or more on the backgrounds they are drawn on
+ * (tests/renderer/ui/components/app/uiTheme/contrast.spec.ts). Where a theme's own color fell short, it was moved
+ * toward the text color just enough.
  */
 interface ThemePalette {
   /** Top bar, tab bar, side panels, settings screens. */
@@ -31,8 +32,7 @@ interface ThemePalette {
   accentText: string;
   danger: string;
   input: string;
-  /** The edge of a control: input, select, textarea (globals.scss draws the textarea with inputBorder). `border` draws
-   * the separator lines (textareaBorder). */
+  /** The edge of a control: input, select, textarea. */
   controlBorder: string;
   /** List item under the pointer. */
   hover: string;

@@ -4,6 +4,10 @@
  */
 
 const mockReleases: Array<() => void> = [];
+/**
+ * The "disk" is this one value. Every write of a temp file is held until the test releases it, so the test decides when
+ * the bytes land and what a read issued meanwhile gives.
+ */
 let mockDisk = 'old';
 jest.mock('node:fs/promises', () => ({
   mkdir: jest.fn(async () => undefined),

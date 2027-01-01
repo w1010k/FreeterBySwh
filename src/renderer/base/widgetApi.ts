@@ -46,7 +46,9 @@ export interface WidgetHeaderTabs {
    */
   onAdd?: () => void;
   addTitle?: string;
-  /** A second line of the tooltip of +. */
+  /**
+   * A second line of the tooltip of +. Not part of its accessible name.
+   */
   addHint?: string;
   /** Given: a button next to + shows these choices (e.g. which shell a new tab runs). */
   addMenu?: MenuItems;
@@ -213,7 +215,10 @@ export type WidgetApiModuleName = keyof WidgetApiModules;
 
 export interface WidgetApi extends WidgetApiCommon, WidgetApiModules { }
 
-/** What the widget shell does when a widget publishes something through the common part of its API. */
+/**
+ * What the widget shell does when a widget publishes something through the common part of its API. A new one also needs
+ * a no-op for the preview (getWidgetApi.ts) and the view model of the shell; the type check finds a missing one.
+ */
 export interface WidgetApiHandlers {
   readonly updateActionBar: (actionBarItems: ActionBarItems) => void;
   readonly setHeaderTabs: (tabs: WidgetHeaderTabs | null) => void;

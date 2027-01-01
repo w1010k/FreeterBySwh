@@ -69,8 +69,8 @@ CI (`.github/workflows/ci.yml`)와 같은 순서로 실행한다. 4단계 모두
 
 - 작업 2개 (linux, windows)가 `needs:`로 직렬 실행된다. macOS는 빌드하지 않는다 (decisions.md D59). 각 작업은 `yarn install`, `yarn run prod`, `yarn run cd:package-draft`
   (`electron-builder --publish always`)를 실행한다.
-- 직렬화 이유는 `docs/기능 지도.md`의 `.github/workflows/cd.yml` 절에 있다. 병렬 실행하면 두 작업이 각자 초안을 만들어 같은 태그의 초안이 여러 개 생기고 자산이 나뉜다 (swh.10에서 발생). 대가는 약 2배의 실행 시간이다.
-- CI와 CD 모두 `git+ssh` 의존성 URL을 HTTPS로 바꾸는 `git config url.insteadOf` 설정을 둔다.
+- 직렬로 두는 이유: `electron-builder --publish always`는 태그의 초안 릴리스를 찾거나 만든다. 병렬로 실행하면 두 작업이 "초안 없음, 새로 만듦"에서 경쟁해 같은 태그의 초안이 여러 개 생기고 자산이 나뉜다 (swh.10에서 발생). 직렬이면 첫 작업이 만든 초안을 다음 작업이 다시 쓴다. 대가는 약 2배의 실행 시간이다. `--publish never`로 빌드하고 작업 하나가 올리는 방식으로 바꾸지 않는 한 다시 병렬로 두지 않는다.
+- CI와 CD 모두 `git+ssh` 의존성 URL을 HTTPS로 바꾸는 `git config url.insteadOf` 설정을 둔다. 일부 전이 의존성 (예: `@electron/node-gyp`)이 `git+ssh://` 주소로 잠겨 있고, 러너에는 SSH 키가 없다.
 
 #### 릴리스 주의점
 
@@ -87,7 +87,7 @@ CI (`.github/workflows/ci.yml`)와 같은 순서로 실행한다. 4단계 모두
 
 #### 같은 태그의 초안 중복 복구
 
-swh.10에서 발생했다 (`docs/기능 지도.md`의 `.github/workflows/cd.yml` 절). CD를 다시 병렬화하면 재발할 수 있다. 아래 절차는 swh.10 복구의 로컬 기록이다.
+swh.10에서 발생했다 (위 "CD 구성"). CD를 다시 병렬화하면 재발할 수 있다. 아래 절차는 swh.10 복구의 로컬 기록이다.
 
 1. 확인:
    `gh api repos/w1010k/FreeterBySwh/releases --jq '.[] | select(.tag_name=="v<ver>") | "id=\(.id) draft=\(.draft) assets=\(.assets|length)"'`.

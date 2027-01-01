@@ -45,6 +45,10 @@ export function sumUnread(sources: readonly UnreadSource[]): Unread | null {
   };
 }
 
+/**
+ * A mention or a direct message turns the number red instead of replacing it, which would lose one of the two. The
+ * label says it too, not the color alone. D98.
+ */
 export function createUnreadBadge({ count, more, forYou }: Unread): UnreadBadge {
   if (count === 0) {
     return { text: forYou ? '!' : '', label: forYou ? 'Unread, for you' : 'Unread', urgent: forYou };

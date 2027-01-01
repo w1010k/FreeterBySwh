@@ -99,6 +99,10 @@ describe('Store', () => {
 
     it('should keep init state, if StateStorage has invalid data', done => {
       const initState = { state: 'init state' };
+      /**
+       * A merge that really joins the two: with one that ignores the stored state, the test would pass although
+       * loadState let the invalid data through.
+       */
       const merge = (s: typeof initState, ps: object) => ({ ...s, ...ps });
       const [store] = createStore({
         stateStorage: fixtureStateStorageWithInvalidData({ 'invalid': 'data' })

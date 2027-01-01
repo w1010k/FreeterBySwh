@@ -44,7 +44,8 @@ export function scheduleBackgroundEnd(widgetId: string, dueMsecs: number, fire: 
 
 /**
  * Cancels the pending end of a deleted widget and refuses later ones. The delete hook runs before React unmounts
- * the widget, so the unmount would otherwise schedule an end for a widget that is gone.
+ * the widget, so the unmount would otherwise schedule an end for a widget that is gone. Ids are not used again, so the
+ * set of deleted ids may stay for the session.
  */
 export function forgetBackgroundEnd(widgetId: string): void {
   deletedWidgetIds.add(widgetId);

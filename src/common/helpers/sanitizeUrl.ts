@@ -7,7 +7,9 @@ const localhostWithPortRe = /^localhost:\d{1,5}(?:[/?#]|$)/i;
 
 /**
  * Returns the url when it parses, else the url with `defPrefix`, else ''. `localhost:<port>` parses as a url with the
- * scheme "localhost:", so it gets `http://` instead (a local dev server, as browsers treat it).
+ * scheme "localhost:", so it gets `http://` instead (a local dev server, as browsers treat it). Other `host:port` forms
+ * are left alone: they look like a scheme (tel:123456). What it returns always parses with `new URL()`, since callers
+ * parse it again; a port out of range gives an empty string.
  */
 export function sanitizeUrl(url: string, defPrefix: string = 'https://'): string {
   url = url.trim();

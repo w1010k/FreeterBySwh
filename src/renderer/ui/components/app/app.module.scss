@@ -18,6 +18,10 @@
   flex-grow: 1;
 }
 
+/**
+ * The same order of children for every bar position; only the flex direction moves the bar (features-core.md "앱 루트
+ * 레이아웃").
+ */
 .body-layout {
   flex-grow: 1;
   display: flex;
@@ -38,6 +42,10 @@
   flex-direction: row-reverse;
 }
 
+/**
+ * Takes no space, so the worktable touches the bar. The pseudo-element over the edge is the part to grab: it sends its
+ * mouse events to this element. Above the bar (z-index 2), or the bar would cover half of it.
+ */
 .workflow-bar-resizer {
   position: relative;
   flex: 0 0 auto;

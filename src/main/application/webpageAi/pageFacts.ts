@@ -6,6 +6,16 @@
 /**
  * An expression that runs in an isolated world of a page, where neither the page nor the AI can change it. Its value is an object
  * with functions that read the page.
+ * Kept as text: main has no DOM types, and all of it has to be sent to the page.
+ *
+ * - The value of a password, card or code field is `(hidden)`.
+ * - `around`: the text that tells which one of many is meant. The row or list item around it, else the nearest box whose
+ *   siblings have the same button, else the nearest box with some text. Not the text of a dialog: the card shows that anyway.
+ * - `readText`: only what is shown, without fields and the names of other buttons, and with limits, so a large page is not slow.
+ * - `withoutSecrets`: hides card numbers and Korean resident numbers. Account numbers stay, to check a transfer by them.
+ * - `isDocument`: looks at the boxes around the caret too, because a large editor can have a field for comments in it.
+ * - `drafts`: what the user seems to have written. A one-line field counts when its value is not the first one, or when the
+ *   user touched it: React puts the typed text into the first value as well.
  */
 export const pageFactsScript = String.raw`(() => {
   const squeeze = s => (s || '').replace(/\s+/g, ' ').trim();

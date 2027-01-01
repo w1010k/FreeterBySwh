@@ -41,6 +41,7 @@ function buttonOf({ button, buttons = 0 }: MouseParams): MouseButton | undefined
   return buttons & 1 ? 'left' : buttons & 2 ? 'right' : buttons & 4 ? 'middle' : undefined;
 }
 
+/** CDP counts in pixels of the page and Electron in pixels of the window, so the zoom is multiplied in. */
 function toMouseEvent(params: MouseParams, zoom: number): Electron.MouseInputEvent | Electron.MouseWheelInputEvent {
   const types = { mousePressed: 'mouseDown', mouseReleased: 'mouseUp', mouseMoved: 'mouseMove', mouseWheel: 'mouseWheel' } as const;
   const button = buttonOf(params);
@@ -81,6 +82,7 @@ function toKeyEvents(params: KeyParams): Electron.KeyboardInputEvent[] {
 
 const twoFrames = 'new Promise(done => { const timer = setTimeout(done, 60); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); done(); })); })';
 
+/** The SDK knows an error of the browser by its `code`. */
 export class EgoBrowserError extends Error {
   constructor(message: string, readonly code: string) {
     super(message);
@@ -140,10 +142,13 @@ export function createEgoBridge({ host, gate, focusKeeper, userAgentFor, onPages
   const pages = new Map<string, AiPage>();
   /** Every page the debugger is connected to: the gate stays a moment longer than the AI. */
   const connected = new Map<Electron.WebContents, AiPage>();
-  /** The pages that the gate is being put on, or taken off. */
+  /**
+   * The pages that the gate is being put on, or taken off. To cut in would take off what was just put on.
+   */
   const changing = new Map<Electron.WebContents, Promise<unknown>>();
   /** The pages the AI wants since the last `endWork`. */
   const wanted = new Set<Electron.WebContents>();
+  /** Counts the works. A page that is ready only after `endWork` is given back at once, or its tab would stay locked. */
   let turn = 0;
   /** Delivers a CDP event or answer to the SDK. */
   let emitJson: (json: string) => void = () => undefined;
@@ -251,7 +256,10 @@ export function createEgoBridge({ host, gate, focusKeeper, userAgentFor, onPages
     }
   };
 
-  /** A page without the focus acts as if it had it. It also keeps drawing then, even when nobody sees it. */
+  /**
+   * A page without the focus acts as if it had it. It also keeps drawing then, even when nobody sees it. Turned off at
+   * the end: a hidden tab would go on drawing 60 times a second.
+   */
   const emulateFocus = ({ guest }: AiPage, enabled: boolean) => (
     guest.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled }).catch(() => undefined)
   );
