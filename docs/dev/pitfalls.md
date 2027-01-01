@@ -583,6 +583,14 @@
 - 규칙: SDK가 페이지에 무언가를 하는 새 길이 생기면 `gate.ts` `around`에 먼저 넣는다. `egoSource.spec.ts`가 `dispatchEvent`를 부르는 SDK 파일과 함수 이름을 확인한다.
 - 근거: CHANGES #129, `src/main/infra/webpageAi/gate.ts`
 
+#### Webpage의 AI: 일이 끝나자마자 떨어지는 문지기
+
+- 출처: `[fork #129]`
+- 증상: AI가 연 페이지가 0.3초 뒤 스스로 삭제 주소로 넘어갔다. 일하는 중이면 물었지만, AI의 일이 먼저 끝나면 묻지 않고 서버에 닿았다 (2027-01-02, 실제 앱 시험).
+- 원인: 문서가 열리면 (`openDocument`) 그 전의 이동과 동작을 지우고 `opened`에만 남긴다. 요청을 판정할 때는 `opened`를 보았지만, 문지기가 남을지 정하는 `mayStillSend`는 보지 않았다.
+- 규칙: 요청이 AI의 것인지 판정하는 데 쓰는 기록을 더하면 `mayStillSend`에도 더한다. 일하는 중에만 시험하면 드러나지 않으므로 일이 끝난 뒤도 함께 시험한다.
+- 근거: `src/main/infra/webpageAi/gate.ts` `mayStillSend`, D101
+
 #### 읽기 말로 시작하지만 일을 하는 이름
 
 - 출처: `[fork #129]`

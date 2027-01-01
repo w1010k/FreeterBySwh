@@ -773,3 +773,62 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
   }
   return result('unknown', senses.includes('read') ? `“${nameOf('read')}” may read` : 'Its name does not tell what it does');
 }
+
+/** Takes out what stands in brackets, from the inside out. */
+function withoutNested(text: string, innermost: RegExp): string {
+  let left = text;
+  for (let before = ''; before !== left;) {
+    before = left;
+    left = left.replace(innermost, ' ');
+  }
+  return left;
+}
+/** The name of a GraphQL mutation and of all it calls, without what it asks back of them. */
+function mutationNames(query: string): readonly string[] {
+  const plain = withoutNested(query.replace(/"""[\s\S]*?"""|"(?:[^"\\]|\\.)*"/g, ' '), /\([^()]*\)/g);
+  const start = /\bmutation\b\s*(\w*)[^{]*\{/.exec(plain);
+  if (!start) {
+    return [];
+  }
+  const [called] = withoutNested(plain.slice(start.index + start[0].length), /\{[^{}]*\}/g).split('}');
+  return [start[1], ...[...called.matchAll(/(?:\w+\s*:\s*)?(\w+)/g)].map(([, name]) => name)];
+}
+
+/** Words of something that cannot be taken back. Not those that a page also uses while it opens: `sendBeacon`, `/consent/accept`. */
+const cannotBeUndone = /^(delete|del|remove|erase|destroy|purge|wipe|pay|approve|reject|cancel|withdraw|transfer|terminate|deactivate)$/;
+/** What a page tidies up for itself while it opens. */
+const ownUpkeep = /^(sessions?|tokens?|locks?|temp|tmp|caches?|presence|typing|viewers?|push|fcm|cookies?)$/;
+/** Behind a deed or a thing in a path they say how or which, not what: `/delete/all`, `/session/expired`. */
+const saysWhich = /^(all|selected|confirm|submit|ok|proc|me|current|expired|old)$/i;
+
+/**
+ * Whether the name of a request says for sure that it cannot be undone. For what a page that the AI opened sends by itself: to ask
+ * about every write there would ask on most sites, about sign-ins and statistics. Of a GET only what destroys counts: a page loads
+ * the button for paying from `/ui/pay`. The names of events in a body do not count, a page reports `todo_delete` later on. D101.
+ */
+export function saysIrreversible(m: OutgoingMessage): boolean {
+  const isGet = (m.method ?? '').toUpperCase() === 'GET';
+  if (m.channel !== 'http' || (isGet && !getDoesSomething(m.url)) || !/^(write|unknown)$/.test(classifyOutgoing(m, new Set(), []).cls)) {
+    return false;
+  }
+  const json = typeof m.data === 'string' ? parseJson(m.data) : undefined;
+  const graphQl = graphQlOf(json);
+  const { actions, path, params } = namesOf(m, json, graphQl);
+  const parts = namedParts(path).map(part => part.replace(serverScript, '')).filter(part => !saysWhich.test(part));
+  const end = last(parts) ?? '';
+  const thing = last(parts.filter(part => deedOf(part) === null)) ?? '';
+  const isDelete = [m.method, params.find(([name]) => name === '_method')?.[1]].some(method => /^delete$/i.test(method ?? ''));
+  const inParams = params.filter(([param, value]) => paramDoes(param, value, end)).map(([param, value]) => {
+    const name = param.replace(/\[.*$/, '');
+    return destroys.test(name) ? name : value === 'rm' ? 'delete' : value;
+  });
+  const signsIn = path.split('/').some(part => signIn.test(part));
+  return [end, ...actions, ...inParams, ...mutationNames(graphQl?.query ?? ''), isDelete ? 'delete' : ''].some(name => {
+    const words = wordsOf(name);
+    const deed = deedOf(name);
+    if (deed === null || (isGet && deed !== 'destroys') || !words.some(word => cannotBeUndone.test(word))) {
+      return false;
+    }
+    return deed === 'destroys' ? ![...words, ...wordsOf(thing)].some(word => ownUpkeep.test(word)) : !(signsIn && words.some(word => /^(approve|reject|cancel)$/.test(word)));
+  });
+}

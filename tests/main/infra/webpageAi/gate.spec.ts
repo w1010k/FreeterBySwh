@@ -87,8 +87,11 @@ async function setup(facts: Partial<ElementFacts> = {}, { drafts = [], startUrl 
   }) as unknown as Request;
   const post = (text: string) => decide(requestOf(text));
   const get = (path: string, resourceType: string, id = 1) => decide({ id, method: 'GET', url: site + path, resourceType } as unknown as Request);
+  const postTo = (path: string, more: object = {}) => decide(requestOf('', { url: site + path, ...more }));
   const postElsewhere = (text: string, more: object) => decideOther(requestOf(text, more));
+  const startWay = () => guest.emit('did-start-navigation', { isMainFrame: true, isSameDocument: false, initiator: {} } as never);
   const goTo = (next: string) => {
+    startWay();
     url = next;
     guest.emit('did-navigate', {} as never, next, 200, 'OK');
   };
@@ -111,8 +114,8 @@ async function setup(facts: Partial<ElementFacts> = {}, { drafts = [], startUrl 
   const replace = () => { isSame = false; };
   const fillSecrets = (more: Partial<typeof secrets>) => { secrets = { ...secrets, ...more }; };
   return {
-    replace, surround, enterAddsLine, fillSecrets, pressed, requests, gate, page, confirm, run, command, click, post, get, postElsewhere, commands,
-    onRefusedAfterwards, onUnheld, show, goTo, type, told, evaluated, leave
+    replace, surround, enterAddsLine, fillSecrets, pressed, requests, gate, page, confirm, run, command, click, post, postTo, get, postElsewhere,
+    commands, onRefusedAfterwards, onUnheld, show, startWay, goTo, type, told, evaluated, leave
   };
 }
 
@@ -296,6 +299,50 @@ describe('createGate()', () => {
     expect(await leaving).toBe(true);
   });
 
+  it.each([
+    ['an address', 'Page.navigate', { url: `${site}/go` }], ['a reload', 'Page.reload', {}], ['a click', 'Input.dispatchMouseEvent', { type: 'mousePressed', x: 1, y: 1 }]
+  ])('stays for where the page that the AI opened with %s goes on to by itself, until the user touches it', async (_, method, params) => {
+    const { leave, gate, page, command, get, goTo, confirm, requests } = await setup({ text: 'Continue', name: 'Continue', context: [] });
+    await command(method, params);
+    goTo(`${site}/go`);
+    const leaving = leave();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    expect(requests.remove).not.toHaveBeenCalled();
+    expect(await get('/item/3', 'mainFrame', 2)).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockResolvedValueOnce(false);
+    expect(await get('/item/delete?id=3', 'mainFrame', 3)).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    gate.usedByUser(page);
+    expect(await leaving).toBe(true);
+    expect(requests.remove).toHaveBeenCalledWith(page.guest);
+  });
+
+  it('stays on a page that the AI opened no longer than what it does by itself may be the AI\'s', async () => {
+    const { leave, command, goTo, requests } = await setup();
+    await command('Page.navigate', { url: `${site}/go` });
+    goTo(`${site}/go`);
+    const leaving = leave();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    expect(requests.remove).not.toHaveBeenCalled();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000);
+    expect(await leaving).toBe(true);
+    clock.mockRestore();
+  });
+
+  it.each([
+    ['the user opened', async () => undefined],
+    ['the user let the AI open, so where it leads on to is not asked about', async (command: (method: string, params: object) => Promise<unknown>) => { await command('Page.navigate', { url: `${site}/boardDelete.do?no=3` }); }]
+  ])('leaves at once a page that %s', async (_, open) => {
+    const { leave, command, goTo, requests } = await setup();
+    await open(command as never);
+    goTo(`${site}/boardDelete.do?no=3`);
+    const leaving = leave();
+    await new Promise(resolve => setTimeout(resolve, 40));
+    expect(requests.remove).toHaveBeenCalledTimes(1);
+    expect(await leaving).toBe(true);
+  });
+
   it('stays when the AI comes back before it has left', async () => {
     const { leave, gate, page, click, requests } = await setup({ text: 'Continue', name: 'Continue', context: [] });
     await click();
@@ -405,6 +452,394 @@ describe('createGate()', () => {
     expect(confirm).toHaveBeenCalledTimes(2);
     gate.usedByUser(page);
     expect(gate.isActing(page)).toBe(false);
+  });
+
+  it.each([['a form', 'mainFrame'], ['a request', 'xhr']])('asks about %s that the page the AI opened sends by itself, only when its name says for sure that it cannot be undone', async (_, resourceType) => {
+    const { gate, page, command, goTo, postTo, confirm } = await setup();
+    await command('Page.navigate', { url: `${site}/go` });
+    goTo(`${site}/go`);
+    for (const path of ['/login.do', '/saml/acs', '/g/collect', '/api/sendHeartbeat', '/common/deleteSession.do', '/api/messages', '/x7']) {
+      expect(await postTo(path, { resourceType })).toBe(true);
+    }
+    expect(confirm).not.toHaveBeenCalled();
+    confirm.mockResolvedValueOnce(false);
+    expect(await postTo('/board/delete.do', { resourceType })).toBe(false);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ kind: 'outgoing', sends: [expect.objectContaining({ to: `${site}/board/delete.do` })] }));
+    gate.startTurn();
+    gate.usedByUser(page);
+    expect(await postTo('/board/delete.do', { resourceType })).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    '/member/secession.do', '/api/checkout', '/api/transfers', '/mail/send.do', '/api/purchase', '/member/memberOut.do'
+  ])('asks about %s after a click of the AI, though not when the page that it opened sends that by itself', async path => {
+    const own = await setup();
+    await own.command('Page.navigate', { url: `${site}/go` });
+    own.goTo(`${site}/go`);
+    expect(await own.postTo(path)).toBe(true);
+    expect(own.confirm).not.toHaveBeenCalled();
+    const { click, command, goTo, postTo, confirm } = await setup({ text: 'Continue', name: 'Continue', context: [] });
+    await command('Page.navigate', { url: `${site}/go` });
+    goTo(`${site}/go`);
+    await click();
+    confirm.mockResolvedValueOnce(false);
+    expect(await postTo(path)).toBe(false);
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ kind: 'outgoing', target: 'Continue' }));
+  });
+
+  it('asks about that also when its name is known only from that list, and while the AI types on the page', async () => {
+    const { command, goTo, postTo, confirm } = await setup({ tag: 'textarea', editable: true, text: '', name: 'Message' });
+    await command('Page.navigate', { url: `${site}/go` });
+    goTo(`${site}/go`);
+    confirm.mockResolvedValue(false);
+    expect(await postTo('/api/account/deactivate')).toBe(false);
+    const typing = await setup({ tag: 'textarea', editable: true, text: '', name: 'Message' });
+    await typing.command('Page.navigate', { url: `${site}/go` });
+    typing.goTo(`${site}/go`);
+    await typing.command('Input.insertText', { text: 'Hi' });
+    typing.confirm.mockResolvedValue(false);
+    expect(await typing.postTo('/api/messages')).toBe(true);
+    expect(await typing.postTo('/appr/approve.do')).toBe(false);
+  });
+
+  it('does not count the time that the user reads the question: what was refused stays refused when the page tries again', async () => {
+    const { gate, page, command, goTo, postTo, confirm } = await setup();
+    await command('Page.navigate', { url: `${site}/go` });
+    goTo(`${site}/go`);
+    const opened = Date.now();
+    const clock = jest.spyOn(Date, 'now');
+    let second: Promise<boolean> | undefined;
+    confirm.mockImplementationOnce(async () => {
+      clock.mockReturnValue(opened + 15_000);
+      second = postTo('/board/cancel.do');
+      return false;
+    });
+    confirm.mockResolvedValue(false);
+    expect(await postTo('/board/delete.do')).toBe(false);
+    expect(await postTo('/board/delete.do')).toBe(false);
+    expect(await second).toBe(false);
+    clock.mockReturnValue(opened + 26_000);
+    expect(await postTo('/board/delete.do')).toBe(true);
+    gate.startTurn();
+    confirm.mockImplementationOnce(async () => {
+      expect(gate.isActing(page)).toBe(false);
+      return false;
+    });
+    await expect(command('Page.navigate', { url: 'https://other.test/' })).rejects.toThrow('refused');
+    clock.mockRestore();
+  });
+
+  it('asks about what the AI does next on a page that the user allowed, also after that page went on by itself', async () => {
+    const { command, click, goTo, get, confirm, show } = await setup({ text: 'Continue', name: 'Continue', context: [] });
+    await command('Page.navigate', { url: `${site}/boardDelete.do?no=3` });
+    goTo(`${site}/boardDelete.do?no=3`);
+    goTo(`${site}/list`);
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    expect(await get('/board/delete_ok.do?no=3', 'mainFrame', 2)).toBe(true);
+    show({ url: `${site}/list` });
+    await click();
+    confirm.mockClear();
+    confirm.mockResolvedValueOnce(false);
+    expect(await get('/item/delete?id=4', 'mainFrame', 3)).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks about what the page that the AI opened sends also after the mouse moved there, and refuses it without a question after a stop', async () => {
+    const { gate, command, goTo, postTo, confirm } = await setup();
+    await command('Page.navigate', { url: `${site}/go` });
+    goTo(`${site}/go`);
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    confirm.mockResolvedValueOnce(false);
+    expect(await postTo('/api/account/deactivate')).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    gate.startTurn();
+    gate.stop();
+    expect(await postTo('/api/account/deactivate', { id: 2 })).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  describe('on a page that the AI opened', () => {
+    const openPage = async (facts: Partial<ElementFacts> = { text: 'Continue', name: 'Continue', context: [] }, path = '/go') => {
+      const opened = await setup(facts);
+      await opened.command('Page.navigate', { url: site + path });
+      opened.goTo(site + path);
+      return opened;
+    };
+    const hover = { type: 'mouseMoved', x: 1, y: 1 };
+
+    it('asks about what comes after the AI typed, though the user allowed something that the page sent by itself', async () => {
+      const { click, command, show, postTo, confirm } = await openPage();
+      expect(await postTo('/board/delete.do')).toBe(true);
+      await click();
+      show({ tag: 'textarea', editable: true, text: '', name: 'Message' });
+      await command('Input.insertText', { text: 'Hi' });
+      confirm.mockClear();
+      confirm.mockResolvedValueOnce(false);
+      expect(await postTo('/item/remove.do')).toBe(false);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['did nothing there', null, {}], ['moved the mouse', 'Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 }], ['typed', 'Input.insertText', { text: 'Hi' }]
+    ])('asks once when the page asks with its own box first, after the AI %s', async (_, method, params) => {
+      const { gate, page, command, postTo, confirm } = await openPage({ tag: 'textarea', editable: true, text: '', name: 'Message' });
+      if (method) {
+        await command(method, params);
+      }
+      await new Promise(resolve => setTimeout(resolve, 5));
+      gate.onEvent(page, 'Page.javascriptDialogOpening', { type: 'confirm', message: 'Delete?' });
+      await command('Page.handleJavaScriptDialog', { accept: true });
+      expect(await postTo('/board/delete.do', { resourceType: 'mainFrame' })).toBe(true);
+      expect(confirm.mock.calls).toEqual([[expect.objectContaining({ kind: 'dialog' })]]);
+    });
+
+    it.each([[false], [true]])('asks about a box of the page also after the user allowed something else that the page sent (the mouse moved there: %s)', async isHovered => {
+      const { gate, page, command, postTo, confirm } = await openPage();
+      if (isHovered) {
+        await command('Input.dispatchMouseEvent', hover);
+      }
+      expect(await postTo('/board/delete.do')).toBe(true);
+      gate.onEvent(page, 'Page.javascriptDialogOpening', { type: 'confirm', message: 'Transfer 500?' });
+      confirm.mockResolvedValueOnce(false);
+      await expect(command('Page.handleJavaScriptDialog', { accept: true })).rejects.toThrow('refused');
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['that the user allowed to open', '/boardDelete.do?no=1', 0], ['opened long before', '/go', 11_000], ['opened some time before', '/go', 6_000]
+    ])('sends nothing that cannot be undone after the user refused in the box of a page %s', async (_, path, ms) => {
+      const { gate, page, command, get, postTo, confirm, onRefusedAfterwards } = await openPage(undefined, path);
+      const start = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(start + ms);
+      gate.onEvent(page, 'Page.javascriptDialogOpening', { type: 'confirm', message: 'Delete?' });
+      confirm.mockClear();
+      confirm.mockResolvedValueOnce(false);
+      await expect(command('Page.handleJavaScriptDialog', { accept: true })).rejects.toThrow('refused');
+      clock.mockReturnValue(start + ms + 6_000);
+      const answers = [await postTo('/board/delete.do'), await postTo('/board/delete.do', { id: 2, resourceType: 'mainFrame' }), await get('/item/delete?id=4', 'mainFrame', 5), await postTo('/login.do', { id: 3 })];
+      expect(answers).toEqual([false, false, false, true]);
+      expect(onRefusedAfterwards).toHaveBeenCalled();
+      expect(confirm).toHaveBeenCalledTimes(1);
+      gate.usedByUser(page);
+      const ofUser = await postTo('/board/delete.do', { id: 4 });
+      clock.mockRestore();
+      expect(ofUser).toBe(true);
+    });
+
+    it('asks once about a save that the user allowed in the box of the page after the mouse moved there', async () => {
+      const { gate, page, command, postTo, confirm } = await openPage();
+      await command('Input.dispatchMouseEvent', hover);
+      gate.onEvent(page, 'Page.javascriptDialogOpening', { type: 'confirm', message: 'Save?' });
+      await command('Page.handleJavaScriptDialog', { accept: true });
+      expect(await postTo('/board/save.do')).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('asks once about what the page does in two steps, though the AI typed there before', async () => {
+      const { command, show, postTo, confirm } = await openPage();
+      show({ tag: 'textarea', editable: true, text: '', name: 'Message' });
+      await command('Input.insertText', { text: 'Hi' });
+      await new Promise(resolve => setTimeout(resolve, 5));
+      expect(await postTo('/board/delete.do')).toBe(true);
+      expect(await postTo('/board/deleteFiles.do')).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([['moves the mouse', async () => undefined], ['answers a box of the page', async (gate: ReturnType<typeof createGate>, page: AiPage, command: (method: string, params: object) => Promise<unknown>) => {
+      gate.onEvent(page, 'Page.javascriptDialogOpening', { type: 'alert', message: 'Moving on' });
+      await command('Page.handleJavaScriptDialog', { accept: true });
+    }]])('counts the time anew for a page that opens when the AI %s long after its click', async (_, act) => {
+      const { gate, page, click, command, goTo, postTo, confirm } = await openPage();
+      await click();
+      const start = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(start + 12_000);
+      await command('Input.dispatchMouseEvent', hover);
+      await act(gate, page, command as never);
+      goTo(`${site}/next`);
+      confirm.mockResolvedValue(false);
+      const answer = await postTo('/board/delete.do');
+      clock.mockRestore();
+      expect(answer).toBe(false);
+    });
+
+    it('counts the time anew for a page that opens when the mouse moves, and keeps what the user said', async () => {
+      const { command, goTo, postTo, confirm } = await openPage();
+      const start = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(start + 9_000);
+      await command('Input.dispatchMouseEvent', hover);
+      goTo(`${site}/next`);
+      clock.mockReturnValue(start + 11_000);
+      confirm.mockResolvedValue(false);
+      const answer = await postTo('/board/delete.do');
+      clock.mockRestore();
+      expect(answer).toBe(false);
+    });
+
+    it('does not ask again about a way that the user allowed because the mouse moved there', async () => {
+      const { command, goTo, postTo, confirm } = await openPage({}, '/boardDelete.do?no=3');
+      await command('Input.dispatchMouseEvent', hover);
+      goTo(`${site}/step2`);
+      expect(await postTo('/board/delete_ok.do')).toBe(true);
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('presses nothing while the user reads a question about what the page sent', async () => {
+      const { click, postTo, confirm, pressed } = await openPage();
+      let answer: (isAllowed: boolean) => void = () => undefined;
+      confirm.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+      const held = postTo('/board/delete.do');
+      await new Promise(resolve => setTimeout(resolve, 200));
+      pressed.mockClear();
+      const pressing = click();
+      pressing.catch(() => undefined);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      expect(pressed).not.toHaveBeenCalled();
+      answer(false);
+      expect(await held).toBe(false);
+      await expect(pressing).rejects.toThrow('refused');
+      expect(pressed).not.toHaveBeenCalled();
+    });
+  });
+
+  it('takes a page that goes on by itself long after the AI did something there for the user\'s, but not one that only loads slowly', async () => {
+    const { gate, page, command, startWay, goTo, postTo, confirm } = await setup();
+    await command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 1, y: 1 });
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(start + 300_000);
+    goTo(`${site}/room`);
+    expect(gate.isActing(page)).toBe(false);
+    expect(await postTo('/board/delete.do')).toBe(true);
+    expect(confirm).not.toHaveBeenCalled();
+    clock.mockRestore();
+
+    const slow = await setup({ text: 'Continue', name: 'Continue', context: [] });
+    await slow.click();
+    slow.startWay();
+    const slowClock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 15_000);
+    slow.page.guest.emit('did-navigate', {} as never, `${site}/next`, 200, 'OK');
+    expect(slow.gate.isActing(slow.page)).toBe(true);
+    slowClock.mockRestore();
+    startWay();
+  });
+
+  it('counts the time of two questions about one action until the last one is answered', async () => {
+    const { gate, page, click, command, postTo, confirm } = await setup({ text: 'Continue', name: 'Continue', context: [] });
+    await click();
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now');
+    const answers: ((isAllowed: boolean) => void)[] = [];
+    confirm.mockImplementation(() => new Promise(resolve => { answers.push(resolve); }));
+    const held = postTo('/x7');
+    await new Promise(resolve => setTimeout(resolve, 200));
+    gate.onEvent(page, 'Page.javascriptDialogOpening', { type: 'confirm', message: 'Delete?' });
+    const dialog = command('Page.handleJavaScriptDialog', { accept: true });
+    dialog.catch(() => undefined);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(answers).toHaveLength(2);
+    clock.mockReturnValue(start + 2_000);
+    answers[0](true);
+    await held;
+    clock.mockReturnValue(start + 15_000);
+    answers[1](false);
+    await expect(dialog).rejects.toThrow('refused');
+    confirm.mockResolvedValue(false);
+    expect(await postTo('/x8')).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(3);
+    clock.mockRestore();
+  });
+
+  it('leaves a page in time while a question about another one stays open', async () => {
+    const { gate, page, command, goTo, postTo, confirm, leave, run } = await setup();
+    await command('Page.navigate', { url: `${site}/go` });
+    goTo(`${site}/go`);
+    const guest = Object.assign(new EventEmitter(), page.guest, { id: 8, getURL: () => `${site}/other` }) as unknown as Electron.WebContents;
+    const other: AiPage = { ...page, isUsers: false, guest };
+    await gate.attach(other);
+    await gate.around(other, 'Page.navigate', { url: `${site}/other` }, undefined, run);
+    guest.emit('did-navigate', {} as never, `${site}/other`, 200, 'OK');
+    let answer: (isAllowed: boolean) => void = () => undefined;
+    confirm.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+    const held = postTo('/board/delete.do');
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const opened = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(opened + 9_000);
+    expect(gate.isActing(other)).toBe(true);
+    clock.mockReturnValue(opened + 10_001);
+    expect(gate.isActing(other)).toBe(false);
+    expect(gate.isActing(page)).toBe(true);
+    expect(await gate.waitUntilFree(other)).toBe(true);
+    expect(gate.askedMs()).toBeGreaterThan(9_000);
+    clock.mockRestore();
+    answer(false);
+    expect(await held).toBe(false);
+    gate.usedByUser(page);
+    expect(await leave()).toBe(true);
+  });
+
+  it('stays after a click for as long as the user read the question more: what was refused does not leave after it', async () => {
+    const { gate, page, click, postTo, confirm, requests, leave } = await setup({ text: 'Continue', name: 'Continue', context: [] });
+    await click();
+    const start = Date.now();
+    const clock = jest.spyOn(Date, 'now');
+    confirm.mockImplementationOnce(async () => {
+      clock.mockReturnValue(start + 12_000);
+      return false;
+    });
+    expect(await postTo('/x7')).toBe(false);
+    expect(await postTo('/x7')).toBe(false);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const leaving = leave();
+    await new Promise(resolve => setTimeout(resolve, 200));
+    expect(requests.remove).not.toHaveBeenCalled();
+    clock.mockReturnValue(start + 24_000);
+    expect(await leaving).toBe(true);
+    expect(requests.remove).toHaveBeenCalledWith(page.guest);
+    expect(gate.isAsking()).toBe(false);
+    clock.mockRestore();
+  });
+
+  it('does not ask about what a page sends by itself when the user opened it, or allowed the way to it', async () => {
+    const users = await setup();
+    users.goTo(`${site}/go`);
+    expect(await users.postTo('/board/delete.do')).toBe(true);
+    expect(users.confirm).not.toHaveBeenCalled();
+    const allowed = await setup();
+    await allowed.command('Page.navigate', { url: `${site}/boardDelete.do?no=3` });
+    allowed.goTo(`${site}/boardDelete.do?no=3`);
+    expect(await allowed.postTo('/board/delete_ok.do', { resourceType: 'mainFrame' })).toBe(true);
+    expect(allowed.confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks also when the page that the AI opened gets to such an address by way of another page, but not after the user touched it or 10 seconds', async () => {
+    const openTwo = async () => {
+      const opened = await setup();
+      await opened.command('Page.navigate', { url: `${site}/go` });
+      opened.goTo(`${site}/go`);
+      opened.goTo(`${site}/second`);
+      opened.goTo(`${site}/third`);
+      opened.confirm.mockResolvedValue(false);
+      return opened;
+    };
+    const first = await openTwo();
+    expect(await first.get('/item/3', 'mainFrame')).toBe(true);
+    expect(await first.get('/item/delete?id=3', 'mainFrame', 2)).toBe(false);
+    expect(first.confirm).toHaveBeenCalledTimes(1);
+
+    const touched = await openTwo();
+    touched.gate.usedByUser(touched.page);
+    touched.goTo(`${site}/fourth`);
+    expect(await touched.get('/item/delete?id=3', 'mainFrame', 2)).toBe(true);
+
+    const late = await openTwo();
+    const opened = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(opened + 9_000);
+    late.goTo(`${site}/fourth`);
+    clock.mockReturnValue(opened + 10_001);
+    expect(late.gate.isActing(late.page)).toBe(false);
+    expect(await late.get('/item/delete?id=3', 'mainFrame', 2)).toBe(true);
+    clock.mockRestore();
   });
 
   it('asks about a change that a click nobody understood makes after the AI typed', async () => {

@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { classifyOutgoing, getDoesSomething, OutgoingMessage, senseOf } from '@/application/webpageAi/outgoingRules';
+import { classifyOutgoing, getDoesSomething, OutgoingMessage, senseOf, saysIrreversible } from '@/application/webpageAi/outgoingRules';
 
 const ws = (data: unknown): OutgoingMessage => ({ channel: 'ws', url: '', data: typeof data === 'string' ? data : JSON.stringify(data) });
 const http = (method: string, path: string, body: unknown = ''): OutgoingMessage => ({
@@ -162,5 +162,38 @@ describe('getDoesSomething()', () => {
     '/_next/data/bA12/docs/how-to-delete.json', '/login?logout', '/b.php?del=&page=2', '/docs/delete/overview', '/api/v2/items?x=1', '/board/update.do?no=3', '/deleteForm.do?no=3', '/blog/how-to-delete-a-file-in-windows', '/track/collect?action=delete'
   ])('does not take %s for it', path => {
     expect([says(path, true), says(path, false)]).toEqual([false, false]);
+  });
+});
+
+describe('saysIrreversible()', () => {
+  const says = (method: string, path: string, data = '') => saysIrreversible({ channel: 'http', method, url: `https://a.test${path}`, data });
+
+  it.each([
+    ['POST', '/board/delete.do', 'no=3'], ['POST', '/bbs/delete_proc.php', 'no=3'], ['POST', '/board/proc.do', 'mode=delete&no=3'], ['DELETE', '/api/posts/3', ''],
+    ['POST', '/appr/approve.do', 'docId=3'], ['POST', '/api/orders/3/pay', '{}'], ['POST', '/order/cancel.do', 'orderNo=3'], ['POST', '/member/withdraw.do', 'id=a'],
+    ['POST', '/api/account/deactivate', '{}'], ['POST', '/api', '{"method":"item.delete","id":3}'], ['POST', '/graphql', '{"query":"mutation DeleteRepo { deleteRepo(id: 3) { ok } }"}'],
+    ['GET', '/item/delete?id=3', ''], ['GET', '/proc.php?mode=delete&no=3', ''],
+    ['POST', '/ajax?action=delete', 'id=3'], ['POST', '/index.php?mode=delete&no=3', ''], ['POST', '/api/chat.delete', '{}'], ['POST', '/rpc/item.delete', ''],
+    ['POST', '/posts/3', '_method=delete'], ['POST', '/board.php', 'do=delete&no=3'], ['POST', '/grid/edit', 'oper=del&id=3'], ['POST', '/board.php', 'delete=3'],
+    ['POST', '/graphql', '{"query":"mutation { deleteRepo(id: 3) { ok } }"}'], ['POST', '/graphql', '{"query":"mutation M($id: ID!) { gone: deleteRepo(id: $id) { ok } }"}'],
+    ['POST', '/graphql', JSON.stringify({ query: 'mutation {\n  deletePost(id: 3) { id }\n}' })], ['POST', '/graphql', '{"query":"mutation M { a: __typename deleteRepo(id:1) { ok } }"}'],
+    ['POST', '/graphql', '{"query":"mutation M($i: I = {a: 1}) { deleteRepo(i: $i) { ok } }"}'], ['POST', '/board.php', 'delete[]=3&delete[]=4'], ['POST', '/board.php', 'mode=rm&no=3'],
+    ['POST', '/api/auth/delete-user', '{}'], ['DELETE', '/api/auth/account', ''], ['POST', '/api/token/transfer', '{}'], ['POST', '/sessions/3/cancel', ''],
+    ['DELETE', '/sessions/3/members', ''], ['POST', '/workLog/delete.do', 'no=3'], ['POST', '/board/delete/all', ''], ['POST', '/board/delete/confirm', 'no=3'], ['POST', '/orders/3/cancel/submit', '']
+  ])('is sure about %s %s %s', (method, path, data) => {
+    expect(says(method, path, data)).toBe(true);
+  });
+
+  it.each([
+    ['POST', '/login.do', 'userId=a&pwd=b'], ['POST', '/saml/acs', 'SAMLResponse=x'], ['POST', '/oauth/token', 'grant_type=refresh_token'], ['POST', '/oauth2/approve', 'scope=email'],
+    ['POST', '/api/auth/logout', '{}'], ['POST', '/oauth/revoke', 'token=x'], ['DELETE', '/api/session', ''], ['POST', '/common/deleteSession.do', ''],
+    ['POST', '/g/collect', 'en=page_view'], ['POST', '/api/sendBeacon', '{"t":"view"}'], ['POST', '/common/insertAccessLog.do', 'menuId=1'], ['POST', '/board/updateHit.do', 'no=3'],
+    ['POST', '/api/sendHeartbeat', '{}'], ['DELETE', '/api/presence/u_1', ''], ['POST', '/fcm/deleteToken.do', 'token=old'], ['POST', '/api/push/unsubscribe', '{}'],
+    ['POST', '/common/deleteTempFile.do', ''], ['DELETE', '/api/locks/3', ''], ['POST', '/api/consent/accept', '{}'], ['POST', '/order/cancelList.do', 'page=1'],
+    ['POST', '/x7', '{"a":1}'], ['GET', '/img/input_del.png', ''], ['GET', '/p/js/pay.js', ''], ['GET', '/p/ui/pay?client=web', ''],
+    ['POST', '/batch/', '{"batch":[{"event":"todo_delete","properties":{}}]}'], ['POST', '/e/', '[{"event":"click_cancel","properties":{}}]'],
+    ['POST', '/graphql', '{"query":"mutation M { save(id: 1) { deletedAt removeUrl } }"}'], ['POST', '/graphql', JSON.stringify({ query: 'mutation M { addNote(text: "a) delete me") { id } }' })], ['DELETE', '/api/auth/session/expired', ''], ['DELETE', '/api/rooms/3/viewers/me', ''], ['DELETE', '/api/typing', ''], ['POST', '/api/refresh-tokens/delete', '{}']
+  ])('leaves %s %s %s to the page: what it does for itself while it opens, or what is not clear', (method, path, data) => {
+    expect(says(method, path, data)).toBe(false);
   });
 });

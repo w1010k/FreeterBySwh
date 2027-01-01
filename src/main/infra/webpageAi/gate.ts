@@ -5,9 +5,9 @@
 
 import { addsLine, classifyAction } from '@/application/webpageAi/actionRules';
 import { ElementFacts, GateAction, noElement, ScreenOutcome, Surroundings } from '@/application/webpageAi/elementFacts';
-import { ActionInProgress, createOutgoingJudge, createSuspicion, OutgoingJudge } from '@/application/webpageAi/outgoingJudge';
+import { ActionInProgress, ageOf, createOutgoingJudge, createSuspicion, OutgoingJudge } from '@/application/webpageAi/outgoingJudge';
 import { addressRisk, staysOn } from '@/application/webpageAi/linkRules';
-import { getDoesSomething, marksRead, Outgoing, OutgoingMessage } from '@/application/webpageAi/outgoingRules';
+import { getDoesSomething, marksRead, Outgoing, OutgoingMessage, saysIrreversible } from '@/application/webpageAi/outgoingRules';
 import { pageFactsScript } from '@/application/webpageAi/pageFacts';
 import { onlyMoved } from '@/application/webpageAi/screenOutcome';
 import { AiPage, CdpParams, CdpResult, InputPlace, PageGate } from '@/infra/webpageAi/aiPage';
@@ -93,6 +93,8 @@ interface Judging {
   /** Where it comes from, when that is not the last action on its page. */
   cause?: { action: Action | null; usedAt: number } | null;
   opensPage?: boolean;
+  /** Its name says for sure that it cannot be undone (`saysIrreversible`), whatever the action is taken for. */
+  isSure?: boolean;
 }
 
 interface Action extends ActionInProgress {
@@ -110,6 +112,8 @@ interface Action extends ActionInProgress {
   held: Held[];
   /** The kinds of messages from it that the user refused: a page that tries again and again is not asked about again. */
   refused: Set<string>;
+  /** How many questions about it are open. */
+  openAsks: number;
   timer?: ReturnType<typeof setTimeout>;
   look?: Promise<boolean>;
 }
@@ -176,8 +180,15 @@ interface PageState {
   dialog?: { type: string; message: string };
   /** The way of the AI to an address it opens itself, until another action of the AI. */
   visit: Visit | null;
-  /** The document that the AI opened, by an action or an address: what it does by itself right then is still the AI's. */
+  /**
+   * The document that the AI opened, by an action or an address, or where that one went on to by itself: what it does by itself
+   * right then is still the AI's. The time counts from the first one, or pages that lead on and on would never be let go.
+   */
   opened: { action: Action; isAllowed: boolean } | null;
+  /** When the AI last did anything here: also a move of the mouse, or an answer to a box of the page. */
+  actedAt: number;
+  /** What the AI did last when the way to another page began, if that may come from it. Undefined: no way began yet. */
+  way?: Action | null;
   /** Counts the ways to another page: one that is refused may have given way to another. */
   ways: number;
   isPressBlocked: boolean;
@@ -267,6 +278,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
   let undecided = 0;
   let asking = 0;
   let askedMs = 0;
+  let askingSince = 0;
   /** The AI has read no page yet, so an address it opens can carry nothing away. */
   let isFresh = true;
   /** What the AI has to know about its last script, besides the result. */
@@ -289,9 +301,13 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
   const send = (page: AiPage, method: string, params: CdpParams = {}, sessionId?: string): Promise<CdpResult> => (
     page.guest.debugger.sendCommand(method, params, sessionId)
   );
-  const trySend = (page: AiPage, method: string, params: CdpParams = {}, sessionId?: string): Promise<CdpResult> => (
-    send(page, method, params, sessionId).catch(() => undefined)
-  );
+  const trySend = async (page: AiPage, method: string, params: CdpParams = {}, sessionId?: string): Promise<CdpResult> => {
+    try {
+      return await send(page, method, params, sessionId);
+    } catch {
+      return undefined;
+    }
+  };
   const check = () => {
     if (isStopped) {
       throw new Error(stopped);
@@ -303,8 +319,13 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
 
   const ask = async (question: Question, action: Action | null): Promise<boolean> => {
     const asked = action?.epoch ?? epoch;
-    asking++;
     const start = Date.now();
+    askingSince = asking === 0 ? start : askingSince;
+    asking++;
+    if (action) {
+      action.askedSince ??= start;
+      action.openAsks++;
+    }
     try {
       const isAllowed = await confirm(question);
       if (action) {
@@ -316,7 +337,11 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       return isAllowed;
     } finally {
       asking--;
-      askedMs += Date.now() - start;
+      askedMs += asking === 0 ? Date.now() - askingSince : 0;
+      if (action && --action.openAsks === 0) {
+        action.askedMs = (action.askedMs ?? 0) + Date.now() - (action.askedSince ?? start);
+        action.askedSince = undefined;
+      }
     }
   };
 
@@ -517,7 +542,8 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
   /** Lets an action pass, asks about it first, or throws. `more`: what else to tell the user about it. */
   const passAction = async (page: AiPage, gateAction: GateAction, target: Target, more: readonly AiAskField[] = []): Promise<Action> => {
     const state = stateOf(page);
-    if (state.action && state.action.verdict.cls !== 'typing' && undecided > 0) {
+    const isAskedAbout = (state.action && state.action.verdict.cls !== 'typing') || (state.opened?.action.held.length ?? 0) > 0;
+    if (isAskedAbout && undecided > 0) {
       await settled();
       check();
     }
@@ -536,7 +562,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     const typedBefore = state.action?.verdict.cls === 'typing' ? state.action.typed : [];
     const now = Date.now();
     const action: Action = {
-      page, target, verdict, epoch, startedAt: now, approvedUntil: 0, shown: null, held: [], refused: new Set(), afterSuspect: false,
+      page, target, verdict, epoch, startedAt: now, approvedUntil: 0, shown: null, held: [], refused: new Set(), openAsks: 0, afterSuspect: false,
       typed: [...new Set([...target.typed, ...typedBefore])], name: (!facts.picks && facts.text) || facts.name || facts.ariaLabel,
       how: gateAction.kind === 'drop' ? 'drop' : /^(\w+\+)*Enter$/.test(gateAction.key ?? '') ? 'enter' : 'press', about: [...more, ...aboutOf(page, surroundings)]
     };
@@ -562,6 +588,8 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       }
     }
     action.startedAt = Date.now();
+    action.askedMs = 0;
+    state.actedAt = action.startedAt;
     action.afterSuspect = suspicion.start(verdict.mayAddLine ? { ...verdict, suspect: false } : verdict, action.startedAt);
     state.action = action;
     state.lastDeed = verdict.cls === 'typing' ? state.lastDeed : action;
@@ -580,13 +608,16 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     };
     return {
       page, target, verdict: classifyAction({ kind: 'touch' }, facts), epoch, startedAt: Date.now(), approvedUntil: 0, shown: null,
-      held: [], refused: new Set(), afterSuspect: false, typed: [], name: '', how: 'press', about: []
+      held: [], refused: new Set(), openAsks: 0, afterSuspect: false, typed: [], name: '', how: 'press', about: []
     };
   };
+  /** It was no more than the mouse or the focus that moved (`touch`). */
+  const isTouch = (state: PageState, action: Action | null): boolean => !!action && action === state.action && action !== state.lastDeed && action.verdict.cls !== 'typing';
   /** The mouse or the focus moves: pages rarely do something then, so it is looked at only when no other action is. */
   const touch = (page: AiPage) => {
     const state = stateOf(page);
     state.action ??= touchOn(page);
+    state.actedAt = Date.now();
   };
 
   /** What a new page sends before it shows a document of its own (a form sent to a new window) comes from the action that opened it. */
@@ -630,15 +661,28 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       .reduce<Action | null>((last, state) => (state.action && state.action.startedAt >= (last?.startedAt ?? 0) ? state.action : last), null);
     return { action: action && own < action.startedAt && !isUsersElsewhere(elsewhere, action) ? action : null, usedAt: Math.max(own, elsewhere) };
   };
-  /** Whether something of the AI still waits for an answer there, or what it did last may still send something: not once the user goes on there. */
+  /**
+   * The document of the AI, while the user has not touched it and it is new. When the user allowed the way to it, where
+   * it goes on to by itself is not asked about again.
+   */
+  const openedBy = ({ opened, usedAt }: PageState): PageState['opened'] => (
+    opened && usedAt < opened.action.startedAt && ageOf(opened.action, Date.now()) < effectLastsMs ? opened : null
+  );
+  /**
+   * Whether something of the AI still waits for an answer there, or what it did last may still send something: not once the user
+   * goes on there. Once a document opens, only `opened` knows that the AI did it, and an allowed one is not asked about.
+   */
   const mayStillSend = (page: AiPage): boolean => {
     const state = states.get(page);
     if (state && (state.undecided.size > 0 || (state.action?.held.length ?? 0) > 0)) {
       return true;
     }
+    if (state && openedBy(state)?.isAllowed === false) {
+      return true;
+    }
     const now = Date.now();
     return [causeOf(page), state?.lastDeed, state?.visit?.action].some(action => (
-      !!action && action.verdict.cls !== 'typing' && action.startedAt > (state?.usedAt ?? 0) && now - action.startedAt < effectLastsMs && now >= action.approvedUntil
+      !!action && action.verdict.cls !== 'typing' && action.startedAt > (state?.usedAt ?? 0) && ageOf(action, now) < effectLastsMs && now >= action.approvedUntil
     ));
   };
 
@@ -730,7 +774,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
   };
   /** The AI typed after an action nobody understood: a change that holds none of the text comes from that one. */
   const mayComeFrom = ({ usedAt }: PageState, action: Action | null, now: number): boolean => (
-    !!action && action.verdict.cls === 'unknown' && action.startedAt > usedAt && now - action.startedAt < effectLastsMs && now >= action.approvedUntil
+    !!action && action.verdict.cls === 'unknown' && action.startedAt > usedAt && ageOf(action, now) < effectLastsMs && now >= action.approvedUntil
   );
   const hold = (action: Action, held: Held) => {
     action.held.push(held);
@@ -738,7 +782,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
   };
 
   /** Judges one thing that wants to leave a page. `answer(false)` drops it. */
-  const judge = (page: AiPage, message: OutgoingMessage, answer: (ok: boolean) => void, { cause, opensPage = false }: Judging = {}): void => {
+  const judge = (page: AiPage, message: OutgoingMessage, answer: (ok: boolean) => void, { cause, opensPage = false, isSure = false }: Judging = {}): void => {
     const state = states.get(page);
     if (!state) {
       answer(true);
@@ -750,7 +794,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       looking.then(() => {
         undecided--;
         if (states.has(page)) {
-          judge(page, message, answer, { cause, opensPage });
+          judge(page, message, answer, { cause, opensPage, isSure });
         } else {
           answer(false);
         }
@@ -770,9 +814,10 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     state.undecided.add(reply);
     const now = Date.now();
     const { action, usedAt } = cause ?? { action: causeOf(page), usedAt: state.usedAt };
-    const { out, decision, idle } = state.judge.judge(message, action, suspicion, now, now - usedAt > useLastsMs);
+    const { out, decision: byRules, idle } = state.judge.judge(message, action, suspicion, now, now - usedAt > useLastsMs);
+    const decision = isSure && action && now >= action.approvedUntil ? 'ask' : byRules;
     const isFromBefore = decision === 'release' && out.cls === 'write' && action?.verdict.cls === 'typing' && mayComeFrom(state, state.lastDeed, now);
-    if ((isRefused || isStopped) && !idle && (out.cls === 'write' || out.cls === 'content')) {
+    if ((isRefused || isStopped) && ((isSure && !!action) || (!idle && (out.cls === 'write' || out.cls === 'content')))) {
       reply(false);
       onRefusedAfterwards(page, opensPage && state.isNew);
     } else if (action && decision !== 'release' && action.refused.has(out.key)) {
@@ -1098,13 +1143,6 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     }
     return visit.requestId === id ? visit : null;
   };
-  /**
-   * The document of the AI, while the user has not touched it and it is new. When the user allowed the way to it, where
-   * it goes on to by itself is not asked about again.
-   */
-  const openedBy = ({ opened, usedAt }: PageState): PageState['opened'] => (
-    opened && usedAt < opened.action.startedAt && Date.now() - opened.action.startedAt < effectLastsMs ? opened : null
-  );
   const openAddress = async (page: AiPage, state: PageState, params: CdpParams, run: Run) => {
     if (undecided > 0) {
       await settled();
@@ -1146,16 +1184,23 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
 
   const answerDialog = async (page: AiPage, state: PageState, params: CdpParams, run: Run) => {
     const { dialog } = state;
-    const action = actionOf(page);
-    if (params.accept && dialog && dialog.type !== 'alert' && !(action && Date.now() < action.approvedUntil)) {
+    const last = actionOf(page);
+    const own = openedBy(state);
+    const action = last ?? own?.action ?? null;
+    state.actedAt = Date.now();
+    if (params.accept && dialog && dialog.type !== 'alert' && !(last && Date.now() < last.approvedUntil)) {
       check();
       const isAllowed = await ask({
         kind: 'dialog', how: action?.how ?? 'press', about: action?.about ?? [], reason: 'The page asks before it goes on', target: action?.name ?? '', page: page.guest.getURL(), dialog: dialog.message, fields: [], sends: [],
         changed: false
       }, action);
+      state.actedAt = Date.now();
       if (!isAllowed) {
         await trySend(page, 'Page.handleJavaScriptDialog', { accept: false });
         throw new Error(isStopped ? stopped : refused);
+      }
+      if (own && action && action !== state.lastDeed) {
+        own.action.approvedUntil = action.approvedUntil;
       }
     }
     state.dialog = undefined;
@@ -1243,19 +1288,18 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
         judge: createOutgoingJudge(), others: createOutgoingJudge(), origin: originOf(guest.getURL()),
         worlds: new Map(), workers: new Set(), sharedWorkers: new Map(), captured: new Map(), isLeaving: false, isArmed: false,
         isLeaky: false, drafts: [], draftsNow: [],
-        frames: new Map(), contexts: new Map(), seen: new Set(), sockets: new Map(), isPressBlocked: false, pressed: null, visit: null, opened: null, ways: 0,
+        frames: new Map(), contexts: new Map(), seen: new Set(), sockets: new Map(), isPressBlocked: false, pressed: null,
+        visit: null, opened: null, actedAt: 0, ways: 0,
         mousePlace: {}, keyPlace: {}, usedAt: guest.isFocused() ? Date.now() : 0, stopListening: () => undefined
       };
       states.set(page, state);
       requests.add(guest, request => new Promise<boolean>(resolve => {
         const { method = 'GET', url, resourceType } = request;
         const visit = visitOf(state, request);
-        const isAllowed = visit?.allows === 'way' || (!visit && resourceType === 'mainFrame' && onlyReads(request) && !!openedBy(state)?.isAllowed)
+        const own = openedBy(state);
+        const hasActedSince = !!own && !!state.lastDeed && state.lastDeed.startedAt >= own.action.startedAt;
+        const isAllowed = visit?.allows === 'way' || (!visit && resourceType === 'mainFrame' && onlyReads(request) && !!own?.isAllowed && !hasActedSince)
           || (visit?.allows === 'address' && addressOf(url) === visit.address);
-        if (resourceType === 'webSocket' || !/^https?:/.test(url) || isAllowed || (onlyReads(request) && !mayChange(request))) {
-          resolve(true);
-          return;
-        }
         const { ways } = state;
         const answer = (ok: boolean) => {
           if (!ok && resourceType === 'mainFrame' && ways === state.ways) {
@@ -1263,9 +1307,26 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
           }
           resolve(ok);
         };
-        const leader = visit ?? (resourceType === 'mainFrame' && onlyReads(request) ? openedBy(state) : null);
-        const cause = leader && (visit || !causeOf(page)) ? { action: leader.action, usedAt: state.usedAt } : null;
-        judge(page, { channel: 'http', method, url, data: bodyOf(request.uploadData) }, answer, { cause, opensPage: resourceType === 'mainFrame' });
+        const isHttp = resourceType !== 'webSocket' && /^https?:/.test(url);
+        const message: OutgoingMessage = { channel: 'http', method, url, data: bodyOf(request.uploadData) };
+        /** What is known of the page may be over by now, or the way there was allowed: what the user refused since then counts all the same. */
+        const isAfterRefusal = (isRefused || isStopped) && !visit && state.actedAt > state.usedAt && Date.now() - state.actedAt < effectLastsMs;
+        if (isAfterRefusal && isHttp && saysIrreversible(message)) {
+          answer(false);
+          onRefusedAfterwards(page, resourceType === 'mainFrame' && state.isNew);
+          return;
+        }
+        if (!isHttp || isAllowed || (onlyReads(request) && !mayChange(request))) {
+          resolve(true);
+          return;
+        }
+        const isSure = !visit && own?.isAllowed === false && saysIrreversible(message);
+        const leader = visit ?? (isSure || (resourceType === 'mainFrame' && onlyReads(request)) ? own : null);
+        const last = causeOf(page);
+        const isAllowedBefore = !!last && !!own && Date.now() < own.action.approvedUntil && last.startedAt >= own.action.approvedUntil - approvalLastsMs;
+        const isLeaders = visit || !last || (isSure && (isTouch(state, last) || (last.verdict.cls === 'typing' && !isAllowedBefore)));
+        const cause = leader && isLeaders ? { action: leader.action, usedAt: state.usedAt } : null;
+        judge(page, message, answer, { cause, opensPage: resourceType === 'mainFrame', isSure });
       }), request => judgeOther(page, request));
       followUse(guest.session);
       const { session } = guest;
@@ -1275,8 +1336,15 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       };
       guest.once('destroyed', onDestroyed);
       const openDocument = () => {
-        const from = state.visit?.action ?? causeOf(page);
-        state.opened = from && { action: touchOn(page), isAllowed: state.visit?.allows === 'way' || Date.now() < from.approvedUntil };
+        const last = state.visit?.action ?? (state.way === undefined ? causeOf(page) : state.way);
+        const own = openedBy(state);
+        /** The mouse moved on a page that the AI opened: what the user said about that one counts on. */
+        const before = isTouch(state, last) ? own : null;
+        const said = before && { approvedUntil: before.action.approvedUntil, refused: before.action.refused };
+        state.way = undefined;
+        state.opened = last ? {
+          action: { ...touchOn(page), ...said }, isAllowed: !!before?.isAllowed || state.visit?.allows === 'way' || Date.now() < last.approvedUntil
+        } : own;
         const origin = originOf(guest.getURL());
         const isWeb = /^https?:/.test(guest.getURL());
         state.isNew = state.isNew && !isWeb;
@@ -1312,6 +1380,9 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
           if (!initiator && !state.visit && !state.isNew) {
             state.usedAt = Date.now();
           }
+          const last = causeOf(page);
+          const now = Date.now();
+          state.way = last && Math.min(ageOf(last, now), now - state.actedAt) < effectLastsMs ? last : null;
         }
       };
       const onArrived = () => { state.visit = state.visit?.requestId === undefined ? state.visit : null; };
@@ -1531,8 +1602,8 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     evaluate,
     settled,
     isAsking: () => asking > 0,
-    /** The time the user took to answer, in all. */
-    askedMs: () => askedMs,
+    /** The time that questions were open, in all: also the one that still is. */
+    askedMs: () => askedMs + (asking > 0 ? Date.now() - askingSince : 0),
     /** The site the user is on needs no question. */
     allowOrigin: (url: string): void => { knownOrigins.add(originOf(url)); },
     /** What the AI has to know besides the result of its script. */

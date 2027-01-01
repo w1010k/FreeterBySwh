@@ -17,11 +17,22 @@ export interface ActionInProgress {
   /** The text on the page before the action, and what was typed right before it. */
   typed: readonly string[];
   startedAt: number;
+  /** How long questions about it were open since then, and since when one is. */
+  askedMs?: number;
+  askedSince?: number;
   /** The user allowed the action: everything it sends until then may leave. 0: not allowed. */
   approvedUntil: number;
   /** It came shortly after an action whose name hinted that it does something (`createSuspicion`). */
   afterSuspect: boolean;
 }
+
+/**
+ * How long ago the action was, without the time that the user read questions about it: what was refused would leave after a long
+ * look at the question.
+ */
+export const ageOf = ({ startedAt, askedMs = 0, askedSince }: Pick<ActionInProgress, 'startedAt' | 'askedMs' | 'askedSince'>, now: number): number => (
+  now - startedAt - askedMs - (askedSince === undefined ? 0 : now - askedSince)
+);
 
 /** Remembers for a while that an action with a suspect name was done: its message may leave only with a later click. */
 export function createSuspicion() {
@@ -107,7 +118,7 @@ export function createOutgoingJudge() {
     const read = classifyOutgoing(m, known, action?.typed ?? []);
     const out: Outgoing = isBeat && read.cls === 'unknown' ? { ...read, cls: 'background', why: 'Comes at its usual pace' } : read;
 
-    const isOld = !!action && (action.verdict.cls === 'ask' ? action.approvedUntil > 0 && now >= action.approvedUntil : now - action.startedAt > actionLastsMs);
+    const isOld = !!action && (action.verdict.cls === 'ask' ? action.approvedUntil > 0 && now >= action.approvedUntil : ageOf(action, now) > actionLastsMs);
     const isOver = isOld && out.cls === 'unknown' && !suspicion.lasts(now);
     if (!action || isOver || now < action.approvedUntil) {
       if (!action && !isBinary && learns) {
