@@ -583,6 +583,14 @@
 - 규칙: SDK가 페이지에 무언가를 하는 새 길이 생기면 `gate.ts` `around`에 먼저 넣는다. `egoSource.spec.ts`가 `dispatchEvent`를 부르는 SDK 파일과 함수 이름을 확인한다.
 - 근거: CHANGES #129, `src/main/infra/webpageAi/gate.ts`
 
+#### 읽기 말로 시작하지만 일을 하는 이름
+
+- 출처: `[fork #129]`
+- 증상: AI가 이름 없는 버튼을 누르자 `POST /board/selectDelete.do`가 묻지 않고 나갈 수 있었다 (2027-01-01에 규칙을 직접 불러 확인).
+- 원인: 이름의 첫 말이 읽기 말 (`select`, `list`, `view`, `sync`)이면 뒤를 보지 않고 읽기로 보았다. 국내 사이트에서는 첫 말이 "선택한 것을", "목록에서"라는 뜻일 때가 있다. GET 주소를 보는 쪽은 `selectDelete`와 `do=delete`를 알고 있었지만 규칙이 따로 있어서 POST에는 닿지 않았다.
+- 규칙: 읽기 말의 판단은 `startReads`에만 더한다. 낱말을 더하거나 뺄 때는 `outgoingRules.spec.ts`의 세 목록 (쓰기, 모름, 계속 읽기)에 이름을 함께 넣는다. 읽기여야 하는 목록이 없으면 쓸데없이 묻는 것을 놓친다.
+- 근거: `src/main/application/webpageAi/outgoingRules.ts` `startReads`, D101
+
 #### `opacity: 0`인 webview는 그려지지 않는다
 
 - 출처: `[fork #129]`

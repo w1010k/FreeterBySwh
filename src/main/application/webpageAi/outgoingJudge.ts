@@ -72,7 +72,8 @@ export interface Judged {
 
 /**
  * Judges what leaves one page. It learns what a document sends by itself while there is no action, and which messages of an
- * unknown kind come with a sure move on the site. An unreadable message is never learned, because another one may look the
+ * unknown kind come with a sure move on the site. Not one whose name may do something: the next button may be the one that does it. An
+ * unreadable message is never learned, because another one may look the
  * same: only its pace tells. Make a new judge for another site.
  */
 export function createOutgoingJudge() {
@@ -121,7 +122,7 @@ export function createOutgoingJudge() {
       if (afterSuspect && suspicion.lasts(now)) {
         return { out, decision: 'ask', idle: false };
       }
-      if (!isBinary && verdict.strong && out.names.length > 0) {
+      if (!isBinary && verdict.strong && out.names.length > 0 && !out.unclear) {
         seenOnMove.add(out.key);
       }
     }

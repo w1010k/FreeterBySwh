@@ -26,6 +26,8 @@ export interface ActionVerdict {
   suspect: boolean;
   /** It may be no more than a new line in a document. The screen tells right after it, and nothing leaves until then. */
   mayAddLine?: true;
+  /** The name says that it looks something up. Nothing else that only moves counts: “Switch to Pro” and “Next” may choose. */
+  looksUp?: true;
 }
 
 const squeeze = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -41,6 +43,8 @@ const acts = /(취소|삭제|해지|보내기|전송|초기화|비우기|종료|
 const readsFirst = /^(open|show|view|go to|jump to|see|browse|preview|switch to|load|hide|열기|보기)\b/i;
 const opensDialog = /^(share|invite|report|공유|공유하기|초대|초대하기|신고|신고하기)$/i;
 const readsLast = /(불러오기|표시|숨기기|표시하기|조회|내역|보기|목록|안내|현황|이력|기록|미리보기|상세|열기|history|list|details?|preview|logs?|settings|설정|정보|info|\d+(개|건|명)?|replies|comments|members|messages|threads|스레드|댓글|답글|멤버|참여자|파일|검색)\s*[\d()▾▼›>…]*$/i;
+const looksUp = /(조회|검색|찾기|보기|자세히|상세|내역|목록|현황|이력)$|^(search|find|view|view all|see all|load more|show more|more)$|(^|\s)(details?|history)$/i;
+const doesFirst = /(하고|하기|해서|후|선택|담기|추가|이동|변경|시작)\s/;
 const cancels = /^(취소|cancel)$/i;
 const never = /삭제|로그아웃|탈퇴|해지|log ?out|sign ?out|delete|leave/i;
 const final = /\?|까요|하시겠|sure|cannot|수 없|영구|발송|전송|삭제|결제|이체/i;
@@ -177,8 +181,9 @@ export function classifyAction(action: GateAction, f: ElementFacts): ActionVerdi
   if (/^close$/i.test(short)) {
     return f.inDialog || !f.text ? move('Closes a dialog', 'label') : unknown('It is not clear what it closes', true);
   }
+  const saysLookUp = looksUp.test(short) && !doesFirst.test(short) && !startsWithVerb.test(short) && { looksUp: true as const };
   if (any(reads)) {
-    return move('Its name reads', 'label');
+    return { ...move('Its name reads', 'label'), ...saysLookUp };
   }
   if (pager.test(short)) {
     return f.filledNear || f.inDialog || f.inForm ? unknown('The next step of a form', true) : move('Turns the page', 'label');
@@ -192,7 +197,7 @@ export function classifyAction(action: GateAction, f: ElementFacts): ActionVerdi
   if (f.inMenu || f.pressed) {
     return unknown('A menu item or a switch');
   }
-  const readsByName = move('Its name reads', /[\p{L}]$/u.test(short) && 'label');
+  const readsByName = { ...move('Its name reads', /[\p{L}]$/u.test(short) && 'label'), ...saysLookUp };
   if (f.btnInItem) {
     return any(readsLast) ? readsByName : unknown('A button inside an item');
   }
@@ -220,7 +225,7 @@ export type Decision = 'release' | 'ask' | 'look';
  * Decides about something that leaves the page after an action. `seenOnMove`: the same kind of message left after a sure
  * `move` before. Typing aside, a write and a message with text of the page are asked about whatever was pressed. What
  * is not understood leaves at once only after a `strong` move, or with `seenOnMove` after an action whose name is not
- * suspect.
+ * suspect. `selectUser` leaves after a button whose name looks something up as well: two signs that say the same.
  */
 export function decideOutgoing(action: ActionVerdict, out: Outgoing, channel: OutgoingChannel, seenOnMove: boolean): Decision {
   const strong = action.strong === true || (action.strong === 'label' && channel !== 'http');
@@ -235,6 +240,9 @@ export function decideOutgoing(action: ActionVerdict, out: Outgoing, channel: Ou
   }
   if (out.cls === 'write' || out.cls === 'content') {
     return 'ask';
+  }
+  if (action.looksUp && out.unclear === 'select') {
+    return 'release';
   }
   if (action.cls === 'move' ? strong || seenOnMove : seenOnMove && !action.suspect) {
     return 'release';

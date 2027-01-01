@@ -49,6 +49,16 @@ describe('createOutgoingJudge()', () => {
     expect(judge(ws(open), action('unknown'), suspicion, 1100).decision).toBe('release');
   });
 
+  it('does not learn a name that may do something: the next button may be the one that does it', () => {
+    const { judge } = createOutgoingJudge();
+    const suspicion = createSuspicion();
+    for (const path of ['/plan/selectPlan.do', '/approval/selectApprove.do']) {
+      const m: OutgoingMessage = { channel: 'http', method: 'POST', url: 'https://app.test' + path, data: '' };
+      expect(judge(m, action('move', {}, true), suspicion, 1100).decision).toBe('release');
+      expect(judge(m, action('unknown'), suspicion, 1200).decision).toBe('look');
+    }
+  });
+
   it('asks for an unknown message after a sure move when a suspect action came shortly before', () => {
     const { judge } = createOutgoingJudge();
     const suspicion = createSuspicion();

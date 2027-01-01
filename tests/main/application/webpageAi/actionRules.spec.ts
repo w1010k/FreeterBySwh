@@ -4,7 +4,7 @@
  */
 
 import { classifyAction, decideOutgoing } from '@/application/webpageAi/actionRules';
-import { Outgoing } from '@/application/webpageAi/outgoingRules';
+import { classifyOutgoing, Outgoing } from '@/application/webpageAi/outgoingRules';
 import { fixtureElementFacts } from '@tests/application/webpageAi/fixtures/elementFacts';
 
 const click = (facts: Parameters<typeof fixtureElementFacts>[0]) => classifyAction({ kind: 'click' }, fixtureElementFacts(facts)).cls;
@@ -104,6 +104,24 @@ describe('decideOutgoing()', () => {
     expect(decideOutgoing(move, out('unknown'), 'ws', false)).toBe('release');
     expect(decideOutgoing(unknown, out('unknown'), 'ws', false)).toBe('look');
     expect(decideOutgoing({ ...unknown, suspect: true }, out('unknown'), 'ws', false)).toBe('ask');
+  });
+
+  describe('after a button, for a request named with “select”', () => {
+    const decide = (text: string, path: string) => decideOutgoing(
+      classifyAction({ kind: 'click' }, fixtureElementFacts({ tag: 'button', text })),
+      classifyOutgoing({ channel: 'http', method: 'POST', url: `https://app.test${path}`, data: '' }, new Set(), []),
+      'http',
+      false
+    );
+
+    it.each(['조회', '회원 조회', '검색', '상세보기', '주문 내역', 'Search'])('lets “%s” look up a user, and nothing that may do something', text => {
+      const paths = ['/user/selectUser.do', '/a/selectDelete.do', '/a/selectApprove.do', '/a/selectMemberMove.do', '/plans/3/select'];
+      expect(paths.map(path => decide(text, path))).toEqual(['release', 'ask', 'look', 'look', 'look']);
+    });
+
+    it.each(['', '플랜 선택', '적용', '10개', '다음', 'Switch to Pro', 'View plan', 'Join waitlist', 'Add to list', '결제하고 보기', '선택 내역', 'Delete history'])('does not let “%s” choose something', text => {
+      expect(['/user/selectUser.do', '/api/selectPlan'].map(path => decide(text, path))).not.toContain('release');
+    });
   });
 
   it('does not ask while text is typed, except when it is sent', () => {

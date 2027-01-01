@@ -26,6 +26,11 @@ export interface Outgoing {
   key: string;
   /** What the message calls itself: the path, and the values of `type`, `op`, `method` and the like. */
   names: readonly string[];
+  /**
+   * Its name may read or do something. `select`: it is no more than `select` and a noun (`selectUser`), which reads when the name of
+   * the button reads too. `deed`: it also has a word that does something (`selectApprove`).
+   */
+  unclear?: 'select' | 'deed';
 }
 
 /** The reason of a message that only marks something as read. */
@@ -50,27 +55,108 @@ function wordsOf(text: string): string[] {
   return text.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z가-힣]+/).filter(Boolean);
 }
 
-type NameSense = 'write' | 'read' | 'noun' | null;
+/** They destroy something, wherever they stand in a name. */
+const destroys = /^(delete|del|remove|erase|destroy|purge|wipe|unsubscribe|logout|signout)$/;
+/** They do something only when the address also says to what: `/pay` is a page, `/orders/3/pay` may pay. */
+const does = /^(send|approve|reject|pay|publish|submit|execute|transfer|withdraw|cancel|terminate|confirm|accept|decline|deactivate|revoke)$/;
+/** They may open a form as well, so they count only for a script that does it (`write_ok.php`). */
+const saves = /^(write|insert|update|modify|edit|save|add|create|regist|register|reply|join|apply|vote|buy|order)$/;
+/** What ends a name that only shows something: a form or a window for it, or for the weaker verbs also a page about it. */
+const showsOnly = /^(form|preview|guide|help|popup|modal|dialog|confirmation)$/;
+const tellsAbout = /^(policy|policies|reasons?|options?|page|view|faq)$/;
+const listsOnly = /^(status|info|list|lists|history|counts?|log|logs|detail|details|result|results|search)$/;
+/** At the end of a name they only say how, or in which form the answer comes. */
+const aside = /^(ok|proc|process|exec|action|do|ajax|json|xml|excel|paging|submit|all|selected|multi)$/;
+/** The word that ends a name, with what stands behind it when that is only an aside: `delete_ok` gives both. */
+function endOf(words: readonly string[]): readonly string[] {
+  const rest = words.slice(0, -1);
+  return rest.length > 0 && aside.test(words[words.length - 1]) ? [...endOf(rest), words[words.length - 1]] : words.slice(-1);
+}
+
+/** `select`: `select` and a noun. */
+type NameSense = 'write' | 'read' | 'noun' | 'unclear' | 'select' | null;
+const isUnclear = (sense: NameSense): boolean => sense === 'unclear' || sense === 'select';
+
+/** They name a place or a choice as well: `listDelete.do` deletes from the list. `get` and the like only read. */
+const readsOrPlace = /^(select|list|search|view|browse|read|sync|pop|goto|refresh)$/;
+/** They are often nouns: `listReply` lists the replies. */
+const alsoNoun = /^(reply|join|apply|vote|buy|order|post|set|report|request|book|schedule|share|change|block|start|stop|run|sign|purchase|import|grant|invite|upload|charge)$/;
+/** What a query picks by, and what nothing happens to when it is selected. With another noun `select` may choose something: `selectPlan`. */
+const queryEnd = /^(one|recent|latest|data|codes?|tree|total|cnt|board|article|notice|menu|dept|category|stats|files?|tab|cells?|row|range|channel)$/;
+
+/** `deleteList` and `boardDeleteView` may delete what is in the list or on the page, or show what was deleted. */
+const mayDeleteShown = (words: readonly string[]): boolean => /^(lists?|view|page)$/.test(last(words) ?? '') && words.some(word => destroys.test(word));
 
 /**
- * Whether a name that starts with a word for reading does read. `null`: it does not start with one. `markAsPaid`,
- * `subscribeToPlan` and `getAndDelete` change something.
+ * What a name that starts with a word for reading does. `null`: it does not start with one. This is the only place that says so,
+ * for every channel and for the address of a GET. `markAsPaid`, `subscribeToPlan`, `getAndDelete` and `selectDelete` change
+ * something. `selectApprove` may read or do it, so it is unclear. So is `selectPlan`, told as `select`.
  */
-function startReads(words: readonly string[]): boolean | null {
+function startReads(words: readonly string[]): 'read' | 'write' | 'unclear' | 'select' | null {
   const [first, ...rest] = words;
   if (!readFirstWords.has(first)) {
     return null;
   }
-  if (words.some((word, i) => /^(and|or|then)$/.test(word) && writeWords.has(words[i + 1]))) {
-    return false;
+  const verbs = endOf(rest);
+  const destroysAtEnd = verbs.some(word => destroys.test(word));
+  if (destroysAtEnd && (/^(count|preview)$/.test(first) || /^(for|is)$/.test(rest[rest.length - verbs.length - 1]))) {
+    return 'read';
+  }
+  if (destroysAtEnd || words.some((word, i) => /^(and|or|then)$/.test(word) && writeWords.has(words[i + 1]))) {
+    return 'write';
   }
   if (first === 'mark') {
-    return rest.length === 0 || rest.some(word => /^(read|unread|seen|viewed|visited)$/.test(word));
+    return rest.length === 0 || rest.some(word => /^(read|unread|seen|viewed|visited)$/.test(word)) ? 'read' : 'write';
   }
-  return !/^(subscribe|sub)$/.test(first) || !rest.some(word => /^(plan|plans|premium|pro|paid|billing|membership|product|newsletter|mail|mails|email|emails|price|payment)$/.test(word));
+  if (/^(un)?sub(scribe)?$/.test(first) && rest.some(word => /^(plan|plans|premium|pro|paid|billing|membership|product|newsletter|news|marketing|service|mail|mails|email|emails|price|payment)$/.test(word))) {
+    return 'write';
+  }
+  if (readsOrPlace.test(first) && mayDeleteShown(rest)) {
+    return 'unclear';
+  }
+  const [end = ''] = verbs;
+  if (!readsOrPlace.test(first) || [showsOnly, tellsAbout, listsOnly].some(re => re.test(end))) {
+    return 'read';
+  }
+  const isDeed = (word: string) => does.test(word) || ((saves.test(word) || writeWords.has(word)) && !alsoNoun.test(word));
+  const beforeEnd = queryEnd.test(end) ? rest.slice(-verbs.length - 1, -verbs.length) : [];
+  if (rest.some(word => destroys.test(word) || /^(approve|reject|move)$/.test(word)) || [...verbs, ...beforeEnd].some(isDeed)) {
+    return 'unclear';
+  }
+  const isQuery = rest.every(word => aside.test(word)) || queryEnd.test(end) || rest.includes('by');
+  return first === 'select' && !isQuery ? 'select' : 'read';
 }
 
-/** What a name such as `chat.postMessage` or `/api/v3/loadPageChunk` says it does. The first word of its last part decides. */
+const runs = /^(ok|proc|process|exec|action)$/;
+
+/**
+ * What a name (a part of the path, or what a query calls the action) says that it does. A word that destroys counts at
+ * either end of the name. The others do not in the name of a list or a history (`cancelList.do`).
+ */
+function deedOf(name: string): 'destroys' | 'does' | null {
+  const words = wordsOf(name);
+  const [first, second = ''] = words;
+  const end = last(words) ?? '';
+  const sense = startReads(words);
+  const onlyReads = /^(can|is|has|should|check)$/.test(first) || (!destroys.test(first) && (sense === 'read' || (isUnclear(sense) && !runs.test(end))));
+  if (words.length === 0 || words.length > 5 || showsOnly.test(end) || onlyReads) {
+    return null;
+  }
+  const verbs = [first, ...endOf(words), first === 'log' || first === 'sign' ? first + second : ''];
+  if (verbs.some(word => destroys.test(word))) {
+    return 'destroys';
+  }
+  const isDone = verbs.some(word => does.test(word)) || (runs.test(end) && words.some(word => saves.test(word)));
+  return isDone && !words.some(word => listsOnly.test(word) || tellsAbout.test(word)) ? 'does' : null;
+}
+
+/** A part of a path that names a thing by a number or a code: `3`, `A-1023`, `usr_8f2k`, `3,4,5`. */
+const isThing = (part: string) => /^[\d,]+$|^[0-9a-f-]{12,}$/i.test(part) || (/\d/.test(part) && !part.includes('.') && !/^v\d+$/i.test(part) && deedOf(part) === null);
+
+/**
+ * What a name such as `chat.postMessage` or `/api/v3/loadPageChunk` says it does. The first word of its last part decides.
+ * `/plans/3/select` may choose that plan, and `/cart/delete/selectAll` deletes what is selected.
+ */
 export function senseOf(name: string): NameSense {
   const tail = (last(name.split('/')) ?? '').split('.');
   const tailWords = wordsOf(last(tail) ?? '');
@@ -88,10 +174,16 @@ export function senseOf(name: string): NameSense {
     }
     const reads = startReads(words);
     if (reads !== null) {
-      return reads ? 'read' : 'write';
+      const before = parts[i - 1] ?? '';
+      const isBare = words[0] === 'select' && words.slice(1).every(word => aside.test(word) || word === 'one');
+      const isAfterDeed = destroys.test(before) || does.test(before);
+      return (isBare && (i < parts.length - 1 || isThing(before) || isAfterDeed)) || (reads === 'select' && isAfterDeed) ? 'unclear' : reads;
     }
     if (writeWords.has(words[0])) {
       return 'write';
+    }
+    if (mayDeleteShown(words)) {
+      return 'unclear';
     }
     if (readWords.has(words[words.length - 1])) {
       return 'read';
@@ -126,7 +218,16 @@ function parseJson(text: string): Json | undefined {
 }
 
 const nameKey = /^(type|t|op|event|evt|e|action|act|method|m|cmd|command|name|kind|verb|operation|operationname|eventtype|msgtype|msg_type|call|fn|func|rpc|proc|procedure|service|intent|route|topic|endpoint)$/i;
+/** They name the action for sure, so they can also tell that a message reads. For a deed every key counts: `deedKey`. */
 const actionKey = /^(action|act|cmd|command|op|operation|operationname|method|mode|func|rpc|call|proc)$/i;
+const actionParams = ['action', 'cmd', 'method', 'op', 'mode', 'act'];
+/**
+ * What a query, a form or a body may call the action, in a GET as in a POST. These only tell of a deed: `flag=view` beside a write
+ * does not make it a read.
+ */
+const deedKey = /^(action|act|actn?|cmd|command|method|op|oper|operation|do|task|proc|func|function|rpc|call)$/i;
+/** These name a screen or a state as well: `mode=modify` opens a form, and `flag=cancel` lists what was cancelled. */
+const stateKey = /^(mode|flag|job|process)$/i;
 const isIdent = (value: Json | undefined): value is string => (
   typeof value === 'string' && value.length > 0 && value.length <= 80 && !/\s/.test(value) && /[a-z]/i.test(value)
 );
@@ -195,7 +296,11 @@ function stringsIn(value: Json): string[] {
   return isBranch(value) ? Object.values(value).flatMap(stringsIn) : [];
 }
 
+/** The fields of a form, also of one sent as multipart. */
 function formValues(text: string): URLSearchParams | null {
+  if (text.startsWith('--')) {
+    return new URLSearchParams([...text.matchAll(/; name="([^"]*)"[^\r\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n([\s\S]*?)\r?\n--/g)].map(([, name, value]) => [name, value]));
+  }
   return /=/.test(text) ? new URLSearchParams(text) : null;
 }
 
@@ -289,6 +394,17 @@ function endsWithNoun(path: string): boolean {
   return !end.includes('.') && !readFirstWords.has(first) && !writeWords.has(first);
 }
 
+const seenWords = /^(update|set|mark|send|as|all|auto|read|seen|viewed|unread|status|state|receipt|receipts|flag|last|visit|time|at|message|messages|channel|mail|doc|notification|notifications)$/;
+
+/** Such as `sendReadReceipt`. */
+function marksSeen(name: string): boolean {
+  const words = wordsOf(last(name.split(/[/.]/).filter(part => part && !/^\d+$/.test(part))) ?? '');
+  return words.length > 1 && words.every(word => seenWords.test(word)) && words.some(word => /^(read|seen|viewed|visit)$/.test(word));
+}
+
+/** Such as `sendHeartbeat`: somebody is there, or types. */
+const isSignal = (name: string): boolean => wordsOf(last(nameParts(name)) ?? '').some(word => /^(heartbeat|ping|pong|hb|keepalive|presence|typing)$/.test(word));
+
 /** Goes into a room, or becomes a member: the name does not tell which, so it stays unknown. */
 function joinsOrLeaves(name: string): boolean {
   return /^(join|leave|enter|exit)$/.test(wordsOf(last(nameParts(name)) ?? '')[0] ?? '');
@@ -300,10 +416,13 @@ const readsAlone = /^(ping|pong|heartbeat|hb|keepalive|ack|sub|unsub|subscribe|u
 function surelyReads(name: string): boolean {
   const words = wordsOf(last(nameParts(name).filter(part => !isId(part))) ?? '');
   const reads = startReads(words);
-  return words.length > 0 && reads !== false && (
-    reads
+  if (reads === 'write' || isUnclear(senseOf(name)) || (reads === null && deedOf(words.join('-')) === 'destroys')) {
+    return false;
+  }
+  return words.length > 0 && (
+    reads === 'read'
     || /^(view|list|popup|detail|details|search|cnt)$/.test(words[words.length - 1])
-    || words.some(word => /^(heartbeat|ping|pong|hb|keepalive|presence|typing)$/.test(word))
+    || isSignal(name)
     || (words.length === 1 && readsAlone.test(words[0]))
   );
 }
@@ -359,18 +478,25 @@ interface Named {
   /** The names that say outright what to do (`action`, `method`). */
   actions: string[];
   path: string;
+  /** What the query and the top of the body hold, by name. */
+  params: readonly (readonly [string, string])[];
 }
 
-const actionParams = ['action', 'cmd', 'method', 'op', 'mode', 'act'];
+/** The value of a body as text. What holds nothing is empty. */
+function textOf(value: Json): string {
+  return isBranch(value) ? (Object.keys(value).length > 0 ? 'many' : '') : String(value ?? '');
+}
 
 function namesOf(m: OutgoingMessage, json: Json | undefined, graphQl: GraphQl | null): Named {
   const names: string[] = [];
   const actions: string[] = [];
+  const params: (readonly [string, string])[] = [];
   let path = '';
   const isHttp = m.channel === 'http';
   if (isHttp) {
     const { pathname, searchParams } = new URL(m.url);
     path = pathname;
+    params.push(...searchParams);
     const fromQuery = actionParams.map(param => searchParams.get(param)).filter(value => value !== null && value !== '') as string[];
     const isGateway = /(^|\/)(ajax|api|rpc|index|main|proc|process|controller|front|service|servlet|gateway|do|action)$/i;
     const pathName = pathname.replace(/\.(do|php|aspx?|jsp|json)$/i, '');
@@ -388,9 +514,10 @@ function namesOf(m: OutgoingMessage, json: Json | undefined, graphQl: GraphQl | 
       const word = /^[A-Za-z_][\w.:-]{1,40}/.exec(m.data.trim());
       names.push(...(word ? [word[0]] : []));
     } else {
-      const form = formValues(m.data);
+      const form = [...formValues(m.data) ?? []];
+      params.push(...form);
       for (const param of [...actionParams, 'type']) {
-        const value = form?.get(param) ?? undefined;
+        const value = form.find(([name]) => name === param)?.[1];
         if (isIdent(value)) {
           names.push(value);
           if (param !== 'type') {
@@ -402,8 +529,9 @@ function namesOf(m: OutgoingMessage, json: Json | undefined, graphQl: GraphQl | 
   }
   if (isHttp && json !== undefined) {
     actions.push(...collectNames(json, actionKey));
+    params.push(...(isJsonObject(json) ? Object.entries(json).map(([name, value]) => [name, textOf(value)] as const) : []));
   }
-  return { names, actions, path };
+  return { names, actions, path, params };
 }
 
 /**
@@ -444,52 +572,43 @@ function savesUiState(json: Json | undefined, names: readonly string[]): boolean
 
 const staticFile = /\.(png|jpe?g|gif|svg|webp|avif|ico|bmp|css|js|mjs|cjs|jsx|ts|tsx|map|woff2?|ttf|otf|eot|mp[34]|webm|wav|ogg|pdf|txt|md|xml|wasm)$/i;
 const serverScript = /\.(do|jsp|jspx|php\d?|aspx?|ashx|cgi|action|nhn|cfm|pl)$/i;
-/** They destroy something, wherever they stand in a name. */
-const destroys = /^(delete|del|remove|erase|destroy|purge|wipe|unsubscribe|logout|signout)$/;
-/** They do something only when the address also says to what: `/pay` is a page, `/orders/3/pay` may pay. */
-const does = /^(send|approve|reject|pay|publish|submit|execute|transfer|withdraw|cancel|terminate|confirm|accept|decline|deactivate|revoke)$/;
-/** They may open a form as well, so they count only for a script that does it (`write_ok.php`). */
-const saves = /^(write|insert|update|modify|edit|save|add|create|regist|register|reply|join|apply|vote|buy|order)$/;
-const runs = /^(ok|proc|process|exec|action)$/;
-/** What ends a name that only shows something: a form or a window for it, or for the weaker verbs also a page about it. */
-const showsOnly = /^(form|preview|guide|help|popup|modal|dialog|confirmation)$/;
-const tellsAbout = /^(policy|policies|reasons?|options?|page|view|faq)$/;
-const listsOnly = /^(status|info|list|lists|history|counts?|log|logs|detail|details|result|results|search)$/;
 const signIn = /^(log-?in|sign-?in|auth|oauth2?|oidc|saml2?|sso|callback)$/i;
 const signInAnswer = ['code', 'state', 'ticket', 'id_token', 'session_state', 'SAMLResponse'];
 const counts = /\/(track|tracker|tracking|analytics|telemetry|metrics|beacon|collect|rum)$/i;
 /** Files with a text or a part of a page in them, which a page loads for itself. */
 const looseText = /\.(html?|json)$/i;
 /** What a query says of how a page is shown or where the user comes from, not of what it is about. */
-const aside = /^(hl|lang|language|locale|lng|utm_\w+|_\w+|view|v|ver|version|ref|referrer|from|theme|tab|page|sort|order|gclid|fbclid|ts|t)$/i;
+const viewParam = /^(hl|lang|language|locale|lng|utm_\w+|_\w+|view|v|ver|version|ref|referrer|from|theme|tab|page|sort|order|gclid|fbclid|ts|t)$/i;
 const affects = /^(all|selected|multi|checked|every|everything)$/;
-const actionInQuery = /^(action|act|actn?|cmd|command|method|op|oper|operation|mode|do|task|proc|process|func|function|flag|job)$/i;
 const isOff = /^(|0|false|no|n|off|null|undefined)$/i;
 const aboutIt = /^(docs?|help|guides?|reference|manual|wiki|blog|learn|support)$/i;
 
+/** Whether the script at the end of this path runs something (`write_ok.php`, `proc.php`), so that its query says what. */
+const isRunner = (end: string): boolean => runs.test(last(wordsOf(end.replace(/\.\w+$/, ''))) ?? '');
+/** The last part of a path that lists: what a state key says there is what to list. */
+const isListing = (end: string): boolean => {
+  const words = wordsOf(end.replace(/\.\w+$/, ''));
+  return /^(list|search)$/.test(words[0]) || /^(lists?|search)$/.test(endOf(words)[0] ?? '');
+};
+/** The parts of a path without the numbers and codes. */
+const namedParts = (pathname: string): readonly string[] => pathname.split('/').map(part => part.split(';')[0]).filter(part => part && !isThing(part));
 /**
- * What a name (a part of the path, or what a query calls the action) says that it does. A word that destroys counts at
- * either end of the name. The others do not in the name of a list or a history (`cancelList.do`).
+ * A parameter that says what is done, in the address of a GET as in a POST: `mode=delete`, `delete=3`. `end`: the last part of the
+ * path. `filters`: a POST that lists, where `mode=cancel` and `del=Y` say what to list. A GET does not filter that way often enough.
  */
-function deedOf(name: string): 'destroys' | 'does' | null {
-  const words = wordsOf(name);
-  const [first, second = ''] = words;
-  const end = last(words) ?? '';
-  const onlyReads = /^(can|is|has|should|check)$/.test(first) || (startReads(words) === true && !destroys.test(first) && !(first === 'select' && destroys.test(end)));
-  if (words.length === 0 || words.length > 5 || showsOnly.test(end) || onlyReads) {
-    return null;
+function paramDoes(param: string, value: string, end: string, filters = false): boolean {
+  const name = param.replace(/\[.*$/, '');
+  if (destroys.test(name) && !/^(logout|signout)$/i.test(name) && !isOff.test(value) && !(filters && /^(y|yes|true)$/i.test(value))) {
+    return true;
   }
-  const isAside = /^(ok|proc|process|exec|action|do|ajax|submit|all|selected|multi)$/;
-  const verbs = [first, end, ...(isAside.test(end) ? words.slice(-2, -1) : []), first === 'log' || first === 'sign' ? first + second : ''];
-  if (verbs.some(word => destroys.test(word))) {
-    return 'destroys';
+  const words = wordsOf(value);
+  const deed = deedOf(value);
+  if (!(deedKey.test(name) || stateKey.test(name)) || marksSeen(value) || (deed !== 'destroys' && isSignal(value))) {
+    return false;
   }
-  const isDone = verbs.some(word => does.test(word)) || (runs.test(end) && words.some(word => saves.test(word)));
-  return isDone && !words.some(word => listsOnly.test(word) || tellsAbout.test(word)) ? 'does' : null;
+  const runsSave = isRunner(end) && words.some(word => saves.test(word)) && startReads(words) !== 'read' && !listsOnly.test(last(words) ?? '');
+  return value === 'rm' || deed === 'destroys' || (deed === 'does' && !(stateKey.test(name) && filters)) || runsSave;
 }
-
-/** A part of a path that names a thing by a number or a code: `3`, `A-1023`, `usr_8f2k`, `3,4,5`. */
-const isThing = (part: string) => /^[\d,]+$|^[0-9a-f-]{12,}$/i.test(part) || (/\d/.test(part) && !part.includes('.') && !/^v\d+$/i.test(part) && deedOf(part) === null);
 
 /**
  * A GET whose address says that it does something, such as `delete.do?no=3`, `/orders/3/cancel` or `proc.php?mode=delete`. Not a
@@ -510,17 +629,12 @@ export function getDoesSomething(url: string, opensPage = false): boolean {
     return false;
   }
   const query = [...searchParams];
-  const isRunner = runs.test(last(wordsOf(end.replace(/\.\w+$/, ''))) ?? '');
-  const isDeed = (name: string, value: string) => (
-    (actionInQuery.test(name) && (value === 'rm' || deedOf(value) || (isRunner && wordsOf(value).some(word => saves.test(word)))))
-    || (destroys.test(name) && !/^(logout|signout)$/i.test(name) && !isOff.test(value))
-  );
-  if (query.some(([name, value]) => isDeed(name, value))) {
+  if (query.some(([name, value]) => paramDoes(name, value, end))) {
     return true;
   }
   const isScript = serverScript.test(end);
   const words = wordsOf(end.replace(/\.\w+$/, ''));
-  const namesThing = isInDeed || parts.length < all.length || query.some(([name]) => !aside.test(name)) || words.some(word => affects.test(word));
+  const namesThing = isInDeed || parts.length < all.length || query.some(([name]) => !viewParam.test(name)) || words.some(word => affects.test(word));
   const deed = deedOf(words.join('-'));
   if (deed === 'destroys' || isInDeed) {
     const isPlain = wordsOf(end).length === 1 || isScript || /[a-z][A-Z]/.test(end);
@@ -530,7 +644,10 @@ export function getDoesSomething(url: string, opensPage = false): boolean {
   return deed === 'does' && !isAbout && (namesThing || (!isPage && !looseText.test(end))) && !returnsFromSignIn;
 }
 
-const seenWords = /^(update|set|mark|send|as|all|auto|read|seen|viewed|unread|status|state|receipt|receipts|flag|last|visit|time|at|message|messages|channel|mail|doc|notification|notifications)$/;
+/** Whether the action saves, on a path that reads: `getBoard.do?mode=save`. `mode=modify` opens the form, as `getBoardForm.do?mode=update` does. */
+const savesBy = (params: readonly (readonly [string, string])[], end: string): boolean => params.some(([name, value]) => (
+  stateKey.test(name) ? /^(save|insert|update)$/.test(wordsOf(value)[0]) && !/(form|view|detail|page|popup)(\.\w+)?$/i.test(end) : deedKey.test(name) && senseOf(value) === 'write' && !surelyReads(value)
+));
 
 /**
  * `known`: the keys of what left the page while nobody did anything. `typed`: the text on the page before the action,
@@ -542,8 +659,13 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
   const method = (m.method ?? '').toUpperCase();
   const json = typeof m.data === 'string' ? parseJson(m.data) : undefined;
   const graphQl = graphQlOf(json);
-  const { names, actions, path } = namesOf(m, json, graphQl);
-  const key = keyOf(m, path, json, names);
+  const { names, actions, path, params } = namesOf(m, json, graphQl);
+  const end = last(namedParts(path)) ?? '';
+  const filters = method !== 'GET' && isListing(end);
+  const isOwnDeed = ([param, value]: readonly [string, string]) => paramDoes(param, value, end, filters);
+  /** In the key as well: a page that polls a script may delete by the same one. */
+  const deed = isHttp && !graphQl?.kind ? params.filter(isOwnDeed).map(([param, value]) => `${param}=${deedOf(value) ? value : ''}`).join('&') : '';
+  const key = [keyOf(m, path, json, names), ...(isHttp && json === undefined ? actions : []), deed].filter(Boolean).join(' ');
   const result = (cls: OutgoingClass, why: string): Outgoing => ({ cls, why, key, names });
   const content = holdsTyped(m.data, json, typed);
   const senses = names.map(senseOf);
@@ -553,7 +675,7 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
     const ownKey = `${key} ${new URL(m.url).search.slice(1).split('&').map(param => param.replace(/=.*\d.*$/, '=#')).join('&')}`;
     return { ...result(known.has(ownKey) ? 'background' : 'write', deedInAddress), key: ownKey };
   }
-  if (method !== 'DELETE' && names.some(name => wordsOf(name).some(word => draftWords.has(word)))
+  if (method !== 'DELETE' && deed === '' && names.some(name => wordsOf(name).some(word => draftWords.has(word)))
     && !names.some(name => /send|publish|submit|post(?!s)|delete|remove|discard|destroy|approve/i.test(name))) {
     return result('draft', 'Text being written');
   }
@@ -570,9 +692,14 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
     return graphQl?.kind === 'write' ? result('write', 'A GraphQL mutation') : result('content', 'Holds text from the page');
   }
 
-  if (isHttp && !['PUT', 'PATCH'].includes(method)) {
+  const isInside = (name: string) => !filters && !params.some(([, value]) => value === name);
+  const doesMore = deed !== '' || savesBy(params, end) || actions.some(name => isInside(name) && deedOf(name) === 'does' && !marksSeen(name) && !isSignal(name));
+  const isOptOut = isHttp && /(^|[/._-])(unsubscribe|unfollow|opt-?out)([/._-]|all|$)/i.test(names[0]);
+  if (isHttp && !['PUT', 'PATCH'].includes(method) && !isOptOut && !doesMore) {
     const words = wordsOf(last(names[0].split(/[./]+/).filter(part => part && !/^\d+$/.test(part))) ?? '');
-    if (startReads(words) && words.length > 1 && !names.slice(1).some(name => /^(delete|remove|send|publish|create|approve|pay|submit)/i.test(name))) {
+    if (startReads(words) === 'read' && words.length > 1 && !senses.some(isUnclear) && !names.slice(1).some(name => (
+      /^(delete|remove|send|publish|create|approve|pay|submit)/i.test(name) || deedOf(name) === 'destroys'
+    ))) {
       return result('read', names[0]);
     }
   }
@@ -580,7 +707,7 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
     return result('read', marksRead);
   }
   if (isHttp) {
-    if (actions.length > 0 && actions.every(surelyReads) && senseOf(names[0]) !== 'write') {
+    if (deed === '' && actions.length > 0 && actions.every(surelyReads) && senses[0] !== 'write' && !isUnclear(senses[0])) {
       return result('read', actions[0]);
     }
     if (/^(log|logs)$/.test(last(wordsOf(names[0])) ?? '')) {
@@ -589,7 +716,7 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
   }
   if (names.length > 0) {
     const words = wordsOf(last(names[0].split(/[/.]/).filter(part => part && !/^\d+$/.test(part))) ?? '');
-    if (words.length > 1 && words.every(word => seenWords.test(word)) && words.some(word => /^(read|seen|viewed|visit)$/.test(word))) {
+    if (marksSeen(names[0])) {
       return result('read', marksRead);
     }
     if (/^(un)?register$/.test(words[0]) && /^(subscription|subscriptions|listener|presence)$/.test(words[1] ?? '')) {
@@ -613,7 +740,7 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
   if (graphQl?.kind === 'read') {
     return result('read', 'A GraphQL query');
   }
-  if (isHttp && /(^|[/._-])(unsubscribe|unfollow|opt-?out)([/._-]|$)/i.test(names[0])) {
+  if (isOptOut) {
     return result('write', names[0]);
   }
   if (!isHttp && names.some(joinsOrLeaves) && names.every((name, i) => senses[i] !== 'write' || joinsOrLeaves(name))) {
@@ -627,6 +754,13 @@ export function classifyOutgoing(m: OutgoingMessage, known: ReadonlySet<string>,
   }
   if (senses.includes('write')) {
     return result('write', nameOf('write'));
+  }
+  if (deed !== '' || (isHttp && savesBy(params, end))) {
+    return result('write', deed || 'Its action saves');
+  }
+  if (senses.some(isUnclear) && !(isHttp && senses.includes('noun'))) {
+    const unclear = !senses.includes('unclear') && /^(select|read)$/.test(senses[0] ?? '') ? 'select' : 'deed';
+    return { ...result('unknown', `“${names[senses.findIndex(isUnclear)]}” may read or do something`), unclear };
   }
   if (isHttp ? surelyReads(names[0]) || (names.slice(1).some(surelyReads) && !endsWithNoun(names[0])) : names.some(surelyReads)) {
     return result('read', senses.includes('read') ? nameOf('read') : names[0]);
