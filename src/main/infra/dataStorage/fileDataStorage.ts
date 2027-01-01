@@ -134,7 +134,7 @@ function storageKeyToFilePath(normStorageDirPath: string, key: string): string |
 export async function createFileDataStorage(dataType: 'string', storageDirPath: string): Promise<DataStorage> {
   const normStorageDirPath = resolve(storageDirPath);
   try {
-    await mkdir(normStorageDirPath, { recursive: true });
+    await trackOperation([getStorageQueue(normStorageDirPath)], mkdir(normStorageDirPath, { recursive: true }));
   } catch (err) {
     console.error(`Failed to create data storage directory "${normStorageDirPath}":`, err);
   }
@@ -206,4 +206,17 @@ export async function copyFileDataStorage(fromStorageDirPath: string, toStorageD
 
     return true;
   });
+}
+
+/**
+ * Waits until no operation runs in any storage, also one that follows from another. Before each look, what just came from the
+ * renderer or waited for an operation gets a turn to start its own. Never rejects.
+ */
+export async function storagesSettled(): Promise<void> {
+  const turn = () => new Promise<void>(resolve => setImmediate(resolve));
+  await turn();
+  while (storageQueues.size > 0) {
+    await Promise.allSettled([...storageQueues.values()].flatMap(({ pending }) => [...pending]));
+    await turn();
+  }
 }

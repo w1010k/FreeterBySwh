@@ -194,10 +194,10 @@ function reportStorageError(phase: 'load' | 'save', error: unknown) {
   }).catch(dialogError => console.error('Could not show storage error.', dialogError));
 }
 
-const widgetStorageFlushers = new Set<() => void>();
+const widgetStorages = new Set<Pick<ReturnType<typeof withWriteRetry>, 'flushWrites' | 'flushForUnload'>>();
 function prepareDataStorageForRenderer(dataStorage: DataStorage) {
   const storage = withWriteRetry(setTextOnlyIfChanged(dataStorage), error => reportStorageError('save', error));
-  widgetStorageFlushers.add(storage.flushWrites);
+  widgetStorages.add(storage);
   return withJson(storage);
 }
 
@@ -221,12 +221,15 @@ function createStore() {
     resolve(true);
   });
 
-  /** Sends the writes and does not wait for them. Before the unload, and before a backup. */
+  /** Sends the writes and does not wait for them. Before a backup. */
   const flushAppData = () => {
     appStore.flush();
-    widgetStorageFlushers.forEach(flush => flush());
+    widgetStorages.forEach(storage => storage.flushWrites());
   };
-  window.addEventListener('beforeunload', flushAppData);
+  window.addEventListener('beforeunload', () => {
+    appStore.flush();
+    widgetStorages.forEach(storage => storage.flushForUnload());
+  });
 
   return {
     appStore,

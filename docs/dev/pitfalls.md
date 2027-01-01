@@ -270,11 +270,11 @@
   `beforeunload` 때 대기 중인 저장이 실행되지 않으면, renderer가 닫히면서 타이머도 사라진다 (추정). 언마운트만으로는 대기 중인 저장이 사라지지 않았다 (지금은 없는 Spreadsheet로
   확인, 타이머가 언마운트 뒤에도 실행됨). 언마운트 flush 직후 위젯이 바로 다시 마운트되어도 새 내용을 읽는다. 파일 저장소가 같은 파일의 작업을 순서대로 실행하기
   때문이다 ("같은 파일의 읽기와 쓰기 순서").
-- 규칙: 디바운스 저장을 쓰는 위젯은 `beforeunload` 리스너와 언마운트 cleanup에서 `flush()`를 부른다. 앱 상태 flush (`will-quit`의 `windowStore.flush`,
-  `beforeunload`의 `appStore.flush`)는 쓰기를 발사만 하고 완료를 기다리지 않는다 (best-effort).
+- 원인 (2027-01-02): `flush()`는 쓰기를 시작만 한다. Electron은 `will-quit`이 끝나면 돌고 있던 파일 작업을 버린다. 그래서 새 내용이 다 쓰인 `.tmp`만 남고 이름을 바꾸는 단계가 빠졌다.
+- 규칙: 디바운스 저장을 쓰는 위젯은 `beforeunload` 리스너와 언마운트 cleanup에서 `flush()`를 부른다. 그 안에서 바로 (`await` 없이) 보낸 저장만 main에 닿는다. main의 저장은 `createFileDataStorage`를 거치면 종료가 기다린다 (`stopBeforeQuit`, D35).
 - 규칙: Windows가 종료·재시작·로그오프로 앱을 끝내면 `before-quit`·`will-quit`가 오지 않고, 창의 `session-end` 직후 프로세스가 끝난다.
-  그래서 앱 창의 `session-end`에서 `app.quit()`를 불러 일반 종료 순서(창 닫기 → `beforeunload` flush → `will-quit` flush)를 시작한다. Windows가 그 사이 프로세스를
-  끝낼 수 있으므로 이것도 best-effort다.
+  그래서 앱 창의 `session-end`에서 `app.quit()`를 불러 일반 종료 순서(창 닫기 → `beforeunload` flush → `will-quit` flush와 기다림)를 시작한다. Windows가 그 사이 프로세스를
+  끝낼 수 있으므로 저장을 보장하지 못한다.
 - 근거: CHANGES #30, #40 (Spreadsheet 후속 포함), `src/common/helpers/debounce.ts`, `src/renderer/widgets/note/widget.tsx`,
   `src/main/index.ts`, `src/main/infra/browserWindow/browserWindow.ts`
 

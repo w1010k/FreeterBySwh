@@ -5,7 +5,7 @@
 
 import { createTrayProvider } from '@/infra/trayProvider/trayProvider';
 
-const mockTray = { setToolTip: jest.fn(), setImage: jest.fn(), setContextMenu: jest.fn(), on: jest.fn(), removeListener: jest.fn() };
+const mockTray = { setToolTip: jest.fn(), setImage: jest.fn(), setContextMenu: jest.fn(), on: jest.fn(), removeListener: jest.fn(), destroy: jest.fn() };
 const mockScreen = { scaleFactor: 1, onChanged: [] as (() => void)[] };
 
 jest.mock('electron', () => {
@@ -51,6 +51,17 @@ describe('trayProvider unread', () => {
     setUnread(null);
     expect(mockTray.setImage).toHaveBeenLastCalledWith('16.png');
     expect(mockTray.setToolTip).toHaveBeenLastCalledWith('AceDeck');
+  })
+
+  it('does not draw on an icon that is gone when the displays change during the quit', () => {
+    setPlatform('win32');
+    const { setUnread, destroy } = createTrayProvider('16.png');
+    setUnread(badge);
+    destroy();
+    expect(mockTray.destroy).toHaveBeenCalledTimes(1);
+    mockTray.setImage.mockClear();
+    mockScreen.onChanged.forEach(fn => fn());
+    expect(mockTray.setImage).not.toHaveBeenCalled();
   })
 
   it('is red for a mention and blue again after it is read', () => {

@@ -71,13 +71,14 @@ import {createTranslateControllers} from '@/controllers/translate';
 import {createTrayMenuControllers} from '@/controllers/trayMenu';
 import {createWindowStateStorage} from '@/data/windowStateStorage';
 import {createWindowStore} from '@/data/windowStore';
+import {stopBeforeQuit} from '@/infra/appQuit/appQuit';
 import {createAppMenuProvider} from '@/infra/appMenuProvider/appMenuProvider';
 import {createAppsProvider} from '@/infra/appsProvider/appsProvider';
 import {createRendererWindow} from '@/infra/browserWindow/browserWindow';
 import {createChildProcessProvider} from '@/infra/childProcessProvider/childProcessProvider';
 import {createClipboardProvider} from '@/infra/clipboardProvider/clipboardProvider';
 import {createContextMenuProvider} from '@/infra/contextMenuProvider/contextMenuProvider';
-import {copyFileDataStorage, createFileDataStorage} from '@/infra/dataStorage/fileDataStorage';
+import {copyFileDataStorage, createFileDataStorage, storagesSettled} from '@/infra/dataStorage/fileDataStorage';
 import {sharedDataStoragePath, widgetDataStoragePath} from '@/infra/dataStorage/dataStoragePaths';
 import {createDialogProvider} from '@/infra/dialogProvider/dialogProvider';
 import {createDownloadManager} from '@/infra/downloads/downloadManager';
@@ -122,6 +123,7 @@ import {createClaudeCode} from '@/infra/webpageAi/claudeCode';
 import {createWebpageAiControllers} from '@/controllers/webpageAi';
 import aiGuide from '@ego-browser-guide';
 
+/** Null again once the app quits: the window is closed then, and a second instance that starts during the last saves must not call it. */
 let appWindow: BrowserWindow | null = null;
 /** Held so that it is not garbage collected before the user clicks it. */
 let updateNotification: Notification | null = null;
@@ -178,7 +180,7 @@ if (!app.requestSingleInstanceLock()) {
 
   const globalShortcutProvider = createGlobalShortcutProvider();
 
-  /** The stops below are set when their objects are made, and called in will-quit. */
+  /** The stops below are set when their objects are made, and called before the quit. */
   let flushWindowStore: (() => void) | undefined;
 
   let stopOsMonitor: (() => void) | undefined;
@@ -188,6 +190,9 @@ if (!app.requestSingleInstanceLock()) {
   let stopTerminals: (() => void) | undefined;
 
   let stopWebpageAi: (() => void) | undefined;
+
+  /** Its menu calls the window, which is closed while the last saves end. */
+  let removeTray: (() => void) | undefined;
 
   const processProvider = createProcessProvider();
   const processInfo = processProvider.getProcessInfo();
@@ -207,14 +212,19 @@ if (!app.requestSingleInstanceLock()) {
     `Mozilla/5.0 (${platformSlug}) AppleWebKit/537.36 (KHTML, like Gecko) `
     + `Chrome/${chromeMajor}.0.0.0 Safari/537.36`;
 
-  app.on('will-quit', () => {
-    flushWindowStore?.();
-    stopOsMonitor?.();
-    stopAnalyticsServer?.();
-    stopTerminals?.();
-    stopWebpageAi?.();
-    globalShortcutProvider.destroy();
-  })
+  stopBeforeQuit({
+    stop: () => {
+      appWindow = null;
+      removeTray?.();
+      flushWindowStore?.();
+      stopOsMonitor?.();
+      stopAnalyticsServer?.();
+      stopTerminals?.();
+      stopWebpageAi?.();
+      globalShortcutProvider.destroy();
+    },
+    saved: storagesSettled
+  });
 
   app.whenReady().then(async () => {
     const ipcMainEventValidator = createIpcMainEventValidator(channelPrefix, hostFreeterApp, schemeFreeterFile);
@@ -376,6 +386,7 @@ if (!app.requestSingleInstanceLock()) {
     const setMainShortcutUseCase = createSetMainShortcutUseCase({globalShortcutProvider});
 
     const trayProvider = createTrayProvider(join(app.getAppPath(), 'assets', 'app-icons', '16.png'));
+    removeTray = () => trayProvider.destroy();
     const setTrayMenuUseCase = createSetTrayMenuUseCase({trayProvider});
     const initTrayUseCase = createInitTrayUseCase({trayProvider, setTrayMenuUseCase});
 

@@ -72,6 +72,10 @@ export function createTrayProvider(trayIcon: string): TrayProvider {
         shownUnread = badge;
         showUnread();
       }
+    },
+    destroy: () => {
+      shownUnread = null;
+      tray.destroy();
     }
   }
 }

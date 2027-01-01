@@ -154,7 +154,7 @@ main과 renderer는 같은 레이어 규칙을 따른다 [upstream].
 2. `app.requestSingleInstanceLock()`. 실패하면 종료. `quit`은 비동기라서 나머지 조립을 `else`에 둔다. 그러지 않으면 종료되는 사이에 실행 중인 인스턴스의 데이터로 저장소, 트레이, 창을 만든다. `second-instance`에서 기존 창을 표시, 복원, 포커스 [upstream]
 3. `registerAppFileProtocol(isDevMode)` (app ready 전에 호출해야 한다) [upstream]
 4. `app.userAgentFallback`을 Chrome UA로 재작성 [fork #7]
-5. `will-quit`: 창 상태 flush [fork #30], OS 모니터 종료 [fork #64], Analytics 서버 종료 [fork #87], 터미널 셸 종료 [fork #100], Webpage의 AI 종료 [fork #129], 전역 단축키 해제 [upstream]
+5. `will-quit` (`stopBeforeQuit`, D35): 트레이 제거, 창 상태 flush [fork #30], OS 모니터 종료 [fork #64], Analytics 서버 종료 [fork #87], 터미널 셸 종료 [fork #100], Webpage의 AI 종료 [fork #129], 전역 단축키 해제 [upstream]. 그 뒤 진행 중인 저장을 3초까지 기다렸다 끈다 [2027-01-02]
 6. `app.whenReady()` 안에서 `createIpcMain(createIpcMainEventValidator(...))`, 오류 로그, 다운로드 관리자, HTTP 인증 핸들러, 데이터 복원 (D80), 저장소들, 세션 권한 처리기 [fork #88], provider, use
    case 생성. 다운로드 관리자와 권한 처리기는 `session-created`로 webview 파티션의 세션을 잡으므로 창과 webview보다 먼저 만든다. 복원은 데이터를 읽기 전에, 권한 처리기는 사이트별 결정을 앱 데이터에서 읽으므로 복원 뒤에 온다. HTTP 인증 핸들러가 없으면 Electron은 webview의 인증 요청을 바로 취소한다
 7. `registerControllers(ipcMain, [...])`로 모든 controller 등록
@@ -332,15 +332,15 @@ System Monitor (#60)의 `get-system-stats`를 예로 든 파일 순서:
 - 저장된 버전이 지금보다 새로우면 (다운그레이드) 원문을 `<키>-newer-v<버전>-<밀리초 시각>` 키로 먼저 보관한다. 옛 버전이 저장하면서 새 필드를 잃기 때문이다 [2026-12-21]
 - 저장된 버전이 지금보다 옛 버전이면 마이그레이션 전에 원문을 `<키>-old-v<버전>` 키로 보관한다 [fork #121]. 이 두 사본을 쓰지 못하면 로드 실패로 보고 저장을 막는다
 - 저장은 첫 변경 5000ms 뒤에 한 번 쓴다. 그 사이 변경은 예약을 미루지 않고, 쓸 때 최신 상태를 한 번 직렬화한다. 앱 상태와 창 상태가 같다 (`createAppStateStorage`, `createWindowStateStorage`) [upstream, fork #30 변경, 2026-12-21 debounce에서 바꿈]
-- `flush()`: main은 `will-quit`에서 창 상태를, renderer는 `beforeunload`에서 앱 상태를 즉시 저장한다. 디스크 쓰기는 await하지 않는
-  best-effort다 [fork #30]
+- `flush()`: main은 `will-quit`에서 창 상태를, renderer는 `beforeunload`에서 앱 상태를 즉시 저장한다. 디스크 쓰기는
+  `flush()`가 아니라 종료가 기다린다 [fork #30, D35]
 - 로드 검증: 래퍼가 아니면 `null`, migrate나 unwrap이 throw하면 `null`, 검증기 (`isPersistentAppState`, `isPersistentWindowState`)가 거부하면
   `null` → store는 기본값으로 시작 [fork #49]. 이때 비어 있지 않은 원본 텍스트를 `<키>-corrupt-<밀리초 시각>` 키로 먼저 저장한다 [fork #30 후속]. 앱 상태는 종류가 틀린 필드나 깨진 위젯만 빠지는 경우 (`leavesOutStoredData`)에도 같은 사본을 남긴다
 - 저장 생략: 저장 형태 factory (`createMemoizedPersistentAppStateFactory`)가 저장 대상 slice의 참조가 그대로면 (위젯은 `exposedApi` 말고 그대로면) 같은 객체를
   돌려주고, `saveState`는 아무것도 하지 않는다 (2026-12-18, `exposedApi`는 2026-12-21). 쓸 때 만든 JSON이 마지막으로 쓴 JSON과 같으면 쓰지 않는다 [fork #30 후속].
 
 - 읽기나 손상 원본 백업이 실패하면 기본 화면을 표시하되 해당 stateStorage의 저장을 차단한다. 성공적으로 다시 로드하기 전에는 원본을 덮어쓰지 않는다 [fork #97].
-- 저장 실패는 키별 최신 값만 메모리에 유지하고 5초 간격으로 총 3회 시도한다. 그 뒤 자동 타이머는 멈춘다. 앱 상태는 영속 값이 바뀌거나 `flush`할 때 재개하며, 제목처럼 런타임 값만 바뀌어서는 재시도를 다시 시작하지 않는다. 위젯은 새 저장 요청이나 `flush`에서 재개한다. 종료 시 완료를 기다리지는 않으므로 영구적인 디스크 오류 뒤 앱을 닫으면 미저장 값은 소실될 수 있다 [fork #97].
+- 저장 실패는 키별 최신 값만 메모리에 유지하고 5초 간격으로 총 3회 시도한다. 그 뒤 자동 타이머는 멈춘다. 앱 상태는 영속 값이 바뀌거나 `flush`할 때 재개하며, 제목처럼 런타임 값만 바뀌어서는 재시도를 다시 시작하지 않는다. 위젯은 새 저장 요청이나 `flush`에서 재개한다. 종료할 때는 한 번만 더 시도하므로 영구적인 디스크 오류 뒤 앱을 닫으면 미저장 값은 소실될 수 있다 [fork #97].
 
 #### 앱 상태의 영구 범위
 

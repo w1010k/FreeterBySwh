@@ -14,7 +14,8 @@ function setup() {
   const trayProviderMock: TrayProvider = {
     setMenu: jest.fn(async () => undefined),
     setMainAction: jest.fn(),
-    setUnread: jest.fn()
+    setUnread: jest.fn(),
+    destroy: jest.fn()
   }
   const useCase = createSetTrayMenuUseCase({
     trayProvider: trayProviderMock

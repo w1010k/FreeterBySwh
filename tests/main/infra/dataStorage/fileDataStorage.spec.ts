@@ -3,7 +3,7 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -13,7 +13,7 @@ jest.mock('@/infra/utils/atomicFile', () => {
   return { ...actual, writeFileAtomic: jest.fn(actual.writeFileAtomic) };
 });
 
-import { copyFileDataStorage, createFileDataStorage } from '@/infra/dataStorage/fileDataStorage';
+import { copyFileDataStorage, createFileDataStorage, storagesSettled } from '@/infra/dataStorage/fileDataStorage';
 import { writeFileAtomic } from '@/infra/utils/atomicFile';
 
 let dirPath: string;
@@ -316,3 +316,40 @@ describe('FileDataStorage', () => {
     expect(await readdir(dirPath)).toEqual(['note.tmp']);
   })
 })
+
+describe('storagesSettled()', () => {
+  it('should wait for the writes that nobody waits for, in every storage, also one that comes meanwhile or is only on its way', async () => {
+    const storages = await Promise.all(['one', 'two'].map(name => createFileDataStorage('string', join(dirPath, name))));
+    const textOf = (name: string, key: string) => readFile(join(dirPath, name, key), 'utf8').catch(() => 'nothing');
+    const onItsWay = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await storages[1].setText('late', 'new');
+    };
+    void storages[0].setText('state', 'x'.repeat(1_000_000)).then(() => storages[0].setText('next', 'new'));
+    void onItsWay();
+
+    await storagesSettled();
+
+    expect((await textOf('one', 'state')).length).toBe(1_000_000);
+    expect([await textOf('one', 'next'), await textOf('two', 'late')]).toEqual(['new', 'new']);
+  });
+
+  it('should wait for a write into a storage whose folder is still being made', async () => {
+    const dir = join(dirPath, 'a', 'b');
+    void createFileDataStorage('string', dir).then(storage => storage.setText('first', 'new'));
+    await storagesSettled();
+    expect(await readFile(join(dir, 'first'), 'utf8').catch(() => 'nothing')).toBe('new');
+  });
+
+  it('should also end when a write fails, or nothing is written', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const storage = await createFileDataStorage('string', dirPath);
+    await storagesSettled();
+    jest.mocked(writeFileAtomic).mockRejectedValueOnce(new Error('disk full'));
+    const write = storage.setText('state', 'new');
+    write.catch(() => undefined);
+    await storagesSettled();
+    await expect(write).rejects.toThrow('disk full');
+  });
+});

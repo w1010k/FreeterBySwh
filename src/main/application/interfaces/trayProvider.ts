@@ -12,4 +12,6 @@ export interface TrayProvider {
   setMainAction: (action: (() => Promise<void>) | null) => void;
   /** Null: the plain icon and tooltip. */
   setUnread: (badge: Pick<UnreadBadge, 'label' | 'urgent'> | null) => void;
+  /** Call nothing after it. */
+  destroy: () => void;
 }

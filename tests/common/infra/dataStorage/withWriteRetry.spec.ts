@@ -66,6 +66,106 @@ describe('withWriteRetry', () => {
     expect(await raw.getText('key')).toBe('new');
   });
 
+  describe('a flush while an older text is still being written', () => {
+    const setup = () => {
+      const raw = createInMemoryDataStorage();
+      const writes: { finish: () => Promise<void>; fail: () => void }[] = [];
+      const setText = jest.fn((key: string, text: string) => new Promise<void>((resolve, reject) => {
+        writes.push({ finish: async () => { await raw.setText(key, text); resolve(); }, fail: () => reject(new Error('full')) });
+      }));
+      const onError = jest.fn();
+      const storage = withWriteRetry({ ...raw, setText }, onError);
+      const isDone = jest.fn();
+      void storage.setText('key', 'old');
+      void storage.setText('key', 'new').then(isDone);
+      const sent = () => setText.mock.calls.map(call => call[1]);
+      return { raw, writes, onError, storage, isDone, sent };
+    };
+
+    it('sends the newest text at once, and only once: the page may be gone before the older one is written', async () => {
+      const { raw, writes, storage, isDone, sent } = setup();
+      storage.flushWrites();
+      storage.flushWrites();
+      expect(sent()).toEqual(['old', 'new']);
+      await writes[0].finish();
+      await jest.runAllTimersAsync();
+      expect(isDone).not.toHaveBeenCalled();
+      expect(await storage.getText('key')).toBe('new');
+      storage.flushWrites();
+      await writes[1].finish();
+      await jest.runAllTimersAsync();
+      expect(isDone).toHaveBeenCalledTimes(1);
+      expect(await raw.getText('key')).toBe('new');
+      expect(sent()).toEqual(['old', 'new']);
+    });
+
+    it('sends at once also what a widget hands over after the flush of an unload, but not after another flush', async () => {
+      const unloading = setup();
+      unloading.storage.flushForUnload();
+      void unloading.storage.setText('key', 'the last words');
+      expect(unloading.sent()).toEqual(['old', 'new', 'the last words']);
+      const other = setup();
+      other.storage.flushWrites();
+      void other.storage.setText('key', 'the last words');
+      expect(other.sent()).toEqual(['old', 'new']);
+    });
+
+    it('does not write the older text again when only that one failed', async () => {
+      const { raw, writes, storage, isDone, onError, sent } = setup();
+      storage.flushWrites();
+      writes[0].fail();
+      await writes[1].finish();
+      await jest.runAllTimersAsync();
+      expect(sent()).toEqual(['old', 'new']);
+      expect(await raw.getText('key')).toBe('new');
+      expect(isDone).toHaveBeenCalledTimes(1);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('tries the newest text again when that one failed', async () => {
+      const { raw, writes, storage, isDone, onError, sent } = setup();
+      storage.flushWrites();
+      await writes[0].finish();
+      writes[1].fail();
+      await jest.advanceTimersByTimeAsync(5000);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(sent()).toEqual(['old', 'new', 'new']);
+      await writes[2].finish();
+      await jest.runAllTimersAsync();
+      expect(isDone).toHaveBeenCalledTimes(1);
+      expect(await raw.getText('key')).toBe('new');
+    });
+
+    it('keeps a text that comes after the flush for the next write', async () => {
+      const { raw, writes, storage, sent } = setup();
+      storage.flushWrites();
+      void storage.setText('key', 'newest');
+      await writes[0].finish();
+      await jest.runAllTimersAsync();
+      expect(sent()).toEqual(['old', 'new']);
+      await writes[1].finish();
+      await jest.runAllTimersAsync();
+      expect(sent()).toEqual(['old', 'new', 'newest']);
+      await writes[2].finish();
+      expect(await raw.getText('key')).toBe('newest');
+    });
+
+    it.each(['deleteItem', 'clear'] as const)('brings nothing back after %s, whether the writes end well or not', async operation => {
+      const { raw, writes, storage, isDone, sent } = setup();
+      storage.flushWrites();
+      await writes[0].finish();
+      const erased = operation === 'clear' ? storage.clear() : storage.deleteItem('key');
+      writes[1].fail();
+      await erased;
+      await jest.runAllTimersAsync();
+      storage.flushWrites();
+      expect(sent()).toEqual(['old', 'new']);
+      expect(isDone).toHaveBeenCalledTimes(1);
+      expect(await raw.getText('key')).toBeUndefined();
+      expect(await storage.getText('key')).toBeUndefined();
+    });
+  });
+
   it.each(['deleteItem', 'clear'] as const)('settles pending promises and cancels retries on %s', async operation => {
     const setText = jest.fn().mockRejectedValue(new Error('full'));
     const storage = withWriteRetry({ ...createInMemoryDataStorage(), setText }, jest.fn());

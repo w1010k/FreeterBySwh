@@ -10,6 +10,8 @@ export type WriteFailureHandler = (error: unknown, key: string) => void;
 interface PendingWrite {
   text: string;
   revision: number;
+  /** The revision sent last. It may overtake an older one that is still being written. */
+  sent?: number;
   failures: number;
   inFlight: boolean;
   attempt?: Promise<boolean>;
@@ -26,12 +28,15 @@ export function withWriteRetry<T extends DataStorage>(
   onError: WriteFailureHandler = (error, key) => console.error(`Could not save "${key}"; retaining pending data.`, error)
 ) {
   const pending = new Map<string, PendingWrite>();
+  let isUnloading = false;
   /**
    * Calls the storage at once: the flush of an unmounting widget must reach IPC before the read of the one that mounts
-   * next, and a delay of one microtask turns that order around.
+   * next, and a delay of one microtask turns that order around. `overtakes`: does not wait for an older text that is still being
+   * written. The storage must write one key in the order of the calls.
    */
-  const attempt = (key: string, entry: PendingWrite): Promise<boolean> => {
-    if (entry.inFlight || pending.get(key) !== entry) {
+  const attempt = (key: string, entry: PendingWrite, overtakes = false): Promise<boolean> => {
+    const waits = entry.inFlight && !(overtakes && entry.sent !== entry.revision);
+    if (waits || pending.get(key) !== entry) {
       return entry.attempt ?? Promise.resolve(false);
     }
     if (entry.timer !== undefined) {
@@ -41,8 +46,12 @@ export function withWriteRetry<T extends DataStorage>(
     entry.inFlight = true;
     const revision = entry.revision;
     const text = entry.text;
+    entry.sent = revision;
     const write = async () => storage.setText(key, text);
     entry.attempt = write().then(() => {
+      if (entry.sent !== revision) {
+        return false;
+      }
       entry.inFlight = false;
       if (pending.get(key) !== entry) {
         return false;
@@ -55,6 +64,9 @@ export function withWriteRetry<T extends DataStorage>(
       }
       return true;
     }, error => {
+      if (entry.sent !== revision) {
+        return false;
+      }
       entry.inFlight = false;
       if (pending.get(key) !== entry) {
         return false;
@@ -87,6 +99,13 @@ export function withWriteRetry<T extends DataStorage>(
       entry.resolve();
     }
   };
+  /** Sends the newest texts at once, also while an older one is still being written. */
+  const flushWrites = () => {
+    for (const [key, entry] of pending) {
+      entry.failures = 0;
+      attempt(key, entry, true);
+    }
+  };
   return {
     ...storage,
     /**
@@ -109,7 +128,7 @@ export function withWriteRetry<T extends DataStorage>(
         entry = { text, revision: 0, failures: 0, inFlight: false, done: promise, resolve };
         pending.set(key, entry);
       }
-      attempt(key, entry);
+      attempt(key, entry, isUnloading);
       return entry.done;
     },
     deleteItem: (key: string): Promise<void> => {
@@ -122,11 +141,14 @@ export function withWriteRetry<T extends DataStorage>(
       }
       return storage.clear();
     },
-    flushWrites: () => {
-      for (const [key, entry] of pending) {
-        entry.failures = 0;
-        attempt(key, entry);
-      }
+    flushWrites,
+    /**
+     * From now on nothing waits for an older write: the page is gone before that ends. The widgets hand over their last text
+     * only after this, because their `beforeunload` listeners were added later. D35.
+     */
+    flushForUnload: () => {
+      isUnloading = true;
+      flushWrites();
     },
     /**
      * For a copy, which must not take old data from the disk without a word: waits for one try of each key and gives

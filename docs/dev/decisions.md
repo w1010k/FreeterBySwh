@@ -568,14 +568,16 @@
   cross-window 범위 축소는 영향이 거의 없다.
 - 근거: CHANGES #26, `src/renderer/widgets/to-do-list/todoStore.ts`
 
-#### D35. 종료 시 best-effort flush
+#### D35. 종료할 때 저장을 기다린다
 
 - 상태: 유효
 - 출처: `[fork #30]`
-- 결정: 앱 종료 (`will-quit`)와 창 unload (`beforeunload`)에서 대기 중인 저장을 즉시 발사한다. 완료는 기다리지 않는다.
-- 이유: 손실 구간을 약 5초에서 종료 순간 수준으로 줄이면서 범위를 키우지 않는다.
-- 버린 대안: `before-quit` `preventDefault` + IPC 왕복 + 저장 완료 ack (범위가 커짐).
-- 근거: CHANGES #30, `src/main/index.ts`, `src/renderer/init.ts`
+- 결정: 창 unload (`beforeunload`)와 앱 종료 (`will-quit`)에서 대기 중인 저장을 바로 보내고, main이 진행 중인 파일 작업이 끝날 때까지 종료를 미룬다. 3초가 지나면 끝나지 않아도 끈다. 앱을 끄는 모든 길이 `stopBeforeQuit`을 지난다. 창이 닫힐 때는 앞 글을 아직 쓰는 중이어도 최신 글을 바로 보낸다 (`flushForUnload`). 파일 저장소가 같은 파일의 쓰기를 온 순서대로 처리하므로 최신 글이 남는다.
+- 변경 (2027-01-02): 전에는 보내기만 하고 기다리지 않았다. 그래서 바꾸고 1초 안에 끄면 저장되지 않았다.
+- 이유: 사용자의 데이터를 잃는 일이다. renderer의 마지막 저장 요청은 `will-quit` 전에 main에 닿으므로 main에서만 기다리면 된다 (Electron 45에서 잰 값: 저장 50개, 하나는 3MB, 12번 모두 닿음). 저장은 보통 0.1초 안에 끝난다.
+- 버린 대안: `before-quit` `preventDefault` + IPC 왕복 + 저장 완료 ack (없어도 모두 닿는다). 끝없이 기다리기 (디스크가 고장 나면 앱을 끌 수 없다).
+- 한계: Windows가 종료하거나 로그오프할 때 (`session-end`)는 기다리는 사이에 프로세스가 끝날 수 있다. 쓰지 못한 저장은 다시 시도하지 않고 끈다. 읽고 나서 쓰는 telemetry는 renderer가 먼저 사라져 마지막 15초쯤을 잃는다. 기다리는 사이 (길어야 3초) 앱을 다시 켜면 새 창이 뜨지 않는다. 옛 프로세스가 단일 인스턴스 잠금을 아직 쥐고 있다.
+- 근거: CHANGES #30, `src/main/infra/appQuit/appQuit.ts`, `src/main/infra/dataStorage/fileDataStorage.ts` `storagesSettled`, `src/renderer/init.ts`
 
 #### D36. 영속 상태 검증기 주입
 
@@ -917,7 +919,7 @@
 - 결정: main 저장 실패는 reject한다. 원자적 rename 실패를 원본 직접 쓰기로 대체하지 않는다. 위젯과 앱 상태는 최신 미저장 값만 메모리에 두고 5초 간격 총 3회 저장을 시도한다. 이후 새 저장이나 flush에서 재개한다. 앱 상태의 동일 영속 값은 실패 후에도 중복으로 처리해 런타임 갱신이 재시도를 다시 시작하지 않게 한다. 앱 상태의 읽기·백업 실패는 저장을 차단한다.
 - 이유: 실패를 성공처럼 취급하면 동일 값 재저장이 생략되고, 읽지 못한 원본이 기본값으로 덮인다. 무제한 타이머 재시도는 영구적인 디스크 오류에서 불필요한 부하를 만든다.
 - 버린 대안: rename 실패 뒤 원본 직접 쓰기 (원본이 잘릴 위험), 오류를 undefined로 변환 (없는 파일과 구분 불가), 무기한 자동 재시도 (오류·부하 반복).
-- 한계: 대기 값은 메모리이며 종료 flush는 D35의 best-effort 방식을 유지한다. 디스크 문제가 지속된 상태에서 종료하면 미저장 값을 보장할 수 없다.
+- 한계: 대기 값은 메모리이며, 종료할 때는 한 번만 더 쓰고 그 결과를 기다린다 (D35). 디스크 문제가 지속된 상태에서 종료하면 미저장 값을 보장할 수 없다.
 - 근거: `src/main/infra/utils/atomicFile.ts`, `src/common/infra/dataStorage/withWriteRetry.ts`, `src/common/data/stateStorage.ts`, `src/renderer/init.ts`
 
 #### D70. AI 제어 통로: 로컬 pipe + CLI + MCP
