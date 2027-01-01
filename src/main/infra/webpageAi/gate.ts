@@ -38,6 +38,8 @@ const evaluateTimeoutMs = 5000;
 const frameTimeoutMs = 1500;
 const frameRetryMs = 300;
 const worldName = 'acedeck-gate';
+/** Said also of a worker that did not crash. */
+const restarted = 'Inspector.targetReloadedAfterCrash';
 const refused = 'The user refused this action. Stop here and report to the user; do not try another way.';
 const stopped = 'Stopped by the user.';
 const leavesDraft = 'The user has typed something on this page that is not sent yet, and it would be lost. The page is still there. Open the other page with task.newPage().';
@@ -159,6 +161,8 @@ interface PageState {
   workers: Set<string>;
   /** The site of each of them that other tabs use as well. */
   sharedWorkers: Map<string, string>;
+  /** How often each worker started again. The new one counts its messages from 1 again, so no answer about the one before may reach it. */
+  restarts: Map<string, number>;
   frames: Map<string, Promise<void>>;
   /** Where the scripts of each frame run, so the hook of every one can be reached. */
   contexts: Map<string, { contextId: number; sessionId?: string }>;
@@ -840,10 +844,12 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
 
   /**
    * Puts the hook into a page or worker. One that runs already (`isRunning`) may have kept the engine's functions, so it gets
-   * breakpoints on them as well. They come first: they need the functions as they are.
+   * breakpoints on them as well. They come first: they need the functions as they are. Once the gate took its hooks out
+   * (`takeOff`), no new one may go in: nobody would answer it, and what it holds would never leave.
    */
   const install = async (page: AiPage, sessionId: string | undefined, isPage: boolean, isRunning = true): Promise<void> => {
     const state = stateOf(page);
+    const isLeft = () => states.get(page) !== state;
     const sendHere = (method: string, params?: CdpParams) => send(page, method, params, sessionId);
     await trySend(page, 'Runtime.enable', {}, sessionId);
     if (isRunning) {
@@ -854,6 +860,11 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     await trySend(page, 'Network.enable', {}, sessionId);
     if (isPage) {
       await trySend(page, 'Page.enable', {}, sessionId);
+    }
+    if (isLeft()) {
+      return;
+    }
+    if (isPage) {
       await send(page, 'Page.addScriptToEvaluateOnNewDocument', { source: hook, runImmediately: true }, sessionId);
       if (state.isArmed) {
         await armNewFrames(page, sessionId);
@@ -906,8 +917,11 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     const message: OutgoingMessage = { channel, url, data: text ?? Buffer.from(bytes, 'base64') };
     if ('id' in told) {
       const { id } = told;
+      const restarts = state.restarts.get(sessionId ?? '');
       judge(page, message, ok => {
-        trySend(page, 'Runtime.evaluate', { expression: answerHookExpression(control, id, ok), ...(contextId !== undefined && { contextId }) }, sessionId);
+        if (state.restarts.get(sessionId ?? '') === restarts) {
+          trySend(page, 'Runtime.evaluate', { expression: answerHookExpression(control, id, ok), ...(contextId !== undefined && { contextId }) }, sessionId);
+        }
       }, workerOrigin === undefined ? {} : { cause: causeOfShared(workerOrigin) });
     } else if (told.isStopped) {
       reportUnheld('stopped', page, message);
@@ -939,10 +953,11 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     await trySend(page, 'Debugger.resume', {}, sessionId);
   };
 
+  const letRun = (page: AiPage, sessionId?: string) => trySend(page, 'Runtime.runIfWaitingForDebugger', {}, sessionId);
   /** Frames of other sites and workers come standing still (`autoAttach`), get the hook, and go on. */
   const onAttached = (page: AiPage, state: PageState, { sessionId, targetInfo: { type, url }, waitingForDebugger: isNew }: AttachedTarget): boolean => {
     const attachInside = () => trySend(page, 'Target.setAutoAttach', autoAttach, sessionId);
-    const go = () => trySend(page, 'Runtime.runIfWaitingForDebugger', {}, sessionId);
+    const go = () => letRun(page, sessionId);
     if (type === 'iframe') {
       state.frames.set(sessionId, install(page, sessionId, true, !isNew).then(attachInside).then(go, go));
       return false;
@@ -953,6 +968,16 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
     }
     install(page, sessionId, false, !isNew).then(attachInside).then(go, go);
     return true;
+  };
+  /**
+   * A worker that tabs share ends with its last page and starts again with the next one, as after a reload. The engine keeps the
+   * session then and tells of no new target, but the worker stands still and has no hook. To detach the debugger does not free it.
+   */
+  const onRestarted = (page: AiPage, state: PageState, sessionId: string): void => {
+    state.restarts.set(sessionId, (state.restarts.get(sessionId) ?? 0) + 1);
+    state.captured.delete(sessionId);
+    const go = () => letRun(page, sessionId);
+    install(page, sessionId, false, false).then(() => trySend(page, 'Target.setAutoAttach', autoAttach, sessionId)).then(go, go);
   };
 
   const contextKey = (sessionId: string | undefined, contextId: number) => `${sessionId ?? ''} ${contextId}`;
@@ -1244,6 +1269,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       try {
         const { sessionId } = await tab.debugger.sendCommand('Target.attachToTarget', { targetId, flatten: true });
         await tab.debugger.sendCommand('Runtime.evaluate', { expression: removeHookExpression(control) }, sessionId);
+        await tab.debugger.sendCommand('Runtime.runIfWaitingForDebugger', {}, sessionId);
       } finally {
         tab.debugger.detach();
       }
@@ -1286,7 +1312,7 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       const state: PageState = {
         action: null, lastDeed: null, isNew: !!page.opener, undecided: new Set(),
         judge: createOutgoingJudge(), others: createOutgoingJudge(), origin: originOf(guest.getURL()),
-        worlds: new Map(), workers: new Set(), sharedWorkers: new Map(), captured: new Map(), isLeaving: false, isArmed: false,
+        worlds: new Map(), workers: new Set(), sharedWorkers: new Map(), restarts: new Map(), captured: new Map(), isLeaving: false, isArmed: false,
         isLeaky: false, drafts: [], draftsNow: [],
         frames: new Map(), contexts: new Map(), seen: new Set(), sockets: new Map(), isPressBlocked: false, pressed: null,
         visit: null, opened: null, actedAt: 0, ways: 0,
@@ -1448,12 +1474,16 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
       state.stopListening();
       requests.remove(page.guest);
       await within(tellHooks(page, state, removeHookExpression(control)), answerTimeoutMs);
+      await within(Promise.all([...state.workers].map(sessionId => letRun(page, sessionId))), answerTimeoutMs);
       forget(page);
     },
     isActing: page => !!causeOf(page) || !!openedBy(stateOf(page)),
     onEvent: (page, method, params, sessionId) => {
       const state = states.get(page);
       if (!state) {
+        if (method === restarted || method === 'Target.attachedToTarget') {
+          letRun(page, method === restarted ? sessionId : params.sessionId as string);
+        }
         return true;
       }
       followContexts(state, method, params, sessionId);
@@ -1479,6 +1509,11 @@ export function createGate({ requests, confirm, note, onRefusedAfterwards, onUnh
         case 'Target.targetDestroyed':
           sharedTargets.delete(params.targetId as string);
           return true;
+        case restarted:
+          if (sessionId && state.workers.has(sessionId)) {
+            onRestarted(page, state, sessionId);
+          }
+          break;
         case 'Target.attachedToTarget':
           return onAttached(page, state, params as unknown as Parameters<typeof onAttached>[2]);
         case 'Target.detachedFromTarget':

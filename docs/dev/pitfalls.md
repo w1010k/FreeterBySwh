@@ -583,6 +583,14 @@
 - 규칙: SDK가 페이지에 무언가를 하는 새 길이 생기면 `gate.ts` `around`에 먼저 넣는다. `egoSource.spec.ts`가 `dispatchEvent`를 부르는 SDK 파일과 함수 이름을 확인한다.
 - 근거: CHANGES #129, `src/main/infra/webpageAi/gate.ts`
 
+#### Webpage의 AI: 새로고침 뒤에 답하지 않는 SharedWorker
+
+- 출처: `[fork #129]`
+- 증상: AI가 누른 직후 페이지를 새로 읽으면 그 페이지의 SharedWorker가 답하지 않았다. AI가 떨어진 뒤에도 돌아오지 않았다 (2027-01-02, 실제 앱 시험).
+- 원인: SharedWorker는 새로고침으로 끝났다가 다시 시작한다. 디버거가 붙어 있으면 Chromium은 같은 세션을 이어 쓰면서 worker를 시작하기 전에 세워 둔다. 이때 `Target.attachedToTarget`은 오지 않고, 죽지 않았는데도 `Inspector.targetReloadedAfterCrash`만 온다. 디버거를 떼어도 풀리지 않는다 (Electron 45에서 작은 프로그램으로 확인).
+- 규칙: worker를 놓아주는 일은 이 소식에서도 한다. 다시 시작한 worker에는 훅이 없으므로 먼저 넣고 (`onRestarted`) 풀어 준다. 떼기 전에도 모두 풀어 준다.
+- 근거: `src/main/infra/webpageAi/gate.ts` `onRestarted`, `tests/main/infra/webpageAi/gate.spec.ts`
+
 #### Webpage의 AI: 일이 끝나자마자 떨어지는 문지기
 
 - 출처: `[fork #129]`

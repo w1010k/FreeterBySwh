@@ -31,7 +31,7 @@ async function setup(facts: Partial<ElementFacts> = {}, { drafts = [], startUrl 
   let addsLine = false;
   let secrets = { some: false, shown: false };
   const commands: string[] = [];
-  const sendCommand = jest.fn(async (method: string, params: Record<string, unknown>) => {
+  const sendCommand = jest.fn(async (method: string, params: Record<string, unknown>, _sessionId?: string) => {
     commands.push(method);
     switch (method) {
       case 'Page.getFrameTree': return { frameTree: { frame: { id: 'f', loaderId: 'l' } } };
@@ -107,6 +107,7 @@ async function setup(facts: Partial<ElementFacts> = {}, { drafts = [], startUrl 
     }
     return isFree;
   };
+  const sent = (sessionId: string) => sendCommand.mock.calls.filter(([, , to]) => to === sessionId);
   const evaluated = () => sendCommand.mock.calls.filter(([method]) => method === 'Runtime.evaluate').map(([, params]) => String(params.expression));
   const show = (more: Partial<ElementFacts>) => { shown = { ...shown, ...more }; };
   const surround = (text: string, isItem = true, file = '') => { around = { text, isItem, file }; };
@@ -114,7 +115,7 @@ async function setup(facts: Partial<ElementFacts> = {}, { drafts = [], startUrl 
   const replace = () => { isSame = false; };
   const fillSecrets = (more: Partial<typeof secrets>) => { secrets = { ...secrets, ...more }; };
   return {
-    replace, surround, enterAddsLine, fillSecrets, pressed, requests, gate, page, confirm, run, command, click, post, postTo, get, postElsewhere,
+    replace, surround, enterAddsLine, fillSecrets, pressed, requests, gate, page, confirm, run, command, click, post, postTo, sent, get, postElsewhere,
     commands, onRefusedAfterwards, onUnheld, show, startWay, goTo, type, told, evaluated, leave
   };
 }
@@ -968,6 +969,76 @@ describe('createGate()', () => {
       told({ id: 2, channel: 'ws', url: 'wss://app.test', text: '{"op":"delete"}' }, 'S');
       expect(confirm).toHaveBeenCalledTimes(1);
       expect(evaluated().pop()).toContain('"answer",2,true');
+    });
+
+    it('is asked about also when that worker starts again with the page, and it is not left standing still', async () => {
+      const { gate, page, click, told, confirm, sent } = await setup({ text: 'Continue', name: 'Continue', context: [] });
+      const turn = () => new Promise(resolve => setTimeout(resolve, 20));
+      gate.onEvent(page, 'Target.attachedToTarget', { sessionId: 'S', targetInfo: { type: 'shared_worker', url: `${site}/worker.js` }, waitingForDebugger: false });
+      await turn();
+      const before = sent('S').length;
+      expect(gate.onEvent(page, 'Inspector.targetReloadedAfterCrash', {}, 'S')).toBe(true);
+      await turn();
+      const methods = sent('S').slice(before).map(([method]) => method);
+      expect(methods).toContain('Runtime.addBinding');
+      expect(methods.indexOf('Runtime.runIfWaitingForDebugger')).toBeGreaterThan(methods.lastIndexOf('Runtime.evaluate'));
+      expect(methods.lastIndexOf('Runtime.evaluate')).toBeGreaterThan(-1);
+      await click();
+      confirm.mockResolvedValueOnce(false);
+      told({ id: 1, channel: 'ws', url: 'wss://app.test', text: '{"op":"delete"}' }, 'S');
+      await new Promise(resolve => setTimeout(resolve, 200));
+      expect(confirm).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not give the answer about the worker before to a message of the one that started since', async () => {
+      const { gate, page, click, told, confirm, evaluated } = await setup({ text: 'Continue', name: 'Continue', context: [] });
+      const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+      gate.onEvent(page, 'Target.attachedToTarget', { sessionId: 'S', targetInfo: { type: 'shared_worker', url: `${site}/worker.js` }, waitingForDebugger: false });
+      await click();
+      let answer: (isAllowed: boolean) => void = () => undefined;
+      confirm.mockImplementationOnce(() => new Promise(resolve => { answer = resolve; }));
+      told({ id: 1, channel: 'ws', url: 'wss://app.test', text: '{"op":"delete"}' }, 'S');
+      await wait(200);
+      gate.onEvent(page, 'Inspector.targetReloadedAfterCrash', {}, 'S');
+      await wait(20);
+      answer(true);
+      await wait(20);
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(evaluated().filter(expression => expression.includes('"answer",1'))).toEqual([]);
+      told({ id: 1, channel: 'ws', url: 'wss://app.test', text: '{"op":"delete"}' }, 'S');
+      await wait(20);
+      expect(evaluated().filter(expression => expression.includes('"answer",1,true'))).toHaveLength(1);
+    });
+
+    it('puts no hook into a worker that starts while the gate goes: nobody would answer it', async () => {
+      const { gate, page, leave, sent } = await setup();
+      gate.onEvent(page, 'Target.attachedToTarget', { sessionId: 'S', targetInfo: { type: 'shared_worker', url: `${site}/worker.js` }, waitingForDebugger: false });
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const before = sent('S').length;
+      const leaving = leave();
+      gate.onEvent(page, 'Inspector.targetReloadedAfterCrash', {}, 'S');
+      await leaving;
+      gate.onEvent(page, 'Target.attachedToTarget', { sessionId: 'N', targetInfo: { type: 'worker', url: `${site}/new.js` }, waitingForDebugger: true });
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const scripts = sent('S').slice(before).filter(([method]) => method === 'Runtime.evaluate').map(([, params]) => String(params.expression));
+      expect(scripts.pop()).toContain('"remove"');
+      expect(sent('S').slice(-1)[0][0]).toBe('Runtime.runIfWaitingForDebugger');
+      expect(sent('N').map(([method]) => method)).toEqual(['Runtime.runIfWaitingForDebugger']);
+    });
+
+    it('leaves no such worker standing still when the gate goes, for the debugger does not free it', async () => {
+      const { gate, page, leave, sent } = await setup();
+      const isFreed = () => sent('S').slice(-1)[0][0] === 'Runtime.runIfWaitingForDebugger';
+      gate.onEvent(page, 'Target.attachedToTarget', { sessionId: 'S', targetInfo: { type: 'shared_worker', url: `${site}/worker.js` }, waitingForDebugger: false });
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const before = sent('S').length;
+      await leave();
+      expect(sent('S').length).toBeGreaterThan(before);
+      expect(isFreed()).toBe(true);
+      const left = sent('S').length;
+      expect(gate.onEvent(page, 'Inspector.targetReloadedAfterCrash', {}, 'S')).toBe(true);
+      expect(sent('S').length).toBe(left + 1);
+      expect(isFreed()).toBe(true);
     });
 
     it('is asked about for another tab when it surely changes something, and not after the user pressed something there', async () => {
