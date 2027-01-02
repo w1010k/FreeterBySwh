@@ -13,14 +13,48 @@
 
 #### 커밋 전 검증 순서
 
-CI (`.github/workflows/ci.yml`)와 같은 순서로 실행한다. 4단계 모두 CI에서 실패 조건이다.
+CI (`.github/workflows/ci.yml`)와 같은 순서로 실행한다. 5단계 모두 CI에서 실패 조건이다.
 
 1. `yarn test`
 2. `yarn prod` (production 빌드)
 3. `yarn lint`
-4. `yarn test:typecheck`
+4. `yarn check:docs`
+5. `yarn test:typecheck`
 
 부분 확인은 `yarn test <경로>`, `yarn lint:<surface>`, `yarn test:typecheck:<surface>`를 쓴다.
+
+#### 실제 앱 시험 (`yarn test:app`)
+
+빌드한 앱을 실제로 띄워 jest가 볼 수 없는 것 (창, 포커스, 웹뷰, 디스크의 저장 파일, AI 패널)을 본다. 빌드가 소스보다 오래됐으면 먼저 빌드한다. 시험마다 무엇을 지키는지는 `yarn test:app --list`가 보인다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `yarn test:app` | 모두 돌린다 |
+| `yarn test:app typing saved` | 이름에 그 글자가 든 것만 돌린다 |
+| `yarn test:app typing --repeat=10` | 되풀이하고 시험마다 실패한 횟수를 센다 |
+| `yarn test:app ai-card --verbose` | 통과한 확인까지 모두 보인다 |
+| `yarn test:app --jobs=1` | 앱을 한 번에 하나만 띄운다 (기본 2) |
+| `yarn test:app --questions` | 지어낸 앱 24개의 문제 599개로 문지기의 판정을 본다. 되돌릴 수 없는 일을 묻지 않은 것은 0개여야 하고, 쓸데없이 물은 것은 앱마다 정한 수를 넘지 않아야 한다. 오래 걸려서 기본 묶음에 없다 |
+| `yarn test:app --reproductions` | 알고 있지만 아직 고치지 않은 결함을 재현한다. 결함이 있는 동안은 실패하는 것이 맞다 (`tests/app/scenarios/reproductions.js`) |
+| `yarn test:app --load=8` | 글자 치는 시험을 바쁜 CPU 2개에서 돌린다. 포커스 결함을 가장 잘 찾는 조건이지만 결과가 PC의 상태에 달려 있어 필수가 아니다 |
+| `yarn test:app --solutions` | 정확도 과제의 페이지와 채점이 맞는지 정답 대본으로 본다 |
+| `yarn test:app:accuracy` | 이 PC의 진짜 Claude Code로 과제를 3번씩 한다. 사용료가 들고 몇 분 걸리므로 손으로만 돌린다 |
+
+- Windows에서는 앱마다 따로 만든 Windows 데스크톱에서 돈다 (`tests/app/lib/separateDesktop.ps1`). 사용자의 화면, 키, 포커스에 닿지 않는다. 창 메시지로 키를 넣는 시험은 창을 활성화하므로 다른 방법으로 돌리지 않는다.
+- 데이터는 시험마다 만든 임시 폴더 (`acedeck-app-test-<실행기의 프로세스 번호>-…`)에만 있고, 끝나거나 실패하거나 중단하면 지운다. 강제로 끝낸 실행이 남긴 것은 다음 실행이 지운다.
+- Claude Code는 대본대로 움직이는 `tests/app/lib/fakeClaude.js`로 바꾼다. 전역 단축키, 트레이, 알림, 메시지 상자도 흉내다. 예상하지 못한 메시지 상자가 뜨면 실패한다. 모든 주소는 이 PC로 돌린다.
+- 소리는 데스크톱이 달라도 사용자에게 들린다. 시험 앱은 `--mute-audio`로 띄우고 `shell.beep`도 막는다. 처리하지 않은 Alt 키에 Windows가 내는 소리는 막을 수 없어서, 그런 키가 창에 오면 시험이 실패한다. 사용자의 소리 설정은 바꾸지 않는다.
+- 클립보드는 데스크톱이 달라도 하나를 함께 쓴다. 시험에서 읽거나 쓰지 않는다.
+- 갓 연 페이지는 첫 그리기 전의 누름 한 번을 놓칠 수 있다 (바쁜 CPU 2개에서 그리기 전에 누른 155번 중 14번, 그린 뒤에 누른 35번은 0번). 다음 누름은 닿고, 흉내 낸 누름과 창 메시지의 누름이 같으며, swh.43과 swh.44가 같다. 열자마자 누르는 시험은 칸이 잡힌 것을 보고 나서 글자를 보낸다: 칸이 아니라 페이지에 들어간 빈칸은 페이지를 스크롤하고, 그러면 그 뒤의 누름이 모두 빗나가 앱이 막힌 것처럼 보인다.
+- PC가 바쁠 때 난 시간 초과는 결함으로도 통과로도 보지 않는다. 한가할 때 다시 돌린다.
+- 저장 형식 (`currentAppStateVersion`)을 올리면 `tests/renderer/data/fixtures/savedData/`에 새 형식의 자료 폴더를 더한다. 없으면 `savedData.spec.tsx`가 실패한다. 자료는 손으로 쓰지 않고 그 형식을 저장하는 코드로 만든다.
+
+따로 돌리는 때:
+
+- 문지기 (`src/main/application/webpageAi/`, `src/main/infra/webpageAi/gate.ts`)를 고칠 때: `yarn test:app --questions`를 먼저 돌리고, 고친 뒤 다시 돌린다.
+- 포커스 (`src/main/infra/webpageAi/focusKeeper.ts`)를 고칠 때: `yarn test:app --load=8 --repeat=6`. 비율이 아니라 어긋난 실행 수를 고치기 전과 비교한다.
+
+릴리스 전에 이 PC에서 `yarn test:app`과 `yarn test:app --questions`를 돌려 모두 통과하는 것을 확인한다. CI (`.github/workflows/app-tests.yml`)에서도 돌지만 아직 막지 않는다. CI에서 되는지 확인하지 않았다.
 
 ### 새 위젯 추가
 
@@ -54,7 +88,7 @@ CI (`.github/workflows/ci.yml`)와 같은 순서로 실행한다. 4단계 모두
 
 버전 형식은 `<upstream 기준 버전>-swh.N`이다 (예: `2.8.0-swh.17`). 포크 릴리스마다 N을 1 올린다.
 
-1. `package.json`의 `version`을 올린다.
+1. 이 PC에서 `yarn test:app`과 `yarn test:app --questions`가 모두 통과하는지 확인하고, `package.json`의 `version`을 올린다.
 2. 버전 변경만 담은 커밋을 만든다. 메시지는 `Release <version>`이다 (예: 커밋 96b45b2는 `package.json` 한 파일만 바꾼다).
 3. 태그 `v<version>`을 만든다. CD는 `v*.*.*` 형식 태그 push에만 반응한다.
 4. `git push origin master`와 `git push origin v<version>`을 실행한다.
@@ -113,7 +147,7 @@ upstream (`FreeterApp/Freeter`)의 새 릴리스를 받는 절차. 2.8 병합 (�
 4. upstream 태그를 병합한다.
 5. 충돌을 아래 표의 규칙대로 해소한다.
 6. `yarn install`로 `yarn.lock`을 다시 만든다.
-7. 커밋 전 검증 4단계를 모두 실행한다.
+7. 커밋 전 검증 5단계를 모두 실행한다.
 8. 버전을 `<새 upstream 버전>-swh.1`로 정한다.
 9. `docs/CHANGES.md` 머리말의 기준 시점을 갱신한다.
 10. [overview.md](overview.md)의 포크 이력과 기술 스택 표를 갱신한다.

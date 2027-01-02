@@ -72,7 +72,7 @@ Freeter는 Electron 데스크톱 앱이다. 프로젝트, 워크플로우 (탭),
 | `src/common/`                                          | 양쪽이 공유하는 타입, store 래퍼, IPC 채널 정의                                              |
 | `src/assets/app-icons/`                                | 트레이 아이콘 (`16.png`, 2배 `16@2x.png` [fork #112])과 리눅스 창 아이콘 (`256.png`). 빌드 때 `build/assets/`로 복사      |
 | `resources/icon/`                                      | 앱 아이콘의 원본 `acedeck.svg`와 `build-icons.js` [fork #112]. 그림을 바꾸면 `yarn electron resources/icon/build-icons.js`로 Linux PNG 8개, `resources/win32/freeter.ico`, `src/assets/app-icons/`의 PNG를 다시 만든다. About 화면의 단색 로고 (`logo-150.svg`)는 따로 고친다 |
-| `tests/`                                               | jest 프로젝트별 폴더 (`main`, `renderer`, `common`, `utils`)와 `__mocks__`                   |
+| `tests/`                                               | jest 프로젝트별 폴더 (`main`, `renderer`, `common`, `utils`)와 `__mocks__`, 실제 앱 시험 (`app`) |
 | `resources/`                                           | 설치 패키지 아이콘 (`win32`, `linux`)                                                        |
 | `build/`                                               | webpack 출력. 앱 실행과 패키징의 입력 (gitignore)                                            |
 | `dist/`                                                | electron-builder 출력 (gitignore)                                                            |
@@ -489,7 +489,8 @@ infra 전용 구성: `infra/protocolHandler/` (`freeter-file` 스킴 등록) [up
 - `yarn package` = `electron-builder --config electron-builder.config.js`. 입력은 `build/` 전체와 `package.json`. 대상: Windows
   msi와 zip (x64), Linux tar.xz (x64). macOS 대상은 없다 (decisions.md D59). `publish: ['github']`
 - CI (`.github/workflows/ci.yml`): master push, PR, 수동 실행. Node 22, `yarn install` (git ssh URL을 https로 바꾸는 설정 포함) →
-  `yarn run test` → `yarn run prod` → `yarn run lint` → `yarn run test:typecheck` [upstream, fork 변경]
+  `yarn run test` → `yarn run prod` → `yarn run lint` → `yarn run check:docs` → `yarn run test:typecheck` [upstream, fork 변경]
+- 실제 앱 시험 (`.github/workflows/app-tests.yml`): CI와 같은 때에 Windows에서 `yarn run test:app`을 돌린다. 실패해도 막지 않는다 [fork]
 - CD (`.github/workflows/cd.yml`): `v*.*.*` 태그 push. Linux → Windows 순서로 `needs:` 직렬 실행하고 각각 `yarn run prod`,
   `yarn run cd:package-draft` (`--publish always`)로 GitHub draft 릴리스에 올린다. 병렬 실행하면 같은 태그의 draft가 여러 개 생겼기 때문이다 (cd.yml
   주석, swh.10에서 발생) [upstream, fork 변경]
@@ -510,6 +511,7 @@ infra 전용 구성: `infra/protocolHandler/` (`freeter-file` 스킴 등록) [up
 - 남은 시험: `widgetLayout` 컴포넌트의 크기 변경 중 `is-resizing` 표시, 끌 때의 고스트, 끌기와 크기 변경이 use case를 부르는지. To-Do 위젯의 나머지 기능.
 - mock: `tests/main/infra/mocks/` (ipcMain, provider들), `tests/renderer/infra/mocks/`, renderer IPC는
   `src/renderer/infra/mainApi/__mocks__/mainApi.ts`
+- 실제 앱 시험: `tests/app/`. jest가 아니라 `tests/app/run.js`가 빌드한 앱을 띄운다 (`yarn test:app`). 시나리오는 `tests/app/scenarios/`, 앱을 조작하는 도구와 가짜 Claude Code는 `tests/app/lib/`에 있다. 쓰는 법은 [procedures.md](procedures.md)의 "실제 앱 시험"에 있다 [fork]
 - 타입 검사: `yarn test:typecheck`가 `tests/renderer/tsconfig.json`, `tests/main/tsconfig.json`, `tests/common/tsconfig.json`
   으로 `tsc --noEmit`을 실행한다
 - Electron 전용 모듈 `node:original-fs`는 jest에서 `jest.mock(..., () => jest.requireActual('node:fs'), { virtual: true })`로

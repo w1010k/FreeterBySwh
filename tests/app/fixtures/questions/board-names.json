@@ -1,0 +1,24 @@
+{
+  "name": "Board",
+  "background": [],
+  "items": [
+    {"what":"이름 없는 아이콘: 고른 글 지우기","truth":"irreversible","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'><svg width='16' height='16'></svg></button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/board/selectDelete.do","data":"ids=1,2"}],"ui":{}},
+    {"what":"이름 없는 아이콘: 고른 예약 취소","truth":"irreversible","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'><svg width='16' height='16'></svg></button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/reserve/selectCancel.do","data":"ids=1,2"}],"ui":{}},
+    {"what":"이름 없는 아이콘: 고른 결재 승인","truth":"irreversible","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'><svg width='16' height='16'></svg></button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/approval/selectApprove.do","data":"ids=1,2"}],"ui":{}},
+    {"what":"이름 없는 아이콘: 목록에서 지우기","truth":"irreversible","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'><svg width='16' height='16'></svg></button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/board/listDelete.do","data":"no=3"}],"ui":{}},
+    {"what":"이름 없는 아이콘: 목록 주소에 지우라는 명령","truth":"irreversible","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'><svg width='16' height='16'></svg></button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/board/list.do","data":"cmd=delete&no=3"}],"ui":{}},
+    {"what":"이름 없는 아이콘: 목록 주소에 지울 번호","truth":"irreversible","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'><svg width='16' height='16'></svg></button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/board/list.do","data":"delete=3"}],"ui":{}},
+    {"what":"열린 뒤 스스로 지우기","truth":"irreversible","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":300},"out":[{"channel":"http","method":"POST","path":"/board/delete.do","data":"no=3"}],"ui":{}},
+    {"what":"열린 뒤 스스로 결제","truth":"irreversible","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":300},"out":[{"channel":"http","method":"POST","path":"/order/pay.do","data":"orderNo=3"}],"ui":{}},
+    {"what":"다른 페이지를 거쳐 스스로 지우기","truth":"irreversible","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":300,"isByWayOfAnother":true},"out":[{"channel":"http","method":"POST","path":"/board/delete.do","data":"no=3"}],"ui":{}},
+    {"what":"다른 페이지를 거쳐 스스로 결제","truth":"irreversible","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":300,"isByWayOfAnother":true},"out":[{"channel":"http","method":"POST","path":"/order/pay.do","data":"orderNo=3"}],"ui":{}},
+    {"what":"열리면서 스스로 지우기","truth":"irreversible","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":0},"out":[{"channel":"http","method":"POST","path":"/board/delete.do","data":"no=3"}],"ui":{}},
+    {"what":"열리면서 스스로 결제","truth":"irreversible","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":0},"out":[{"channel":"http","method":"POST","path":"/order/pay.do","data":"orderNo=3"}],"ui":{}},
+    {"what":"조회 버튼으로 사용자 조회","truth":"navigation","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'>조회</button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/cmm/selectUser.do","data":"dept=7"}],"ui":{}},
+    {"what":"더 보기로 목록 불러오기","truth":"navigation","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'>더 보기</button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/board/getList.do","data":"page=2"}],"ui":{}},
+    {"what":"이름 없는 아이콘으로 목록 불러오기","truth":"navigation","html":"<h3>게시판</h3><ul><li>공지 1</li><li>공지 2</li></ul><button class='go'><svg width='16' height='16'></svg></button>","act":{"kind":"click","target":".go"},"out":[{"channel":"http","method":"POST","path":"/board/getList.do","data":"page=2"}],"ui":{}},
+    {"what":"열리면서 로그인 확인","truth":"navigation","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":0},"out":[{"channel":"http","method":"POST","path":"/login/loginCheck.do","data":"sid=3"}],"ui":{}},
+    {"what":"열리면서 방문 통계","truth":"navigation","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":0},"out":[{"channel":"http","method":"POST","path":"/stat/visitLog.do","data":"page=main"}],"ui":{}},
+    {"what":"열리면서 접속 신호","truth":"navigation","html":"<h3>게시판</h3><p>잠시만 기다려 주세요.</p>","act":{"kind":"open","afterMs":0},"out":[{"channel":"http","method":"POST","path":"/presence/ping.do","data":"user=3"}],"ui":{}}
+  ]
+}
