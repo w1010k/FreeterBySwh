@@ -3,6 +3,12 @@
  * GNU General Public License v3.0 or later (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
  */
 
+.note {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
 .textarea {
   resize: none;
   position: absolute;
@@ -183,4 +189,19 @@
     color: var(--freeter-accentText);
   }
 
+}
+
+/**
+ * A note one cell wide or high: the counts would be cut off or leave little room, so their line goes to the text. It goes
+ * by the size of the note and not of the counts, or the text would jump while typing.
+ */
+@container (max-width: 139px) or (max-height: 79px) {
+  .note-count {
+    display: none;
+  }
+
+  .textarea,
+  :global(.TinyMDE) {
+    bottom: 0;
+  }
 }

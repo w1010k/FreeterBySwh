@@ -261,7 +261,7 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
 
   return (
     isLoaded
-    ? <>
+    ? <div className={styles['note']}>
         <textarea
           key={settings.markdown?'md':undefined}
           ref={attachTextArea}
@@ -275,7 +275,7 @@ function NoteInner({env, widgetApi, settings}: WidgetReactComponentProps<Setting
           spellCheck={settings.spellCheck}
         ></textarea>
         <div className={styles['note-count']}>{counts.words} words · {counts.chars} chars</div>
-      </>
+      </div>
     : <>{loadFailed ? 'Unable to load note. Restart the app to retry.' : 'Loading note…'}</>
   )
 }

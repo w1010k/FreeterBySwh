@@ -633,7 +633,7 @@
 
 - 상태: 유효
 - 출처: `[fork #121]`
-- 결정: 격자를 16×8로 되돌린다. upstream 위젯의 `minSize`는 upstream 값으로, 포크 위젯은 32×16 때 값의 절반 (홀수는 올림)으로 둔다. 저장 좌표는 앱 상태 버전 4에서 절반으로 변환하고 원문을 `app-old-v3`에 보관한다. 여백은 4px을 유지한다.
+- 결정: 격자를 16×8로 되돌린다. upstream 위젯의 `minSize`는 upstream 값으로, 포크 위젯은 32×16 때 값의 절반 (홀수는 올림)으로 둔다. Note만 1×1이다 (2026-12-23에 2×2로 돌렸다가, 써 본 사용자가 2027-01-02에 Link Opener와 같게 줄이라고 했다). 저장 좌표는 앱 상태 버전 4에서 절반으로 변환하고 원문을 `app-old-v3`에 보관한다. 여백은 4px을 유지한다.
 - 이유: 사용자가 원본 격자가 더 맞다고 판단했다. 실제 배치 41개 중 36개가 이미 짝수 좌표였다.
 - 버린 대안: 변환 없이 상수만 바꾸기 (모든 위젯이 2배로 커지고 18개가 오른쪽 끝을 벗어남).
 - 근거: CHANGES #121, `src/renderer/base/widgetLayout.ts` `halveLayoutUnits`, `src/renderer/base/state/app.ts` `migrateAppState`

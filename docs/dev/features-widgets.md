@@ -231,7 +231,7 @@
   쓰인다.
 - 값의 이력: 세로 최소를 1칸으로 낮춤 [fork #17] → 격자 2배에 맞춰 ×2 [fork #34] → 버튼형 4종 (link-opener, file-opener, commander, timer)은 1×1로
   되돌림 [fork #34 후속] → #34 이후 추가된 6종을 실제 화면 기준으로 상향 [fork #34 후속, 2026-10-05] → 격자를 16×8로
-  되돌리며 upstream 위젯은 upstream 값, 포크 위젯은 절반 (홀수는 올림)으로 [fork #121].
+  되돌리며 upstream 위젯은 upstream 값, 포크 위젯은 절반 (홀수는 올림)으로 [fork #121] → Note만 1×1로 [fork #121 후속, 2027-01-02].
 - minSize를 올려도 이미 배치된 위젯 크기는 바뀌지 않고, 다음 리사이즈부터 새 하한이 적용된다.
 
 #### 동적 아이콘과 동적 타이틀
@@ -282,7 +282,7 @@
 | `d-day`          | D-Day          | 2×1     | 없음                                   |                | 없음                                                                   | [fork #51]                                   |
 | `file-opener`    | File Opener    | 1×1     | shell, icon                            | apps           | 없음                                                                   | [upstream, fork #21 #22 #63 #75 변경]        |
 | `link-opener`    | Link Opener    | 1×1     | shell, icon                            |                | 없음                                                                   | [upstream, fork #21 #22 #72 #75 변경]        |
-| `note`           | Note           | 2×2     | clipboard, dataStorage                 | sharedDataKeys | `note`                                                                 | [upstream, fork #8 #10 #39 #40 #50 #72 변경] |
+| `note`           | Note           | 1×1     | clipboard, dataStorage                 | sharedDataKeys | `note`                                                                 | [upstream, fork #8 #10 #39 #40 #50 #72 변경] |
 | `system-monitor` | System Monitor | 2×2     | systemStats                            |                | 없음                                                                   | [fork #60 #98]                               |
 | `terminal`       | Terminal       | 2×2     | pty, shell                             |                | 없음                                                                   | [fork #100 #102]                             |
 | `timer`          | Timer          | 1×2     | dataStorage                            |                | `state`                                                                | [upstream, fork #54 #72 #73 변경]            |
@@ -291,8 +291,8 @@
 | `webpage`        | Webpage        | 2×2     | clipboard, shell, process, dataStorage, translate, sitePermissions |                | `activeTab` (멀티탭일 때)                                              | [upstream, fork 다수 변경]                   |
 
 - 모든 위젯 폴더에는 `index.ts`, `settings.tsx`, `widget.tsx`, `icons/`가 있다.
-- upstream 위젯 8종의 minSize는 upstream과 같다 [fork #121]: Commander·File Opener·Link Opener 1×1, Timer 1×2, Web Query 2×1,
-  Note·To-Do List·Webpage 2×2.
+- upstream 위젯 8종 가운데 Note만 minSize가 upstream과 다르다 (D91) [fork #121]: Commander·File Opener·Link Opener·Note 1×1, Timer 1×2,
+  Web Query 2×1, To-Do List·Webpage 2×2.
 
 ### 위젯별 상세
 
@@ -400,7 +400,7 @@
 - **공유 키** [fork #8]: 설정 "Shared Data" 드롭다운에서 키를 고르거나 "+ Create new key…"로 만든다. "Delete key"는 위 `sharedDataKey.delete`
   동작을 따른다. 같은 키를 쓰는 Note들은 브로드캐스트 경로로 동기화된다.
 - **remount 장치**: 바깥 `WidgetComp`가 `<NoteInner key={sharedKeyId ?? '__self__'}>`로 키가 바뀔 때 다시 마운트해 새 데이터를 읽는다 (`widgetApi`의 참조가 그대로라 다른 방법으로는 다시 읽지 않는다) [fork #8].
-- **하단 카운트**: 단어 수·글자 수를 250ms 디바운스한 로컬 state로 표시한다. 한자·가나는 글자당 1단어로 센다 [fork #50 #72].
+- **하단 카운트**: 단어 수·글자 수를 250ms 디바운스한 로컬 state로 표시한다. 한자·가나는 글자당 1단어로 센다 [fork #50 #72]. 좁거나 낮은 Note에서는 숨긴다 [fork #121].
 - **주의점**:
   - textarea가 uncontrolled다. 첫 값은 ref 콜백 `attachTextArea`가 마운트 때 넣는다. 외부 변경은 `textAreaRef.current.value`나 마크다운 편집기의 `setContent()`로 직접 넣는다
     (CHANGES #8, #39).
